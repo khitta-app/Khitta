@@ -192,6 +192,8 @@ h1{font-size:17px;font-weight:700;line-height:1.3}
 .chkwrap .chk.on{width:15px;margin-inline-start:0}
 .chkwrap .chk svg{width:15px;height:15px}
 .blk.task .tmain{flex:1;min-width:0}
+.blk.task .ltx{flex:1;min-width:0;font-size:15.5px;font-weight:600;line-height:1.45;padding:2px 0}
+.blk.task.is-done .ltx{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}
 .blk.task .tin{display:block;width:100%;border:0;background:transparent;font-size:15.5px;font-weight:600;
   padding:0;min-width:0;outline:none;color:var(--ink);line-height:1.45}
 .blk.task .tin::placeholder{color:var(--faint);font-weight:500}
@@ -4204,6 +4206,22 @@ function checklistTasks(){
   var t = todayYmd();
   return tasksList().filter(function(x){ return (x.day || t) === t; });
 }
+/* مهمة تلقائية لكل درس بيحصل النهاردة: ذاكر اللي خدته فيه */
+function lessonTasksFor(day){
+  var out = [];
+  lessonsFor(day).forEach(function(l){ out.push({ id:'lt|'+l.id+'|'+day, min:l.start, name:l.name }); });
+  onlineFor(day).forEach(function(l){ out.push({ id:'lt|'+l.id+'|'+day, min:l.rel, name:l.name, online:true }); });
+  return out;
+}
+function lessonTaskRow(x){
+  var done = !!S.done[x.id];
+  var nm = String(x.name || '').replace(/^\s*درس\s+/, '').trim() || 'الدرس';
+  return '<div class="blk task lesson-task'+(done ? ' is-done' : '')+'">'+
+    '<button class="chkwrap" data-act="toggle" data-key="'+esc(x.id)+'" aria-pressed="'+done+'" aria-label="خلصتها">'+
+      '<span class="chk'+(done ? ' on' : '')+'" aria-hidden="true">'+ICON.check+'</span></button>'+
+    '<div class="ltx">'+esc('ذاكر اللي خدته في درس ' + nm)+'</div>'+
+  '</div>';
+}
 function checklistItems(){
   var t = todayYmd(), out = checklistBlocks(), q = quranBlock(t);
   if(q) out.push(q);
@@ -4211,8 +4229,10 @@ function checklistItems(){
 }
 function checklistCounts(){
   var it = checklistItems(), tk = checklistTasks(), n = countDone(it);
+  var lt = lessonTasksFor(todayYmd());
   tk.forEach(function(x){ if(x.done) n++; });
-  return { done:n, total: it.length + tk.length };
+  lt.forEach(function(x){ if(S.done[x.id]) n++; });
+  return { done:n, total: it.length + tk.length + lt.length };
 }
 function itemName(b){
   var s = byId(b.sub);
@@ -4263,8 +4283,14 @@ function sleepRow(){
 function dayList(){
   var t = todayYmd(), items = [];
   prayerSet(t).forEach(function(p){ items.push({ min:p.min, html:prayerRow(p) }); });
-  lessonsFor(t).forEach(function(l){ items.push({ min:l.start, html:lessonRow(l) }); });
-  onlineFor(t).forEach(function(l){ items.push({ min:l.rel, html:onlineRow(l) }); });
+  lessonsFor(t).forEach(function(l){
+    items.push({ min:l.start, html:lessonRow(l) });
+    items.push({ min:l.start, html:lessonTaskRow({ id:'lt|'+l.id+'|'+t, name:l.name }) });
+  });
+  onlineFor(t).forEach(function(l){
+    items.push({ min:l.rel, html:onlineRow(l) });
+    items.push({ min:l.rel, html:lessonTaskRow({ id:'lt|'+l.id+'|'+t, name:l.name, online:true }) });
+  });
   adhSetsToday().forEach(function(it){ items.push({ min:it.min, html:adhRow(it) }); });
   var it = checklistItems(), nextKey = '';
   for(var i=0;i<it.length;i++){ if(!S.done[it[i].id] && it[i].kind !== 'q'){ nextKey = it[i].id; break; } }
