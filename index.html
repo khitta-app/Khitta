@@ -3,7 +3,15 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-<meta name="theme-color" content="#f7f8f6"/>
+<meta name="theme-color" content="#0f9d6e"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="apple-mobile-web-app-title" content="خطة"/>
+<meta name="application-name" content="خطة"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"/>
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png"/>
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <title>خطة — دليلك الكامل في رحلة الثانوية العامة</title>
 <style>
@@ -68,6 +76,9 @@ h1{font-size:17px;font-weight:700;line-height:1.3}
   background:var(--accent-soft);color:var(--accent-ink);font-size:13.5px;font-weight:600;line-height:1.55}
 .note .grow{flex:1}
 .note .x{color:inherit;opacity:.5;font-size:15px;padding:0 2px}
+.note.pwa{margin-top:14px;background:transparent;border:1px solid var(--line);color:var(--ink-2);
+  font-size:13px;font-weight:500;line-height:1.7;padding:12px 14px}
+.note.pwa .x{color:var(--muted);opacity:1;font-size:12.5px;align-self:center;padding:0 4px}
 
 /* ---------- buttons ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 20px;
@@ -598,6 +609,7 @@ function blank(){
     account:null, accounts:[], group:null, friends:null, roomTab:'room', openFriend:null,
     session:null, openMember:null, resetFor:null,
 
+    pwaHint:null,
     emerg:null, summaries:null, quiz:null, draftSummary:null,
     backlog:[],
     adhkar:null,
@@ -2961,6 +2973,36 @@ document.addEventListener('click', function(e){
   if(act === 'restorecancel'){ restoreCancel(); return; }
 });
 
+/* =====================================================================
+   تثبيت على الشاشة الرئيسية: تلميح مرة واحدة + تشغيل الـ service worker
+   ===================================================================== */
+function isStandalone(){
+  try{
+    if(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+    if(navigator.standalone === true) return true;
+  }catch(e){}
+  return false;
+}
+function installHint(){
+  if(!S || !S.onboarded || S.pwaHint === false || isStandalone()) return '';
+  var ios = /iPad|iPhone|iPod/.test(navigator.userAgent || '');
+  var how = ios
+    ? 'من زرار المشاركة اختار «إضافة إلى الشاشة الرئيسية».'
+    : 'من قايمة المتصفح اختار «إضافة إلى الشاشة الرئيسية».';
+  return '<div class="note pwa"><span class="grow">تحب تحطها على شاشتك؟ '+how+'</span>'+
+    '<button class="x" data-act="pwaoff" aria-label="إخفاء">✕</button></div>';
+}
+document.addEventListener('click', function(e){
+  var el = e.target.closest('[data-act]');
+  if(!el) return;
+  if(el.getAttribute('data-act') === 'pwaoff'){ S.pwaHint = false; save(); render(); }
+});
+if('serviceWorker' in navigator && location.protocol !== 'file:'){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('service-worker.js').catch(function(){});
+  });
+}
+
 /* ---------- account screen ---------- */
 var accountMode = false;
 var acctMode = '';
@@ -4312,6 +4354,7 @@ function todayView(){
   var c = checklistCounts();
   return '<div class="wrap">'+
     '<div class="dayhead">'+esc(daySentence())+'</div>'+
+    installHint()+
     '<button class="addtask" data-act="addtask">+ مهمة</button>'+
     prayerCard()+
     adhLine('top')+
