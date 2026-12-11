@@ -7233,10 +7233,10 @@ function khPushCard(){
   if(s === 'on') return '<div class="times" style="margin-top:0">'+
       '<span class="lbl" style="min-width:56px">الإشعارات</span>'+
       '<span style="flex:1;font-size:14px;font-weight:750;color:var(--accent)">شغالة</span></div>'+
-    note('قبل كل درس وكل مذاكرة بـ٣٠ دقيقة، حتى لو التطبيق مقفول.')+
+    note('قبل كل درس وكل مذاكرة بـ٣٠ دقيقة وبـ٥ دقايق، حتى لو التطبيق مقفول.')+
     '<button class="btn btn-ghost btn-block" style="margin-top:12px" data-act="pushoff"'+(busy ? ' disabled' : '')+'>'+
       (busy ? 'بنقفل…' : 'اقفل الإشعارات')+'</button>';
-  return note('هنبعتلك إشعار قبل كل درس وكل مذاكرة بـ٣٠ دقيقة، حتى لو التطبيق مقفول.')+
+  return note('هنبعتلك إشعار قبل كل درس وكل مذاكرة بـ٣٠ دقيقة وبـ٥ دقايق، حتى لو التطبيق مقفول.')+
     (err ? '<div class="foot-note" style="text-align:right;color:var(--warn)">'+esc(err)+'</div>' : '')+
     '<button class="btn btn-primary btn-block" style="margin-top:12px" data-act="pushon"'+(busy ? ' disabled' : '')+'>'+
       (busy ? 'بنجهز…' : 'فعّل الإشعارات')+'</button>';
