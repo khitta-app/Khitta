@@ -4401,6 +4401,17 @@ function render(){
 }
 
 /* ---- أحداث v6 ---- */
+/* القايمة لسه بتتحرك؟ الضغطة مش ضغطة */
+(function(){
+  var lastScroll = 0;
+  function note(){ lastScroll = Date.now(); }
+  window.addEventListener('scroll', note, {passive:true, capture:true});
+  document.addEventListener('scroll', note, {passive:true, capture:true});
+  document.addEventListener('click', function(e){
+    if(Date.now() - lastScroll < 160){ e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+})();
+
 document.addEventListener('click', function(e){
   var el = e.target.closest('[data-act]');
   if(!el) return;
