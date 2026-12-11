@@ -6872,9 +6872,9 @@ function catchInit(){
 /* ---------- 6) التكرار المتباعد: ٣ مراجعات لكل درس ---------- */
 function rvName(n){ return String(n || '').replace(/^\s*درس\s+/, '').trim() || 'الدرس'; }
 function rvLabel(g){
-  if(g === 3) return 'بعد ٣ أيام';
-  if(g === 6) return 'بعد ٦ أيام';
-  if(g === 9) return 'بعد ٩ أيام';
+  if(g === 3) return 'من ٣ أيام';
+  if(g === 6) return 'من ٦ أيام';
+  if(g === 9) return 'من ٩ أيام';
   return 'مراجعة';
 }
 function reviewsFor(day){
