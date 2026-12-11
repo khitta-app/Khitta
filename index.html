@@ -610,7 +610,7 @@ function blank(){
     account:null, accounts:[], group:null, friends:null, roomTab:'room', openFriend:null,
     session:null, openMember:null, resetFor:null,
 
-    pwaHint:null,
+    pwaHint:null, vault:{}, lastName:null, justOut:false,
     emerg:null, summaries:null, quiz:null, draftSummary:null,
     backlog:[],
     adhkar:null,
@@ -651,6 +651,14 @@ function load(){
     if(o.pwaHint === 'wait') o.pwaHint = null;
     o.justOut = false;
     if(!Array.isArray(o.accounts)) o.accounts = o.account ? [o.account] : [];
+    if(!o.vault || typeof o.vault !== 'object') o.vault = {};
+    o.accounts.forEach(function(a){ if(!a.id) a.id = uid(); });
+    if(o.account){
+      var sameAcc = null;
+      o.accounts.forEach(function(a){ if(nameKey(a.name) === nameKey(o.account.name)) sameAcc = a; });
+      if(sameAcc){ o.account = sameAcc; }
+      else { if(!o.account.id) o.account.id = uid(); o.accounts.push(o.account); }
+    }
     if(!Array.isArray(o.summaries)) o.summaries = [];
     return Object.assign(b, o);
   }catch(e){ return blank(); }
@@ -2949,6 +2957,26 @@ document.addEventListener('change', function(e){
   S.stale = true; save(); render();
 });
 
+/* ---------- بيانات كل حساب على حدة ---------- */
+var APP_KEYS = ['v','accounts','account','vault','pwaHint','lastName','justOut'];
+function profileSnapshot(){
+  var out = {};
+  Object.keys(S).forEach(function(k){ if(APP_KEYS.indexOf(k) < 0) out[k] = S[k]; });
+  return JSON.parse(JSON.stringify(out));
+}
+function resetProfile(data){
+  var keep = {};
+  APP_KEYS.forEach(function(k){ keep[k] = S[k]; });
+  Object.keys(S).forEach(function(k){ if(APP_KEYS.indexOf(k) < 0) delete S[k]; });
+  var b = blank();
+  Object.keys(b).forEach(function(k){ S[k] = b[k]; });
+  Object.keys(keep).forEach(function(k){ if(keep[k] !== undefined) S[k] = keep[k]; });
+  if(!S.vault || typeof S.vault !== 'object') S.vault = {};
+  if(data) Object.keys(data).forEach(function(k){ S[k] = data[k]; });
+}
+function stashProfile(){ if(S.account && S.account.id){ S.vault[S.account.id] = profileSnapshot(); } }
+function needsWelcome(){ return !S.onboarded && !(S.accounts||[]).length && !Object.keys(S.vault||{}).length; }
+
 /* ---------- account screen ---------- */
 var accountMode = false;
 var acctMode = '';
@@ -2976,7 +3004,6 @@ function accountView(){
         '<input class="fin" id="inPass2" type="password" placeholder="اكتبها تاني" autocomplete="new-password"/>')+
       '<button class="btn btn-primary btn-block" style="margin-top:16px" data-act="'+(isIn?'signin':'signup')+'">'+(isIn?'ادخل':'اعمل حسابي')+'</button>'+
     '</div>'+
-    (isIn ? '' : '<button class="btn btn-block" data-act="skipaccount" style="margin-top:10px;color:var(--muted);font-weight:600">كمّل من غير حساب</button>')+
     (isIn && S.justOut ? '<div class="note" style="margin-top:12px"><span class="grow">خرجت من حسابك. بياناتك زي ما هي — ادخل بنفس الاسم وكلمة السر وترجع تلاقي كل حاجة.</span></div>' : '')+
     '<div class="foot-note">'+(isIn?'الدخول بنفس الاسم ونفس كلمة السر، على نفس التليفون.':'من غير حساب، الشلة والمجموعة هيقفلوا لحد ما تعمل واحد.')+'</div>'+
   '</div>';
@@ -2999,7 +3026,7 @@ function signedInView(){
 function acctHeader(){
   return '<header class="top"><div class="wrap top-in"><div class="logo">خ</div>'+
     '<div style="flex:1"><h1>حسابك</h1><div class="hsub">اسمك وكلمة السر</div></div>'+
-    (S.onboarded ? '<button class="btn btn-ghost" style="min-height:38px;padding:0 14px" data-act="backapp">رجوع</button>' : '')+
+    ((S.onboarded && S.account) ? '<button class="btn btn-ghost" style="min-height:38px;padding:0 14px" data-act="backapp">رجوع</button>' : '')+
   '</div></header>';
 }
 
@@ -3607,8 +3634,10 @@ document.addEventListener('click', function(e){
   if(act === 'signout'){
     var whoOut = S.account ? S.account.name : '';
     try{ if(whoOut) logAdd(whoOut, 'خرج من الحساب'); }catch(e){}
+    stashProfile();
     S.account = null;
     if(whoOut){ S.lastName = whoOut; S.justOut = true; }
+    resetProfile(null);
     acctMode = 'in';
     accountMode = true; sessionMode = false; emergencyMode = false; backlogMode = false;
     summaryMode = false; quizMode = false; recMode = false;
@@ -3628,10 +3657,12 @@ document.addEventListener('click', function(e){
     if(ps.length < 4){ toast('كلمة السر ٤ حروف على الأقل'); return; }
     if(ps !== ps2){ toast('كلمتين السر مش زي بعض'); return; }
     if(findAccount(nm)){ toast('الاسم ده معمول بيه حساب — ادخل بكلمة السر'); return; }
-    var acc = { name:nm, hash:hashPass(ps), at:Date.now(), joinedAt:Date.now() };
+    var acc = { id:uid(), name:nm, hash:hashPass(ps), at:Date.now(), joinedAt:Date.now() };
     S.justOut = false;
+    var hadLive = !!(S.onboarded || (S.subjects||[]).length || (S.lessons||[]).length || (S.tasks||[]).length);
     S.accounts = (S.accounts || []).concat([acc]);
     S.account = acc;
+    if(!hadLive) resetProfile(null);
     ensureGroup(); logAdd(nm, 'عمل حساب'); save();
     accountMode = false; acctMode = '';
     if(!S.onboarded){ setupMode = true; }
@@ -3648,6 +3679,7 @@ document.addEventListener('click', function(e){
     found.at = Date.now();
     S.justOut = false;
     S.account = found;
+    resetProfile(S.vault[found.id] || null);
     ensureGroup(); logAdd(found.name, 'دخل للحساب'); save();
     accountMode = false; acctMode = '';
     if(!S.onboarded){ setupMode = true; }
@@ -4539,6 +4571,7 @@ function adhReadView(){
 /* ---- الراوتر الجديد ---- */
 function render(){
   var app = document.getElementById('app');
+  if(!S.account && !needsWelcome()){ app.innerHTML = accountView(); window.scrollTo(0,0); return; }
   if(accountMode){ app.innerHTML = (S.onboarded ? acctHeader() : '') + accountView(); return; }
   if(sessionMode){ app.innerHTML = sessionHeader() + sessionView(); renderFocus(); return; }
   if(backlogMode){ app.innerHTML = backlogHeader() + backlogView(); return; }
@@ -4683,6 +4716,7 @@ document.addEventListener('input', function(e){
 });
 
 /* ---------------- boot ---------------- */
+if(S.account && S.account.id && !S.vault[S.account.id]){ S.vault[S.account.id] = profileSnapshot(); save(); }
 render();
 if(S.onboarded){
   if(!S.prayers[todayYmd()]) fetchPrayers();
