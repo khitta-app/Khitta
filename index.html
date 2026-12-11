@@ -720,6 +720,20 @@ html,body{touch-action:pan-x pan-y}
 
 @media print{ .undobar{display:none !important} }
 
+
+/* ---------- v13: الشلة الحقيقية ---------- */
+#grRoot .grcode{margin-top:14px;background:var(--accent-soft);color:var(--accent-ink);border-radius:14px;
+  padding:13px 10px 15px;text-align:center;font-size:27px;font-weight:800;letter-spacing:7px;
+  font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;line-height:1.15}
+#grRoot .grcode small{display:block;font-size:11px;font-weight:700;letter-spacing:0;margin-bottom:7px;
+  color:var(--muted);direction:rtl}
+#grRoot .grlead{font-size:10.5px;font-weight:700;color:var(--accent-ink);white-space:nowrap}
+#grRoot .grchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
+#grRoot .grchip{min-height:44px;padding:0 14px;border-radius:12px;background:var(--surface-2);
+  color:var(--ink-2);font-size:13.5px;font-weight:700;transition:background .15s,color .15s}
+#grRoot .grchip.on{background:var(--accent);color:#04150f}
+#grRoot .grsub{font-size:12px;color:var(--muted);white-space:normal;line-height:1.6}
+#grRoot select.fin{appearance:none;-webkit-appearance:none;padding-left:40px;background-repeat:no-repeat;background-position:left 14px center;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1l5 5 5-5' fill='none' stroke='%238a938d' stroke-width='2' stroke-linecap='round'/></svg>")}
 </style>
 </head>
 <body>
@@ -2231,84 +2245,8 @@ function friendStatus(f, idx){
   return { txt:'خلّص بلوك النهاردة', tone:'done' };
 }
 function roomView(){
-  ensureRoom();
   if(!feat('room')) return lockedCard('غرفة المذاكرة مقفولة', 'مالك المجموعة قفل الغرفة، فالأعضاء مش شايفين بعض دلوقتي.');
-  if(!S.account){
-    return '<div class="wrap"><div class="card" style="margin-top:16px;text-align:center;padding:26px 18px">'+
-      '<div class="fname" style="font-size:17px">الشلة محتاجة حساب</div>'+
-      '<div class="fst" style="margin-top:6px;white-space:normal">اعمل حساب باسمك الثلاثي وكلمة سر، وبعدها تدعي أصحابك وتذاكروا مع بعض.</div>'+
-      '<button class="btn btn-primary btn-block" style="margin-top:16px" data-act="newaccount">اعمل حساب</button>'+
-    '</div></div>';
-  }
-  var inSession = S.room.session && (Date.now() - S.room.session.at) < S.room.session.dur*60000;
-  var onNow = 0;
-  friendsList().forEach(function(f,i){ if(!f.muted && !f.blocked && friendStatus(f,i).tone === 'on') onNow++; });
-  if(inSession) onNow++;
-
-  var rows = friendsList().map(function(f,i){
-    var st = f.blocked ? { txt:'الحساب موقوف', tone:'idle' }
-      : (f.muted ? { txt:'مكتوم من مالك المجموعة', tone:'idle' } : friendStatus(f,i));
-    return '<div class="frow">'+
-      '<span class="av" style="background:'+f.color+'">'+f.name.charAt(0)+'</span>'+
-      '<span class="fmeta2"><span class="fname">'+f.name+'</span>'+
-        '<span class="fst '+(st.tone==='on'?'on':'')+'">'+esc(st.txt)+'</span></span>'+
-      (st.tone==='on'?'<span class="dotlive"></span>':'')+
-    '</div>';
-  }).join('');
-
-  var mine = '<div class="frow">'+
-    '<span class="av me">أنا</span>'+
-    '<span class="fmeta2"><span class="fname">إنت</span>'+
-      '<span class="fst '+(inSession?'on':'')+'">'+(inSession?'بذاكر مع الشلة دلوقتي':'مش في بلوك دلوقتي')+'</span></span>'+
-    (inSession?'<span class="dotlive"></span>':'')+
-  '</div>';
-
-  var tasks = S.room.tasks.map(function(task){
-    var fr = friendsList().filter(function(f){ return f.id === task.who; })[0];
-    var who = task.who === 'me' ? 'أنا' : (fr ? fr.name : '?');
-    var mineT = task.who === 'me';
-    return '<div class="task'+(task.done?' done':'')+'">'+
-      '<button class="tchk" data-act="task" data-id="'+task.id+'" aria-label="خلصتها">'+ICON.check+'</button>'+
-      '<span class="ttxt">'+esc(task.text)+'</span>'+
-      (mineT ? '<span class="who me">أنا</span>' : '<button class="who" data-act="take" data-id="'+task.id+'">'+who+'</button>')+
-    '</div>';
-  }).join('');
-
-  var doneT = S.room.tasks.filter(function(x){ return x.done; }).length;
-
-  var ss = S.session && S.session.split ? S.session : null;
-  var sessCard = ss ? '<div class="card" style="margin-top:12px">'+
-      '<div class="ec-top"><span class="ec-tag">جلسة النهاردة</span>'+
-        '<span class="ec-days">'+clock(toMin(ss.start))+' · '+ss.dur+' دقيقة</span></div>'+
-      '<div class="ec-title" style="font-size:17px;margin-top:8px">'+esc(ss.goal || 'جلسة مذاكرة')+'</div>'+
-      '<div class="ec-date">'+sessionPeople().length+' أشخاص · '+ss.tasks.length+' مهام متقسمة</div>'+
-      '<button class="btn btn-ghost btn-block" style="margin-top:12px" data-act="newsession">افتح الجلسة والتقسيم</button>'+
-    '</div>' : '';
-
-  return '<div class="wrap">'+
-    '<div class="card" style="margin-top:16px">'+
-      '<div class="ec-top"><span class="ec-tag">غرفة المذاكرة</span><span class="ec-days">'+onNow+' من '+(friendsList().length+1)+' بذاكروا</span></div>'+
-      '<div class="ec-title">شلة الأحياء</div>'+
-      '<div class="ec-date">أصحابك شايفين إنت شغال على إيه، وإنت شايفهم. البلوك بيبدأ عند الكل في نفس الوقت.</div>'+
-      '<button class="btn btn-primary btn-block" style="margin-top:14px" data-act="newsession">اعمل جلسة مع الشلة</button>'+
-      '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="groupstart">'+
-        (inSession ? 'انتظر… البلوك شغال' : 'بلوك سريع دلوقتي')+'</button>'+
-      '<div class="foot-note" style="text-align:right">أصحابك هنا محاكاة للتجربة — من غير سيرفر.</div>'+
-    '</div>'+
-    sessCard +
-
-    '<section class="sect">'+
-      '<div class="sect-h"><h2>مين بيعمل إيه دلوقتي</h2></div>'+
-      '<div class="card" style="padding:8px 14px">'+ mine + rows +'</div>'+
-    '</section>'+
-
-    '<section class="sect">'+
-      '<div class="sect-h"><h2>مهام النهاردة</h2>'+
-        '<span class="muted small">'+doneT+' من '+S.room.tasks.length+' خلصوا</span></div>'+
-      '<div class="card" style="padding:6px 14px">'+ tasks +'</div>'+
-      '<button class="addbtn" data-act="shuffle">قسّم المهام من جديد</button>'+
-    '</section>'+
-  '</div>';
+  return '<div class="wrap"><div id="grRoot">' + grBody() + '</div></div>';
 }
 
 /* =====================================================================
@@ -5893,16 +5831,12 @@ function renderMain(){
   else if(S.tab === 'quran') body = quranView();
   else if(S.tab === 'adh') body = adhView();
   else if(S.tab === 'settings') body = settingsView();
-  else if(S.tab === 'room'){
-    var rt = S.roomTab || 'room';
-    if(rt === 'admin' && !S.account) rt = 'room';
-    body = '<div class="wrap" style="padding-top:14px">' + roomTabs() + '</div>' +
-      (rt === 'group' ? groupView() : (rt === 'friends' ? friendsView() : (rt === 'admin' ? adminView() : roomView())));
-  }
+  else if(S.tab === 'room'){ body = roomView(); }
   else body = todayView();
   app.innerHTML = header() + body + nav();
   tabIntoView();
   renderFocus();
+  if(S.tab === 'room') grEnsure();
 }
 
 /* ---------- 9) أحداث v10 ---------- */
@@ -6176,6 +6110,449 @@ function render(){
   renderMain();
   if(sy > 0 && sig === viewSig() && !(window.scrollY || 0)) restoreScroll(sy);
 }
+
+
+/* =====================================================================
+   v13 — الشلة الحقيقية: مجموعة على السيرفر (Supabase)
+   صاحب الشلة بيعملها وياخد كود ٦ حروف، وأصحابه يدخلوا الكود. السيرفر
+   بيرجّع أعضاء شلتك بس. القراءة كل ١٢ ثانية، من غير websockets.
+   لو النت وقع، الشلة بس هي اللي بتقول مش قادرة توصل — باقي التطبيق شغال.
+   ===================================================================== */
+var GR_MAX = 10;
+var GR_POLL = 12000;
+var GR = { state:'idle', err:'', data:null, at:0, busy:'', note:'', sessOpen:false };
+var GR_ERR = {
+  noauth:'الشلة محتاجة حساب.',
+  in_group:'إنت في شلة بالفعل.',
+  code:'الكود ٦ حروف أو أرقام.',
+  nocode:'الكود غلط. اتأكد منه وجرب تاني.',
+  full:'الشلة كاملة — ١٠ أشخاص.',
+  notowner:'صاحب الشلة بس اللي يقدر يشيل حد.',
+  nogroup:'إنت مش في شلة.',
+  self:'مش هتقدر تشيل نفسك — استخدم «اسيب الشلة».',
+  retry:'حصلت مشكلة في الكود، جرب تاني.'
+};
+function grMsg(c){ return GR_ERR[c] || 'حصلت مشكلة. جرب تاني.'; }
+
+/* ---------- الاتصال ---------- */
+function grToken(){
+  var accId = S.account && S.account.id;
+  if(!accId) return Promise.resolve(null);
+  if(!navigator.onLine) return Promise.resolve(null);
+  var t = sbTokens(accId);
+  if(t && t.rt){
+    return sbSession(accId).then(function(tok){ return (tok && tok.at) ? tok : null; },
+      function(){ return null; });
+  }
+  return sbProvision(accId).then(function(tok){ return (tok && tok.at) ? tok : null; },
+    function(){ return null; });
+}
+function grCall(fn, body){
+  return grToken().then(function(tok){
+    if(!tok) throw { offline:true };
+    return sbFetch('/rest/v1/rpc/' + fn, {
+      method:'POST',
+      headers:{ 'Authorization':'Bearer ' + tok.at },
+      body: body || {}
+    });
+  });
+}
+function grFail(e){
+  if(e && e.offline){
+    var t = S.account ? sbTokens(S.account.id) : null;
+    GR.state = (t && t.rt) ? 'offline' : 'noserver';
+    GR.err = '';
+  }else{
+    GR.state = 'error';
+    GR.err = sbErrText(e);
+  }
+  GR.at = Date.now();
+}
+function grRefresh(quiet){
+  if(!S.account) return Promise.resolve(null);
+  if(!quiet){ GR.state = GR.data ? GR.state : 'loading'; grPaint(); }
+  return grCall('khitta_group_state', {}).then(function(d){
+    if(d && d.ok === false){ GR.state = 'error'; GR.err = grMsg(d.err); }
+    else { GR.state = 'ok'; GR.err = ''; GR.data = d; }
+    GR.at = Date.now();
+    grPaint();
+    return GR.data;
+  }).catch(function(e){
+    grFail(e);
+    grPaint();
+    return null;
+  });
+}
+function grEnsure(){
+  if(!S.account) return;
+  var now = Date.now();
+  if(GR.state === 'idle' ||
+     ((GR.state === 'offline' || GR.state === 'error' || GR.state === 'noserver') && now - GR.at > 20000)){
+    grRefresh(false);
+  }
+}
+function grPoll(){
+  if(!S.onboarded || !S.account) return;
+  if(document.hidden) return;
+  if((S.tab || 'today') !== 'room') return;
+  if(!GR.data || !GR.data.group) return;
+  if(GR.busy) return;
+  grRefresh(true);
+}
+
+/* ---------- الرسم ---------- */
+function grPaint(force){
+  var el = document.getElementById('grRoot');
+  if(!el) return;
+  if(!force && GR.sessOpen) return;
+  var a = document.activeElement;
+  if(!force && a && a.closest && a.closest('#grRoot') &&
+     (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA')) return;
+  el.innerHTML = grBody();
+}
+function grAgo(iso){
+  if(!iso) return null;
+  var d = new Date(iso);
+  if(isNaN(d.getTime())) return null;
+  return Math.max(0, Math.round((Date.now() - d.getTime()) / 60000));
+}
+function grStudyLine(m){
+  if(!m.studying) return { txt:'مش بيدرس دلوقتي', on:false };
+  var mins = grAgo(m.studying_at);
+  if(mins === null) return { txt:'بذاكر ' + m.studying, on:true };
+  if(mins < 2) return { txt:'بذاكر ' + m.studying + ' دلوقتي', on:true };
+  if(mins < 60) return { txt:'بذاكر ' + m.studying + ' من ' + ar(mins) + ' دقيقة', on:true };
+  if(mins < 180) return { txt:'بذاكر ' + m.studying + ' من ' + ar(Math.round(mins / 60)) + ' ساعة', on:true };
+  return { txt:'آخر حاجة: ' + m.studying + ' (من ' + ar(Math.round(mins / 60)) + ' ساعة)', on:false };
+}
+function grWhen(iso){
+  if(!iso) return '';
+  var d = new Date(iso);
+  if(isNaN(d.getTime())) return '';
+  var day = ymd(d);
+  var lbl = day === todayYmd() ? 'النهاردة' : (day === addDays(todayYmd(), 1) ? 'بكرة' : fmtDay(day));
+  return lbl + ' · ' + clock(d.getHours() * 60 + d.getMinutes());
+}
+function grNote(){
+  return GR.note ? '<div class="note" style="margin-top:12px"><span class="grow">' + esc(GR.note) + '</span></div>' : '';
+}
+function grSubOpts(){
+  return '<datalist id="grSubOpts">' + subjectsList().map(function(s){
+    return '<option value="' + esc(s.name) + '"></option>';
+  }).join('') + '</datalist>';
+}
+function grNoAccount(){
+  return '<div class="card" style="margin-top:16px;text-align:center;padding:26px 18px">'+
+    '<div class="fname" style="font-size:17px">الشلة محتاجة حساب</div>'+
+    '<div class="fst" style="margin-top:6px;white-space:normal;line-height:1.6">اعمل حساب باسمك الثلاثي وشعبتك، وبعدها اعمل شلة وابعت الكود لأصحابك.</div>'+
+    '<button class="btn btn-primary btn-block" style="margin-top:16px" data-act="newaccount">اعمل حساب</button>'+
+  '</div>';
+}
+function grLoading(){
+  return '<div class="card" style="margin-top:16px;text-align:center;padding:22px 18px">'+
+    '<div class="grsub">بنجيب الشلة…</div></div>';
+}
+function grDown(){
+  if(GR.state === 'noserver'){
+    return '<div class="card" style="margin-top:16px;text-align:center;padding:24px 18px">'+
+      '<div class="fname" style="font-size:16px">الشلة محتاجة اسمك وشعبتك</div>'+
+      '<div class="grsub" style="margin-top:6px">الحساب بيتسجل على السيرفر لما تكون مختار شعبتك وعندك مادة واحدة على الأقل. كمّلها وبعدها اعمل الشلة.</div>'+
+      '<button class="btn btn-primary btn-block" style="margin-top:14px" data-act="go" data-tab="subjects">افتح موادك</button>'+
+      '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-gr="retry">حاول تاني</button>'+
+    '</div>';
+  }
+  var txt = (GR.state === 'offline') ? 'مش قادر أوصل للشلة دلوقتي.' : (GR.err || 'حصلت مشكلة في الشلة.');
+  return '<div class="card" style="margin-top:16px;text-align:center;padding:24px 18px">'+
+    '<div class="fname" style="font-size:16px">' + esc(txt) + '</div>'+
+    '<div class="grsub" style="margin-top:6px">الشلة بس هي اللي واقفة. باقي التطبيق شغال عادي، ويومك محفوظ على التليفون.</div>'+
+    '<button class="btn btn-primary btn-block" style="margin-top:14px" data-gr="retry">حاول تاني</button>'+
+  '</div>';
+}
+function grStart(){
+  return '<div class="card" style="margin-top:16px">'+
+      '<div class="ec-top"><span class="ec-tag">الشلة</span><span class="ec-days">لحد ' + ar(GR_MAX) + ' أشخاص</span></div>'+
+      '<div class="ec-title">اعمل شلة وابعت الكود لأصحابك</div>'+
+      '<div class="ec-date">اللي معاه الكود بس هو اللي ينضم. وتقدر تشيل أي حد بعدين.</div>'+
+      '<label class="fl">بتذاكروا إيه؟</label>'+
+      '<input class="fin" id="grSubject" list="grSubOpts" placeholder="مثال: أحياء" autocomplete="off"/>'+
+      '<button class="btn btn-primary btn-block" style="margin-top:14px" data-gr="create">'+
+        (GR.busy === 'create' ? 'بنعمل الشلة…' : 'اعمل شلة') + '</button>'+
+    '</div>'+
+    '<div class="card" style="margin-top:12px">'+
+      '<label class="fl" style="margin-top:0">عندك كود من صاحبك؟</label>'+
+      '<div style="display:flex;gap:8px;align-items:center">'+
+        '<input class="fin" id="grCode" maxlength="6" placeholder="٦ حروف وأرقام" autocomplete="off" autocapitalize="characters" style="flex:1;min-width:0;text-transform:uppercase;letter-spacing:3px;font-weight:700"/>'+
+        '<button class="btn btn-primary" style="min-height:46px;padding:0 18px;flex:0 0 auto" data-gr="join">'+
+          (GR.busy === 'join' ? '…' : 'انضم') + '</button>'+
+      '</div>'+
+      '<div class="foot-note" style="text-align:right">الكود بيجي من اللي عمل الشلة، وبيفضل ٦ حروف.</div>'+
+    '</div>'+
+    grSubOpts() + grNote();
+}
+function grMemberRow(m, g){
+  var st = grStudyLine(m);
+  var nm = m.name || 'زميل';
+  var tr = m.track || 'من غير شعبة';
+  var color = COLORS[hashStr(nm) % COLORS.length];
+  return '<div class="frow">'+
+    '<span class="av" style="background:' + color + '">' + esc(nm.charAt(0)) + '</span>'+
+    '<span class="fmeta2"><span class="fname">' + esc(nm) + (m.is_me ? ' · إنت' : '') +
+      (m.is_owner ? ' <span class="grlead">صاحب الشلة</span>' : '') + '</span>'+
+      '<span class="fst' + (st.on ? ' on' : '') + '" style="white-space:normal;line-height:1.5">' +
+        esc(tr) + ' · ' + esc(st.txt) + '</span></span>'+
+    ((g.is_owner && !m.is_me) ?
+      '<button class="del" style="width:44px;height:44px" data-gr="remove" data-id="' + esc(m.user_id) + '" aria-label="شيل من الشلة">' + ICON.trash + '</button>' : '')+
+  '</div>';
+}
+function grSessionCard(g, me){
+  var has = !!(g.session_subject && g.session_at);
+  var head = '<div class="sect-h"><h2>الجلسة المشتركة</h2>' +
+    (has ? '<span class="muted small">' + esc(grWhen(g.session_at)) + '</span>' : '') + '</div>';
+  if(GR.sessOpen){
+    var d = has ? new Date(g.session_at) : null;
+    var dd = (d && !isNaN(d.getTime())) ? ymd(d) : todayYmd();
+    var tt = (d && !isNaN(d.getTime())) ? hhmm(d.getHours() * 60 + d.getMinutes()) : '19:00';
+    var dur = g.session_dur || 50;
+    return '<section class="sect">' + head + '<div class="card">'+
+        '<label class="fl" style="margin-top:0">المادة</label>'+
+        '<input class="fin" id="grSessSubj" list="grSubOpts" value="' + esc(g.session_subject || '') + '" placeholder="مثال: أحياء" autocomplete="off"/>'+
+        '<label class="fl">اليوم</label>'+
+        '<input class="fin" type="date" id="grSessDate" value="' + dd + '"/>'+
+        '<label class="fl">الساعة</label>'+
+        '<input class="fin" type="time" id="grSessTime" value="' + tt + '"/>'+
+        '<label class="fl">المدة</label>'+
+        '<select class="fin" id="grSessDur">' + [25, 50, 90, 120].map(function(x){
+          return '<option value="' + x + '"' + (dur === x ? ' selected' : '') + '>' + ar(x) + ' دقيقة</option>';
+        }).join('') + '</select>'+
+        '<div style="display:flex;gap:8px;margin-top:14px">'+
+          '<button class="btn btn-primary" style="flex:1" data-gr="sesssave">'+
+            (GR.busy === 'sess' ? 'بنحفظ…' : 'احفظ') + '</button>'+
+          '<button class="btn btn-ghost" style="flex:1" data-gr="sesscancel">إلغاء</button>'+
+        '</div>'+
+        '<div class="foot-note" style="text-align:right">الجلسة واحدة للشلة كلها، وبتظهر عند الكل.</div>'+
+      '</div></section>';
+  }
+  var body;
+  if(has){
+    body = '<div class="ec-top"><span class="ec-tag">' + esc(g.session_subject) + '</span>' +
+        '<span class="ec-days">' + ar(g.session_dur) + ' دقيقة</span></div>'+
+      '<div class="ec-title" style="font-size:17px">' + esc(grWhen(g.session_at)) + '</div>'+
+      '<div class="ec-date">' + (g.session_by_name ? 'اقترحها ' + esc(g.session_by_name) : '') + '</div>';
+  }else{
+    body = '<div class="grsub">مفيش جلسة لسه. اختاروا مادة ووقت يناسب الكل، والجلسة بتظهر عند كل الأعضاء.</div>';
+  }
+  return '<section class="sect">' + head + '<div class="card">' + body +
+      '<button class="btn ' + (has ? 'btn-ghost' : 'btn-primary') + ' btn-block" style="margin-top:12px" data-gr="sessopen">' +
+        (has ? 'غيّر الجلسة' : 'اقترح جلسة') + '</button>'+
+      (has ? '<button class="btn btn-block" style="margin-top:6px;color:var(--muted);min-height:44px" data-gr="sessclear">امسح الجلسة</button>' : '')+
+    '</div></section>';
+}
+function grGroup(g){
+  var mem = (GR.data && GR.data.members) || [];
+  var me = null;
+  mem.forEach(function(m){ if(m.is_me) me = m; });
+  var owner = mem.filter(function(m){ return m.is_owner; })[0] || null;
+  var n = mem.length;
+  var out = '';
+  if(GR.state === 'offline' || GR.state === 'error'){
+    out += '<div class="note" style="margin-top:16px;background:var(--warn-soft);color:var(--warn)">'+
+      '<span class="grow">مش قادر أوصل للشلة دلوقتي — دي آخر حاجة عرفناها.</span>'+
+      '<button class="x" data-gr="retry">حاول</button></div>';
+  }
+  out += '<div class="card" style="margin-top:16px">'+
+      '<div class="ec-top"><span class="ec-tag">شلتك</span><span class="ec-days">' + ar(n) + ' من ' + ar(GR_MAX) + '</span></div>'+
+      '<div class="ec-title">' + esc(g.subject || 'شلة مذاكرة') + '</div>'+
+      '<div class="ec-date">' + (owner ? 'صاحب الشلة: ' + esc(owner.name) : '') + '</div>'+
+      ((g.is_owner && g.code) ?
+        '<div class="grcode"><small>ابعت الكود ده لأصحابك</small>' + esc(g.code.slice(0, 3)) + ' ' + esc(g.code.slice(3)) + '</div>'+
+        '<div style="display:flex;gap:8px;margin-top:10px">'+
+          '<button class="btn btn-ghost" style="flex:1;min-height:44px" data-gr="copy">انسخ الكود</button>'+
+          '<button class="btn btn-ghost" style="flex:1;min-height:44px" data-gr="share">شارك</button>'+
+        '</div>'
+        : '<div class="foot-note" style="text-align:right">الكود مع صاحب الشلة.</div>')+
+    '</div>';
+
+  out += '<section class="sect"><div class="sect-h"><h2>أعضاء الشلة</h2>'+
+      '<span class="muted small">' + ar(n) + ' من ' + ar(GR_MAX) + '</span></div>'+
+    '<div class="card" style="padding:6px 14px">' +
+      mem.map(function(m){ return grMemberRow(m, g); }).join('') + '</div>'+
+    (n >= GR_MAX ? '<div class="foot-note" style="text-align:right">الشلة كاملة. لو عايز حد تاني، شيل حد الأول.</div>' : '')+
+  '</section>';
+
+  var chips = subjectsList().map(function(s){
+    var on = !!(me && me.studying === s.name);
+    return '<button class="grchip' + (on ? ' on' : '') + '" data-gr="study" data-sub="' + esc(s.name) + '">' + esc(s.name) + '</button>';
+  }).join('');
+  out += '<section class="sect"><div class="sect-h"><h2>بتذاكر إيه دلوقتي؟</h2></div><div class="card">'+
+    '<div class="grsub">' + (me && me.studying ? 'أصحابك شايفينك: ' + esc(grStudyLine(me).txt) : 'اختار مادة، وأصحابك هيشوفوا إنك بذاكرها.') + '</div>'+
+    '<div class="grchips">' + (chips || '<span class="grsub">لسه مفيش مواد — زوّد موادك الأول.</span>') + '</div>'+
+    (me && me.studying ? '<button class="btn btn-ghost btn-block" style="margin-top:12px" data-gr="study" data-sub="">بطّل المذاكرة</button>' : '')+
+  '</div></section>';
+
+  out += grSessionCard(g, me);
+
+  out += '<section class="sect">'+
+    '<button class="btn btn-ghost btn-block" style="color:var(--warn)" data-gr="leave">' +
+      (g.is_owner ? 'اقفل الشلة' : 'اسيب الشلة') + '</button>'+
+    '<div class="foot-note">' + (g.is_owner ? 'لو قفلت الشلة، الأعضاء هيخرجوا منها.' : 'هتخرج من الشلة، وهتختفي من عند أصحابك.') + '</div>'+
+  '</section>' + grNote();
+  return out;
+}
+function grBody(){
+  if(!feat('room')) return lockedCard('غرفة المذاكرة مقفولة', 'مالك المجموعة قفل الغرفة، فالأعضاء مش شايفين بعض دلوقتي.');
+  if(!S.account) return grNoAccount();
+  if(!GR.data){
+    if(GR.state === 'loading' || GR.state === 'idle') return grLoading();
+    return grDown();
+  }
+  var g = GR.data.group;
+  if(!g) return (GR.state === 'offline' || GR.state === 'error' || GR.state === 'noserver') ? grDown() : grStart();
+  return grGroup(g);
+}
+
+/* ---------- الأفعال ---------- */
+function grCreate(){
+  if(GR.busy) return;
+  var inp = document.getElementById('grSubject');
+  var subj = inp ? String(inp.value || '').trim() : '';
+  GR.busy = 'create'; GR.note = ''; grPaint(true);
+  grCall('khitta_group_new', {
+    p_subject: subj, p_dur: 50,
+    p_name: (S.account ? S.account.name : ''),
+    p_track: (S.track || '')
+  }).then(function(d){
+    GR.busy = '';
+    if(d && d.ok){ GR.note = 'اتعملت الشلة. ابعت الكود لأصحابك.'; return grRefresh(true); }
+    GR.note = grMsg(d && d.err); grPaint(true);
+  }).catch(function(e){
+    GR.busy = ''; grFail(e); grPaint(true);
+  });
+}
+function grJoin(){
+  if(GR.busy) return;
+  var inp = document.getElementById('grCode');
+  var code = inp ? String(inp.value || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase() : '';
+  if(code.length !== 6){ GR.note = 'الكود ٦ حروف أو أرقام.'; grPaint(true); return; }
+  GR.busy = 'join'; GR.note = ''; grPaint(true);
+  grCall('khitta_group_join', {
+    p_code: code,
+    p_name: (S.account ? S.account.name : ''),
+    p_track: (S.track || '')
+  }).then(function(d){
+    GR.busy = '';
+    if(d && d.ok){ GR.note = 'إنت في الشلة دلوقتي.'; return grRefresh(true); }
+    GR.note = grMsg(d && d.err); grPaint(true);
+  }).catch(function(e){
+    GR.busy = ''; grFail(e); grPaint(true);
+  });
+}
+function grStudy(sub){
+  if(GR.busy) return;
+  GR.busy = 'study'; GR.note = '';
+  grCall('khitta_study', { p_subject: sub || '' }).then(function(d){
+    GR.busy = '';
+    if(d && d.ok) return grRefresh(true);
+    GR.note = grMsg(d && d.err); grPaint(true);
+  }).catch(function(e){
+    GR.busy = ''; grFail(e); grPaint(true);
+  });
+}
+function grRemove(id){
+  if(GR.busy || !id) return;
+  if(typeof confirm === 'function' && !confirm('هتشيله من الشلة؟')) return;
+  GR.busy = 'remove'; GR.note = '';
+  grCall('khitta_group_remove', { p_user: id }).then(function(d){
+    GR.busy = '';
+    if(d && d.ok){ GR.note = 'اتشال من الشلة.'; return grRefresh(true); }
+    GR.note = grMsg(d && d.err); grPaint(true);
+  }).catch(function(e){
+    GR.busy = ''; grFail(e); grPaint(true);
+  });
+}
+function grLeave(){
+  if(GR.busy) return;
+  var g = GR.data && GR.data.group;
+  var q = (g && g.is_owner) ? 'هتقفل الشلة والأعضاء هيخرجوا منها. متأكد؟' : 'هتخرج من الشلة. متأكد؟';
+  if(typeof confirm === 'function' && !confirm(q)) return;
+  GR.busy = 'leave'; GR.note = '';
+  grCall('khitta_group_leave', {}).then(function(d){
+    GR.busy = '';
+    if(d && d.ok){ GR.data = { ok:true, group:null, members:[] }; GR.note = 'خرجت من الشلة.'; grPaint(true); return; }
+    GR.note = grMsg(d && d.err); grPaint(true);
+  }).catch(function(e){
+    GR.busy = ''; grFail(e); grPaint(true);
+  });
+}
+function grSessSave(){
+  if(GR.busy) return;
+  var sEl = document.getElementById('grSessSubj');
+  var dEl = document.getElementById('grSessDate');
+  var tEl = document.getElementById('grSessTime');
+  var uEl = document.getElementById('grSessDur');
+  var subj = sEl ? String(sEl.value || '').trim() : '';
+  var dd = dEl ? String(dEl.value || '') : '';
+  var tt = tEl ? String(tEl.value || '') : '';
+  var dur = uEl ? (+uEl.value || 50) : 50;
+  if(!subj){ GR.note = 'اكتب المادة اللي هتذاكروها.'; grPaint(true); return; }
+  var iso = null;
+  if(dd && tt){
+    var p1 = dd.split('-'), p2 = tt.split(':');
+    var dt = new Date(+p1[0], +p1[1] - 1, +p1[2], +p2[0], +p2[1], 0);
+    if(!isNaN(dt.getTime())) iso = dt.toISOString();
+  }
+  if(!iso){ GR.note = 'اختار اليوم والوقت.'; grPaint(true); return; }
+  GR.busy = 'sess'; GR.note = '';
+  grCall('khitta_session_set', { p_subject: subj, p_at: iso, p_dur: dur }).then(function(d){
+    GR.busy = '';
+    if(d && d.ok){ GR.sessOpen = false; GR.note = 'الجلسة اتحددت، وأصحابك هيشوفوها.'; return grRefresh(true); }
+    GR.note = grMsg(d && d.err); grPaint(true);
+  }).catch(function(e){
+    GR.busy = ''; grFail(e); grPaint(true);
+  });
+}
+function grSessClear(){
+  if(GR.busy) return;
+  GR.busy = 'sess'; GR.note = '';
+  grCall('khitta_session_set', { p_subject: '', p_at: null, p_dur: 50 }).then(function(d){
+    GR.busy = '';
+    if(d && d.ok){ GR.note = 'اتمسحت الجلسة.'; return grRefresh(true); }
+    GR.note = grMsg(d && d.err); grPaint(true);
+  }).catch(function(e){
+    GR.busy = ''; grFail(e); grPaint(true);
+  });
+}
+function grShare(){
+  var g = GR.data && GR.data.group;
+  if(!g || !g.code) return;
+  var txt = 'ادخل كود الشلة في تطبيق خطة: ' + g.code;
+  try{
+    if(navigator.share){ navigator.share({ text: txt }).catch(function(){}); return; }
+  }catch(e){}
+  copyText(g.code);
+}
+function grAct(a, el){
+  if(a === 'retry'){ GR.note = ''; grRefresh(false); return; }
+  if(a === 'create'){ grCreate(); return; }
+  if(a === 'join'){ grJoin(); return; }
+  if(a === 'copy'){ var g = GR.data && GR.data.group; if(g && g.code) copyText(g.code); return; }
+  if(a === 'share'){ grShare(); return; }
+  if(a === 'study'){ grStudy(el.getAttribute('data-sub') || ''); return; }
+  if(a === 'remove'){ grRemove(el.getAttribute('data-id')); return; }
+  if(a === 'leave'){ grLeave(); return; }
+  if(a === 'sessopen'){ GR.sessOpen = true; GR.note = ''; grPaint(true); return; }
+  if(a === 'sesscancel'){ GR.sessOpen = false; GR.note = ''; grPaint(true); return; }
+  if(a === 'sesssave'){ grSessSave(); return; }
+  if(a === 'sessclear'){ grSessClear(); return; }
+}
+document.addEventListener('click', function(e){
+  var el = (e.target && e.target.closest) ? e.target.closest('[data-gr]') : null;
+  if(!el) return;
+  grAct(el.getAttribute('data-gr'), el);
+});
+setInterval(function(){ try{ grPoll(); }catch(e){} }, GR_POLL);
+window.addEventListener('online', function(){
+  if(S.account && (S.tab || 'today') === 'room') grRefresh(true);
+});
 
 /* ---------------- boot ---------------- */
 if(S.account && S.account.id && !S.vault[S.account.id]){ S.vault[S.account.id] = profileSnapshot(); save(); }
