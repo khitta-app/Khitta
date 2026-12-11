@@ -1,0 +1,35 @@
+name: khitta-push
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: khitta-push
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: install
+        working-directory: push
+        run: npm install --no-audit --no-fund --omit=dev
+      - name: send
+        working-directory: push
+        run: node send.mjs
+        env:
+          SUPABASE_URL: https://hfzawwuxcmnkpdwiblir.supabase.co
+          KHITTA_SUPABASE_KEY: ${{ secrets.KHITTA_SUPABASE_KEY }}
+          KHITTA_PUSH_SECRET: ${{ secrets.KHITTA_PUSH_SECRET }}
+          KHITTA_VAPID_PUBLIC: ${{ secrets.KHITTA_VAPID_PUBLIC }}
+          KHITTA_VAPID_PRIVATE: ${{ secrets.KHITTA_VAPID_PRIVATE }}
