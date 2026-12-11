@@ -2835,6 +2835,130 @@ function backlogView(){
   '</div>';
 }
 
+/* =====================================================================
+   نسخة احتياطية: تنزيل حالة التطبيق كلها في ملف، وترجيعها بعدين
+   ===================================================================== */
+var restoreDraft = null;
+
+function backupName(){
+  return 'khitta-' + todayYmd() + '.json';
+}
+function backupJSON(){
+  return JSON.stringify({ app:'khitta', kind:'backup', v:(S.v || 2), at:new Date().toISOString(), data:S }, null, 2);
+}
+function backupSizeLabel(){
+  var n = 0;
+  try{ n = backupJSON().length; }catch(e){}
+  if(!n) return '';
+  return n > 1024 ? (Math.round(n/1024) + ' كيلو') : (n + ' بايت');
+}
+function downloadText(txt, name){
+  try{
+    var blob = new Blob([txt], {type:'application/json'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name; a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ try{ URL.revokeObjectURL(url); a.remove(); }catch(e){} }, 2500);
+    toast('نزّلت النسخة');
+  }catch(e){
+    toast('مش قادر أعمل النسخة');
+  }
+}
+function doBackup(){
+  var txt = backupJSON(), name = backupName();
+  try{
+    if(navigator.canShare && typeof File === 'function'){
+      var file = new File([txt], name, {type:'application/json'});
+      if(navigator.canShare({files:[file]})){
+        navigator.share({files:[file], title:'نسخة احتياطية — خطة'}).catch(function(err){
+          if(err && err.name === 'AbortError') return;
+          downloadText(txt, name);
+        });
+        return;
+      }
+    }
+  }catch(e){}
+  downloadText(txt, name);
+}
+function restorePick(){
+  var el = document.getElementById('restoreFile');
+  if(!el){ toast('مش لاقي خانة الملف'); return; }
+  el.click();
+}
+function restoreRead(txt, name){
+  var obj = null;
+  try{ obj = JSON.parse(txt); }catch(e){ obj = null; }
+  var d = (obj && obj.data && typeof obj.data === 'object') ? obj.data
+        : ((obj && Array.isArray(obj.subjects)) ? obj : null);
+  if(!d || !Array.isArray(d.subjects)){ toast('الملف ده مش نسخة من خطة'); return; }
+  var at = '';
+  if(obj && typeof obj.at === 'string' && /^\d{4}-\d{2}-\d{2}/.test(obj.at)) at = obj.at.slice(0,10);
+  restoreDraft = { data:d, name:(name||''), at:at, subs:d.subjects.length, lessons:((d.lessons && d.lessons.length) || 0) };
+  render();
+}
+function restoreApply(){
+  if(!restoreDraft) return;
+  var data = restoreDraft.data;
+  try{
+    localStorage.setItem(KEY, JSON.stringify(data));
+  }catch(e){
+    toast('المتصفح مش بيسمح بالحفظ');
+    return;
+  }
+  restoreDraft = null;
+  S = load();
+  save();
+  render();
+  window.scrollTo(0, 0);
+  toast('رجعت النسخة');
+}
+function restoreCancel(){
+  restoreDraft = null;
+  render();
+}
+function backupPanel(){
+  if(restoreDraft){
+    var when = restoreDraft.at ? ('من ' + fmtDay(restoreDraft.at)) : 'من ملف على الجهاز';
+    return '<div class="fst" style="white-space:normal;text-align:right;line-height:1.9">لقت نسخة ' + when +
+        '، فيها ' + restoreDraft.subs + ' مادة و' + restoreDraft.lessons + ' درس.'+
+        '<br/>لو رجّعتها، كل اللي على الجهاز دلوقتي يتمسح ويتحل محلها.</div>'+
+      '<div style="display:flex;gap:8px;margin-top:12px">'+
+        '<button class="btn btn-primary" style="flex:1;min-height:44px" data-act="restorego">رجّع النسخة</button>'+
+        '<button class="btn btn-ghost" style="flex:1;min-height:44px" data-act="restorecancel">إلغاء</button>'+
+      '</div>';
+  }
+  return '<div class="fst" style="white-space:normal;text-align:right;line-height:1.9">بياناتك محفوظة على الموبايل بس. نزّل نسخة كل فترة، ولو مسحت بيانات المتصفح أو غيّرت موبايل ترجّعها من هنا.</div>'+
+    '<button class="btn btn-ghost btn-block" style="margin-top:12px" data-act="backup">نزّل نسخة احتياطية</button>'+
+    '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="restorepick">رجّع من نسخة</button>'+
+    '<input id="restoreFile" type="file" accept="application/json,.json" style="display:none" aria-hidden="true"/>'+
+    '<div class="foot-note" style="text-align:right">النسخة ملف صغير (' + backupSizeLabel() + ') فيه كل حاجة: المواد، الدروس، الخطة، والمتراكم.</div>';
+}
+
+/* تغيير الملف: نقرا الملف ونعرض المراجعة قبل أي مسح */
+document.addEventListener('change', function(e){
+  var el = e.target;
+  if(!el || el.id !== 'restoreFile') return;
+  var f = el.files && el.files[0];
+  if(!f) return;
+  var rd = new FileReader();
+  rd.onload = function(){ restoreRead(String(rd.result || ''), f.name); };
+  rd.onerror = function(){ toast('مش قادر أقرا الملف'); };
+  try{ rd.readAsText(f); }catch(e){ toast('مش قادر أقرا الملف'); }
+});
+
+/* أزرار النسخة الاحتياطية */
+document.addEventListener('click', function(e){
+  var el = e.target.closest('[data-act]');
+  if(!el) return;
+  var act = el.getAttribute('data-act');
+  if(act === 'backup'){ doBackup(); return; }
+  if(act === 'restorepick'){ restorePick(); return; }
+  if(act === 'restorego'){ restoreApply(); return; }
+  if(act === 'restorecancel'){ restoreCancel(); return; }
+});
+
 /* ---------- account screen ---------- */
 var accountMode = false;
 var acctMode = '';
@@ -4301,6 +4425,8 @@ function settingsView(){
       '<button class="btn btn-block" data-act="reset" style="color:var(--warn);margin-top:10px">امسح كل حاجة وابدأ من الأول</button>'+
       (storageOK?'':'<div class="foot-note">المتصفح مش بيسمح بالحفظ.</div>')+
     '</div>'+
+    '<div class="mgroup">نسخة احتياطية</div>'+
+    '<div class="card">'+backupPanel()+'</div>'+
   '</div>';
 }
 
