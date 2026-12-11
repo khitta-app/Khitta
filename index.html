@@ -4254,15 +4254,6 @@ function quranRow(b){
     '</button>'+
   '</div>';
 }
-function dayCheckList(){
-  var it = checklistItems(), out = '', nextKey = '';
-  for(var i=0;i<it.length;i++){ if(!S.done[it[i].id] && it[i].kind !== 'q'){ nextKey = it[i].id; break; } }
-  it.forEach(function(b){
-    out += (b.kind === 'q') ? quranRow(b) : checkRow(b, b.id === nextKey);
-  });
-  checklistTasks().forEach(function(x){ out += taskRow(x); });
-  return out;
-}
 
 /* ---- المواعيد اللي ليها وقت فعلاً: الصلوات، الدروس، والأذكار ---- */
 function prayerRow(p){
@@ -4282,12 +4273,22 @@ function onlineRow(l){
 function sleepRow(){
   return '<div class="sleeprow">'+ICON.bed+'<span class="pn">'+clock(sleepMin())+' — نوم</span><span class="pl"></span></div>';
 }
-function dayFixedList(){
+/* قايمة واحدة بترتيب اليوم: المواعيد الثابتة بأوقاتها، والمهام بينهم من غير وقت */
+function dayList(){
   var t = todayYmd(), items = [];
   prayerSet(t).forEach(function(p){ items.push({ min:p.min, html:prayerRow(p) }); });
   lessonsFor(t).forEach(function(l){ items.push({ min:l.start, html:lessonRow(l) }); });
   onlineFor(t).forEach(function(l){ items.push({ min:l.rel, html:onlineRow(l) }); });
   adhSetsToday().forEach(function(it){ items.push({ min:it.min, html:adhRow(it) }); });
+  var it = checklistItems(), nextKey = '';
+  for(var i=0;i<it.length;i++){ if(!S.done[it[i].id] && it[i].kind !== 'q'){ nextKey = it[i].id; break; } }
+  it.forEach(function(b){
+    items.push({ min:b.start, html:(b.kind === 'q' ? quranRow(b) : checkRow(b, b.id === nextKey)) });
+  });
+  checklistTasks().forEach(function(x){
+    var m = toMin(x.at);
+    items.push({ min:(isNaN(m) ? sleepMin() - 90 : m), html:taskRow(x) });
+  });
   items.push({ min:sleepMin(), html:sleepRow() });
   items.sort(function(a,b){ return a.min - b.min; });
   return items.map(function(x){ return x.html; }).join('');
@@ -4309,25 +4310,17 @@ function adhLine(mode){
 }
 function todayView(){
   var c = checklistCounts();
-  var empty = subjectsList().length
-    ? 'مفيش حاجة في القايمة النهاردة. ارتاح، أو ضيف مهمة لنفسك.'
-    : 'لسه مفيش مواد. زوّد موادك عشان نبني القايمة.';
   return '<div class="wrap">'+
     '<div class="dayhead">'+esc(daySentence())+'</div>'+
     '<button class="addtask" data-act="addtask">+ مهمة</button>'+
     prayerCard()+
     adhLine('top')+
     '<section class="sect" style="margin-top:16px">'+
-      '<div class="sect-h"><h2>اللي هتعمله</h2><span class="muted small">'+(c.total ? (c.done + ' من ' + c.total) : '')+'</span></div>'+
-      '<div class="tl">'+(c.total ? dayCheckList() :
-        '<div class="card" style="text-align:center;color:var(--muted);font-size:14px;padding:24px 16px">'+empty+'</div>')+'</div>'+
-    '</section>'+
-    '<section class="sect">'+
-      '<div class="sect-h"><h2>مواعيدك</h2><span class="muted small">الصلوات والدروس والأذكار</span></div>'+
-      '<div class="tl">'+dayFixedList()+'</div>'+
+      '<div class="sect-h"><h2>يومك</h2><span class="muted small">'+(c.total ? (c.done + ' من ' + c.total) : '')+'</span></div>'+
+      '<div class="tl">'+dayList()+'</div>'+
     '</section>'+
     adhLine('quiet')+
-    '<div class="foot-note">مفيش أوقات على القايمة. علّم على اللي خلصته وقت ما تخلصه، ولو غلطت دوس عليه تاني.</div>'+
+    '<div class="foot-note">مفيش أوقات على المهام. علّم على اللي خلصته وقت ما تخلصه، ولو غلطت دوس عليه تاني.</div>'+
   '</div>';
 }
 
