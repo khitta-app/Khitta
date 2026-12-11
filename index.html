@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
 <meta name="theme-color" content="#0f9d6e"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
@@ -640,12 +640,93 @@ table.tbl .tod{display:inline-block;font-size:10px;font-weight:800;color:#0a7d57
   table.tbl .li .ti{font-size:11px}
 }
 
+/* ============ v12: لمس أسهل — أهداف ٤٤ بكسل، تبويبات كاملة، وتراجع ============ */
+
+/* 0) الشاشة ثابتة: مفيش زووم بصباعين ولا بدبل تاب (السحب العادي شغال) */
+html,body{touch-action:pan-x pan-y}
+
+/* 1) التبويبات الستة كلهم على شاشة ٣٦٠ من غير سحب */
+.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;overflow:visible;
+  margin:0 -6px;padding:0 0 10px;mask-image:none;-webkit-mask-image:none}
+.tabs button{min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;
+  font-size:11.5px;padding:6px 2px}
+
+/* 2) حذف ٤٤×٤٤ وبعيد عن الخانة اللي جنبه */
+.del{width:44px;height:44px;border-radius:12px;margin-inline-start:6px}
+.del svg{width:16px;height:16px}
+.subcard-top{gap:12px}
+.blk.task .del{margin-inline-start:6px}
+
+/* 3) «خلصتها» ٤٤×٤٤ من غير ما الدايرة نفسها تكبر */
+.chkwrap{width:44px;height:44px;border:0;border-radius:14px;background:none;position:relative;
+  display:grid;place-items:center;margin-inline-end:2px}
+.chkwrap::before{content:'';position:absolute;left:50%;top:50%;width:24px;height:24px;
+  transform:translate(-50%,-50%);border-radius:50%;border:1.5px solid var(--line);
+  transition:border-color .2s ease,background .2s ease}
+.blk.task.is-done .chkwrap::before{border-color:transparent;background:var(--accent-soft)}
+.chkwrap .chk{position:relative;z-index:1}
+.tchk{width:44px;height:44px;border:0;border-radius:12px;background:none;position:relative;
+  display:grid;place-items:center}
+.tchk::before{content:'';position:absolute;left:50%;top:50%;width:22px;height:22px;
+  transform:translate(-50%,-50%);border-radius:7px;border:1.5px solid var(--line)}
+.tchk svg{position:relative;z-index:1}
+.task.done .tchk{background:none;border-color:transparent}
+.task.done .tchk::before{background:var(--accent);border-color:var(--accent)}
+
+/* 4) شريط التثبيت: علامة الإخفاء ٤٤×٤٤ */
+.note.pwa .x{min-width:44px;min-height:44px;display:grid;place-items:center;font-size:13px;padding:0}
+
+/* 5) كارت «خلص النهاردة؟» */
+.eodb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.eodb button{min-height:46px;display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:6px 4px;line-height:1.3;font-size:12px}
+.eodlater{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;
+  margin-top:12px;font-size:13px;border-radius:12px;background:var(--surface-2);color:var(--ink-2)}
+
+/* 6) كسب سريع */
+.addtask{min-height:44px;padding:0 18px;font-size:13.5px}
+.blk.task .tmeta{gap:6px;margin-top:4px}
+.blk.task .tdur{width:52px;min-height:44px;border-radius:10px;background:var(--surface-2);
+  font-size:13px;color:var(--ink-2);padding:0 4px}
+.wkrebuild{min-height:46px;display:flex;align-items:center;justify-content:center;border-radius:14px;
+  background:var(--surface-2);color:var(--ink-2);font-size:13.5px;font-weight:700}
+
+/* 7) خطوة النوم: من/إلى متساويين ومتساطفين */
+.times.times2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.tfield{display:flex;flex-direction:column;gap:6px;min-width:0}
+.tfield .lbl{font-size:12.5px;font-weight:600;color:var(--muted)}
+.tfield .dinput{width:100%;min-height:46px;text-align:center;font-size:14px}
+
+/* 8) شريط التراجع بعد الحذف */
+.undobar{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:70;
+  display:flex;align-items:center;gap:10px;background:#141816;color:#fff;border-radius:14px;
+  padding:8px 10px 8px 14px;font-size:13px;font-weight:600;box-shadow:0 8px 28px rgba(0,0,0,.22);
+  opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .22s,transform .22s}
+.undobar.on{opacity:1;transform:translateY(0);pointer-events:auto}
+.undobar .utxt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.undobar button{flex:0 0 auto;min-height:44px;padding:0 18px;border-radius:10px;
+  background:rgba(255,255,255,.16);color:#fff;font-weight:800;font-size:13.5px}
+/* 9) شرائح وأزرار أكبر ومتباعدة */
+.days{gap:8px}
+.days button{min-height:44px;min-width:46px;padding:0 12px;font-size:13px}
+.days7{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.days7 button{min-width:0;min-height:46px;padding:0 4px;font-size:13px}
+.segbar{gap:6px;padding:4px}
+.seg{min-height:44px}
+.segbar.four .seg{font-size:11.5px;padding:0 2px}
+.chev{min-width:44px;min-height:44px;display:grid;place-items:center}
+.adhread{padding-bottom:150px}
+.adhread .foot-note{margin-bottom:6px;overflow-wrap:anywhere}
+
+@media print{ .undobar{display:none !important} }
+
 </style>
 </head>
 <body>
 <main id="app"></main>
 <div id="focusRoot"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="undobar" id="undoBar" role="status" aria-live="polite"></div>
 <script>
 'use strict';
 /* =====================================================================
@@ -900,9 +981,18 @@ function sbProvision(accId){
   var first;
   if(stored && stored.rt){
     first = sbSession(accId);
+  } else if(stored && stored.uid && sbSignedBefore(accId)){
+    /* الحساب ده عمل مستخدم قبل كده — مش بنعمل واحد تاني */
+    sbStatus.state = 'error'; sbStatus.err = 'الحساب متسجل بالفعل — بنحاول نرجع الاتصال.'; sbStatus.at = Date.now();
+    return Promise.resolve(null);
+  } else if(sbSignedBefore(accId)){
+    sbStatus.state = 'error'; sbStatus.err = 'الحساب ده اتعمل قبل كده على التليفون ده — مش بنعمل حساب جديد.'; sbStatus.at = Date.now();
+    return Promise.resolve(null);
+  } else if(sbAdoptTokens(accId)){
+    first = sbSession(accId);
   } else {
     first = sbFetch('/auth/v1/signup', { method:'POST', body:{ data:{ app:'khitta' } } })
-      .then(function(s){ return sbSaveTokens(accId, s); });
+      .then(function(s){ sbMarkSigned(accId); return sbSaveTokens(accId, s); });
   }
   var job = first.then(function(tok){
     if(!tok || !tok.uid) return null;
@@ -1497,7 +1587,7 @@ function skipBlock(key){
     setNote('مفيش وقت فاضي — حاول تظبط عدد البلوكات من تبويب المواد.');
   }
   buzz(12);
-  save(); render();
+  save(); render(); backToPlace();
   toast('ظبطت باقي النهاردة');
 }
 
@@ -1691,7 +1781,7 @@ function lessonRows(){
         '<input class="in-name" data-act="lname" data-id="'+l.id+'" value="'+esc(l.name)+'" placeholder="اسم الدرس (مثال: أحياء)" list="subOpts" autocomplete="off"/>'+
         '<button class="del" data-act="dellesson" data-id="'+l.id+'" aria-label="حذف الدرس">'+ICON.trash+'</button>'+
       '</div>'+
-      '<div class="days" style="margin-top:8px">'+days+'</div>'+
+      '<div class="days days7" style="margin-top:8px">'+days+'</div>'+
       type + times +
       (on ? '' : '<input class="fin" style="margin-top:10px;min-height:44px" data-act="lplace" data-id="'+l.id+'" value="'+esc(l.place||'')+'" placeholder="المكان (اختياري)"/>')+
     '</div>';
@@ -2229,13 +2319,13 @@ function findBlock(key){ return findPlanBlock(key); }
 function renderFocus(){
   var root = document.getElementById('focusRoot');
   if(focusTimer){ clearInterval(focusTimer); focusTimer = null; }
-  if(!S.focus){ root.innerHTML = ''; document.body.style.overflow = ''; return; }
+  if(!S.focus){ root.innerHTML = ''; unlockScroll(); return; }
   var sub = null, b = null;
   if(S.focus.group){
     sub = byId(S.focus.sub);
   }else{
     b = findBlock(S.focus.key);
-    if(!b){ S.focus = null; save(); root.innerHTML=''; document.body.style.overflow=''; return; }
+    if(!b){ S.focus = null; save(); root.innerHTML=''; unlockScroll(); return; }
     sub = byId(b.sub);
   }
   var total = S.focus.dur*60;
@@ -2261,7 +2351,7 @@ function renderFocus(){
         '<button class="fquit" data-act="focusquit">مش هعرف أكمل دلوقتي</button>'+
       '</div>'+
     '</div>';
-  document.body.style.overflow = 'hidden';
+  lockScroll();
   focusTimer = setInterval(tickFocus, 500);
   tickFocus();
 }
@@ -3925,20 +4015,12 @@ document.addEventListener('click', function(e){
     var ps = (document.getElementById('inPass')||{}).value || '';
     var ps2 = (document.getElementById('inPass2')||{}).value || '';
     if(nameParts(nm) < 3){ toast('اكتب اسمك الثلاثي: الاسم الأول واسم الأب واسم الجد'); return; }
+    if(!nameIsReal(nm)){ toast('لازم تكتب اسمك الحقيقي الثلاثي — الأول واسم الأب واسم الجد، من غير أرقام ولا كلمات تجريبية'); return; }
     if(ps.length < 4){ toast('كلمة السر ٤ حروف على الأقل'); return; }
     if(ps !== ps2){ toast('كلمتين السر مش زي بعض'); return; }
     if(findAccount(nm)){ toast('الاسم ده معمول بيه حساب — ادخل بكلمة السر'); return; }
-    var acc = { id:uid(), name:nm, hash:hashPass(ps), at:Date.now(), joinedAt:Date.now() };
-    S.justOut = false;
-    var hadLive = !!(S.onboarded || (S.subjects||[]).length || (S.lessons||[]).length || (S.tasks||[]).length);
-    S.accounts = (S.accounts || []).concat([acc]);
-    S.account = acc;
-    if(!hadLive) resetProfile(null);
-    ensureGroup(); logAdd(nm, 'عمل حساب'); save();
-    accountMode = false; acctMode = '';
-    if(!S.onboarded){ setupMode = true; }
-    render(); window.scrollTo(0,0);
-    toast('أهلاً ' + nm.split(' ')[0]);
+    if(el && !el.disabled){ el.disabled = true; el.textContent = 'بنعمل حسابك…'; }
+    setTimeout(function(){ doSignupNow(nm, ps); }, 140);
     return;
   }
   if(act === 'signin'){
@@ -4102,8 +4184,16 @@ document.addEventListener('click', function(e){
   }
   if(act === 'del'){
     var id = el.getAttribute('data-id');
+    var sIx = -1;
+    S.subjects.forEach(function(s, i){ if(s.id === id) sIx = i; });
+    var sGone = sIx > -1 ? S.subjects[sIx] : null;
     S.subjects = S.subjects.filter(function(s){ return s.id !== id; });
-    S.stale = true; save(); render(); toast('اتمسحت'); return;
+    S.stale = true; save(); render();
+    if(sGone) undoOffer('اتمسحت «' + (sGone.name || 'مادة') + '»', function(){
+      S.subjects.splice(Math.min(sIx, S.subjects.length), 0, sGone);
+      S.stale = true; save(); render();
+    });
+    return;
   }
   if(act === 'addhw'){
     var firstSub = subjectsList()[0];
@@ -4115,8 +4205,16 @@ document.addEventListener('click', function(e){
   }
   if(act === 'delhw'){
     var hid = el.getAttribute('data-id');
-    S.homework = hwList().filter(function(h){ return h.id !== hid; });
-    S.stale = true; save(); render(); toast('الواجب اتمسح'); return;
+    var hArr = hwList(), hIx = -1;
+    hArr.forEach(function(h, i){ if(h.id === hid) hIx = i; });
+    var hGone = hIx > -1 ? hArr[hIx] : null;
+    S.homework = hArr.filter(function(h){ return h.id !== hid; });
+    S.stale = true; save(); render();
+    if(hGone) undoOffer('الواجب اتمسح', function(){
+      S.homework.splice(Math.min(hIx, hwList().length), 0, hGone);
+      S.stale = true; save(); render();
+    });
+    return;
   }
   if(act === 'hwdone'){
     var hid2 = el.getAttribute('data-id');
@@ -4137,8 +4235,16 @@ document.addEventListener('click', function(e){
   }
   if(act === 'dellesson'){
     var lid = el.getAttribute('data-id');
-    S.lessons = (S.lessons||[]).filter(function(l){ return l.id !== lid; });
-    S.stale = true; save(); render(); toast('الدرس اتمسح'); return;
+    var lArr = S.lessons || [], lIx = -1;
+    lArr.forEach(function(l, i){ if(l.id === lid) lIx = i; });
+    var lGone = lIx > -1 ? lArr[lIx] : null;
+    S.lessons = lArr.filter(function(l){ return l.id !== lid; });
+    S.stale = true; save(); render();
+    if(lGone) undoOffer('اتمسح درس «' + (lGone.name || '') + '»', function(){
+      S.lessons.splice(Math.min(lIx, (S.lessons || []).length), 0, lGone);
+      S.stale = true; save(); render();
+    });
+    return;
   }
   if(act === 'lday'){
     var lid2 = el.getAttribute('data-id'), ddow = +el.getAttribute('data-dow');
@@ -4211,13 +4317,13 @@ document.addEventListener('click', function(e){
     S.focus = null;
     if(f.group){ endGroupSession(); }
     else if(f.key){ markDone(f.key); }
-    buzz(20); save(); render(); toast('تمام 👌');
+    buzz(20); save(); render(); backToPlace(); toast('تمام 👌');
     return;
   }
   if(act === 'focusquit'){
     var f2 = S.focus; if(!f2) return;
     S.focus = null;
-    if(f2.group){ S.room.session = null; save(); render(); toast('خرجت من البلوك'); }
+    if(f2.group){ S.room.session = null; save(); render(); backToPlace(); toast('خرجت من البلوك'); }
     else { save(); skipBlock(f2.key); }
     return;
   }
@@ -4407,7 +4513,7 @@ function lessonQuickRows(){
         '<input class="in-name" data-act="lname" data-id="'+l.id+'" value="'+esc(l.name||'')+'" placeholder="اسم الدرس (مثال: فيزياء)" list="subOpts" autocomplete="off"/>'+
         '<button class="del" data-act="dellesson" data-id="'+l.id+'" aria-label="حذف">'+ICON.trash+'</button>'+
       '</div>'+
-      '<div class="days" style="margin-top:8px">'+days+'</div>'+
+      '<div class="days days7" style="margin-top:8px">'+days+'</div>'+
       '<div class="times">'+
         '<span class="lbl">من</span><input class="dinput" type="time" data-act="lstart" data-id="'+l.id+'" value="'+(l.start||'17:00')+'"/>'+
         '<span class="lbl">لـ</span><input class="dinput" type="time" data-act="lend" data-id="'+l.id+'" value="'+(l.end||'19:00')+'"/>'+
@@ -4425,9 +4531,9 @@ function stepLessons(){
 function stepSleep(){
   return '<div class="slead"><h2>بتنام وبتصحى إمتى؟</h2><p>ده اللي بيحدد بداية يومك وآخره.</p></div>'+
     '<div class="card" style="margin-top:6px">'+
-      '<div class="times" style="margin-top:0">'+
-        '<span class="lbl">بصحى</span><input class="dinput" type="time" data-act="wake" value="'+S.cfg.wake+'"/>'+
-        '<span class="lbl">وبنام</span><input class="dinput" type="time" data-act="sleep" value="'+S.cfg.sleep+'"/>'+
+      '<div class="times times2" style="margin-top:0">'+
+        '<label class="tfield"><span class="lbl">بصحى</span><input class="dinput" type="time" data-act="wake" value="'+S.cfg.wake+'"/></label>'+
+        '<label class="tfield"><span class="lbl">وبنام</span><input class="dinput" type="time" data-act="sleep" value="'+S.cfg.sleep+'"/></label>'+
       '</div>'+
       '<div class="foot-note" style="text-align:right">آخر حاجة في اليوم بتخلص قبل نومك بـ ٤٥ دقيقة.</div>'+
     '</div>'+
@@ -4764,7 +4870,7 @@ function adhView(){
 /* ---- لوحة المالك: الأرقام المجمّعة + قايمة الحسابات، بكلمة سر ---- */
 function ownerNum(n){ return ar(String(n == null ? 0 : n)); }
 function ownerUserWhen(at){
-  var p = String(at || '').split(' ');
+  var p = String(at || '').replace('T', ' ').split(' ');
   var d = (p[0] || '').split('-');
   var t = (p[1] || '').split(':');
   var out = '';
@@ -4777,16 +4883,17 @@ function ownerUsersBlock(){
   if(ownerUsers.state === 'error') return '<div class="foot-note" style="text-align:right;margin-top:6px;color:var(--warn)">قايمة الأسماء مش متاحة دلوقتي — الأرقام فوق شغالة عادي.</div>';
   var all = Array.isArray(ownerUsers.users) ? ownerUsers.users : [];
   if(ownerUsers.state !== 'ok' || !all.length) return '<div class="foot-note" style="text-align:right;margin-top:6px">مفيش حسابات مسجّلة لسه.</div>';
-  var show = all.slice(0, 50);
+  var people = ownerOnePerPerson(all);
+  var show = people.slice(0, 50);
   var rows = show.map(function(u){
-    u = u || {};
     var tr = u.track ? String(u.track) : 'من غير شعبة';
+    var sb = u.subjects ? String(u.subjects) : '';
     var when = ownerUserWhen(u.at);
-    var sub = when ? (tr + ' · ' + when) : tr;
+    var sub = tr + (sb ? ' · ' + sb : '') + (when ? ' · ' + when : '');
     return '<div class="ownuser"><b>' + esc(u.name || 'من غير اسم') + '</b><span>' + esc(sub) + '</span></div>';
   }).join('');
-  var more = all.length > show.length
-    ? '<div class="ownmore">بتبان آخر ' + ownerNum(show.length) + ' من إجمالي ' + ownerNum(all.length) + ' حساب.</div>'
+  var more = people.length > show.length
+    ? '<div class="ownmore">بتبان آخر ' + ownerNum(show.length) + ' من إجمالي ' + ownerNum(people.length) + ' حساب.</div>'
     : '';
   return '<div class="ownlist">' + rows + '</div>' + more;
 }
@@ -4965,7 +5072,7 @@ function render(){
 /* القايمة لسه بتتحرك؟ الضغطة مش ضغطة */
 (function(){
   var lastScroll = 0;
-  function note(){ lastScroll = Date.now(); }
+  function note(){ if(window.__appScrolling && window.__appScrolling()) return; lastScroll = Date.now(); }
   window.addEventListener('scroll', note, {passive:true, capture:true});
   document.addEventListener('scroll', note, {passive:true, capture:true});
   document.addEventListener('click', function(e){
@@ -5024,6 +5131,7 @@ document.addEventListener('click', function(e){
     var m = nowMin() + 60; if(m > 23*60 + 30) m = 23*60 + 30;
     var nid = uid();
     tasksList().push({ id:nid, text:'', at:hhmm(m), duration:30, done:false, day:todayYmd() });
+    blankTasks[nid] = 1;
     save(); render();
     var el2 = document.querySelector('[data-act="tasktext"][data-id="'+nid+'"]');
     if(el2) el2.focus();
@@ -5043,16 +5151,25 @@ document.addEventListener('click', function(e){
   }
   if(act === 'taskdel'){
     var did = el.getAttribute('data-id');
-    S.tasks = tasksList().filter(function(x){ return x.id !== did; });
-    save(); render(); return;
+    var tArr = tasksList(), tIx = -1;
+    tArr.forEach(function(x, i){ if(x.id === did) tIx = i; });
+    var tGone = tIx > -1 ? tArr[tIx] : null;
+    S.tasks = tArr.filter(function(x){ return x.id !== did; });
+    delete blankTasks[did];
+    save(); render();
+    if(tGone) undoOffer('اتمسحت «' + ((tGone.text || '').trim() || 'مهمة') + '»', function(){
+      S.tasks.splice(Math.min(tIx, tasksList().length), 0, tGone);
+      save(); render();
+    });
+    return;
   }
   if(act === 'praydone'){
     var pk = el.getAttribute('data-k');
     S.done[prayerKey(todayYmd(), pk)] = 1;
     save(); render(); buzz(10); toast('تقبّل الله'); return;
   }
-  if(act === 'pickstudy'){ studyPick.open = true; studyPick.key = el.getAttribute('data-key'); render(); window.scrollTo(0,0); return; }
-  if(act === 'pickclose'){ studyPick.open = false; render(); window.scrollTo(0,0); return; }
+  if(act === 'pickstudy'){ rememberPlace(); studyPick.open = true; studyPick.key = el.getAttribute('data-key'); render(); window.scrollTo(0,0); return; }
+  if(act === 'pickclose'){ studyPick.open = false; render(); backToPlace(); return; }
   if(act === 'pickalone'){ var pk = studyPick.key; studyPick.open = false; startFocus(pk); render(); return; }
   if(act === 'pickfriends'){
     var kf = studyPick.key, bf = findBlock(kf), sf = bf ? bf.sub : '';
@@ -5751,7 +5868,7 @@ function moreView(){
 }
 
 /* ---------- 8) الراوتر ---------- */
-function render(){
+function renderMain(){
   var app = document.getElementById('app');
   if(!S.account && !needsWelcome()){ app.innerHTML = accountView(); window.scrollTo(0,0); return; }
   if(accountMode){ app.innerHTML = (S.onboarded ? acctHeader() : '') + accountView(); return; }
@@ -5796,6 +5913,7 @@ document.addEventListener('click', function(e){
 
   if(act === 'gotab'){
     printMode = false;
+    placeY = null;
     S.tab = el.getAttribute('data-tab');
     sessionMode = false; emergencyMode = false; summaryMode = false;
     quizMode = false; recMode = false; backlogMode = false;
@@ -5829,6 +5947,235 @@ document.addEventListener('click', function(e){
   if(act === 'eoddismiss'){ eodState().dismissed = true; save(); render(); return; }
 });
 
+
+/* =====================================================================
+   v12 — لمس أسهل: أهداف ٤٤، تبويبات كاملة من غير سحب، وتراجع عن الحذف
+   ===================================================================== */
+
+/* ---------- 0a) السكرول البروجرامي مش بيأكل الضغطة اللي بعده ---------- */
+(function(){
+  var prog = false, t = null;
+  var orig = window.scrollTo;
+  window.scrollTo = function(){
+    prog = true;
+    if(t) clearTimeout(t);
+    t = setTimeout(function(){ prog = false; t = null; }, 150);
+    return orig.apply(window, arguments);
+  };
+  window.__appScrolling = function(){ return prog; };
+})();
+
+/* ---------- 0b) تعمل الحساب بعد ما الزرار يبين إنه شغال ---------- */
+function doSignupNow(nm, ps){
+  var acc = { id:uid(), name:nm, hash:hashPass(ps), at:Date.now(), joinedAt:Date.now() };
+  S.justOut = false;
+  var hadLive = !!(S.onboarded || (S.subjects || []).length || (S.lessons || []).length || (S.tasks || []).length);
+  S.accounts = (S.accounts || []).concat([acc]);
+  S.account = acc;
+  if(!hadLive) resetProfile(null);
+  ensureGroup(); logAdd(nm, 'عمل حساب'); save();
+  accountMode = false; acctMode = '';
+  if(!S.onboarded){ setupMode = true; }
+  render(); window.scrollTo(0, 0);
+  toast('أهلاً ' + String(nm).split(' ')[0]);
+}
+
+/* ---------- 0) قفل الزووم (iOS بيحترم gesture*) ---------- */
+['gesturestart','gesturechange','gestureend'].forEach(function(ev){
+  document.addEventListener(ev, function(e){ if(e.cancelable) e.preventDefault(); }, { passive:false });
+});
+
+/* ---------- 1) التراجع عن الحذف ---------- */
+var undoState = null, undoTimer = null;
+function undoHide(){
+  if(undoTimer){ clearTimeout(undoTimer); undoTimer = null; }
+  undoState = null;
+  var bar = document.getElementById('undoBar');
+  if(bar){ bar.className = 'undobar'; bar.innerHTML = ''; }
+}
+function undoOffer(label, restore){
+  var bar = document.getElementById('undoBar');
+  if(!bar){ toast(label); return; }
+  undoState = restore;
+  bar.innerHTML = '<span class="utxt">' + esc(label) + '</span>' +
+    '<button data-act="undo" aria-label="تراجع">تراجع</button>';
+  bar.className = 'undobar on';
+  if(undoTimer) clearTimeout(undoTimer);
+  undoTimer = setTimeout(undoHide, 7000);
+}
+function undoRun(){
+  var fn = undoState;
+  undoHide();
+  if(fn){ fn(); toast('رجعت زي ما كانت'); }
+}
+document.addEventListener('click', function(e){
+  var el = e.target && e.target.closest ? e.target.closest('[data-act="undo"]') : null;
+  if(!el) return;
+  undoRun();
+});
+
+/* ---------- 2) المهمة الفاضية تتشال لوحدها ---------- */
+var blankTasks = {};
+function dropBlankTask(id){
+  var had = false;
+  S.tasks = tasksList().filter(function(x){
+    if(x.id === id && !String(x.text || '').trim()){ had = true; return false; }
+    return true;
+  });
+  delete blankTasks[id];
+  if(had){ save(); render(); }
+}
+document.addEventListener('focusout', function(e){
+  var el = e.target;
+  if(!el || !el.getAttribute) return;
+  var a = el.getAttribute('data-act');
+  if(a !== 'tasktext' && a !== 'taskduration') return;
+  var id = el.getAttribute('data-id');
+  if(!id || !blankTasks[id]) return;
+  setTimeout(function(){
+    var inp = document.querySelector('[data-act="tasktext"][data-id="' + id + '"]');
+    if(!inp){ delete blankTasks[id]; return; }
+    if(String(inp.value || '').trim()){ delete blankTasks[id]; return; }
+    var row = inp.closest ? inp.closest('.blk') : null;
+    var cur = document.activeElement;
+    if(row && cur && row.contains(cur)) return;
+    dropBlankTask(id);
+  }, 260);
+});
+
+/* ---------- 3) قفل الشاشة من غير ما الصفحة تروح لأولها ---------- */
+var lockedY = 0, lockedOn = false;
+function lockScroll(){
+  if(lockedOn) return;
+  lockedY = window.scrollY || document.documentElement.scrollTop || 0;
+  document.body.style.position = 'fixed';
+  document.body.style.top = (-lockedY) + 'px';
+  document.body.style.left = '0';
+  document.body.style.right = '0';
+  document.body.style.width = '100%';
+  document.body.style.overflow = 'hidden';
+  lockedOn = true;
+}
+function unlockScroll(){
+  document.body.style.position = '';
+  document.body.style.top = '';
+  document.body.style.left = '';
+  document.body.style.right = '';
+  document.body.style.width = '';
+  document.body.style.overflow = '';
+  var y = lockedY;
+  lockedOn = false; lockedY = 0;
+  if(y) window.scrollTo(0, y);
+}
+
+/* ---------- 2b) اسم حقيقي بس — مفيش اسم تجربة ---------- */
+var NAME_BAD = ['تجربة','تجربه','تجريبي','تجريبى','تست','اختبار','تيست','test','testing','demo','example','اسم','name','مجهول'];
+function nameIsReal(nm){
+  var words = normName(nm).split(' ').filter(function(w){ return w; });
+  if(!words.length) return false;
+  var low = words.map(function(w){ return w.toLowerCase(); });
+  var joined = low.join(' ');
+  if(joined.indexOf('غير معروف') > -1) return false;
+  var first = low[0], allSame = true;
+  for(var i=0;i<words.length;i++){
+    var w = low[i];
+    if(NAME_BAD.indexOf(w) > -1) return false;
+    if(w.replace(/[ء-يa-zA-Z]/g, '') !== '') return false;
+    if(w.length < 2) return false;
+    if(w !== first) allSame = false;
+  }
+  return !allSame;
+}
+
+/* ---------- 2c) مستخدم Supabase واحد لكل حساب، مرة واحدة بس ---------- */
+var SB_SIGNED = 'khitta.sbsigned.';
+function sbSignedBefore(accId){
+  try{ return localStorage.getItem(SB_SIGNED + accId) === '1'; }catch(e){ return false; }
+}
+function sbMarkSigned(accId){
+  try{ localStorage.setItem(SB_SIGNED + accId, '1'); }catch(e){}
+}
+
+/* ---------- 3a) سطر واحد لكل طالب في لوحة المالك ---------- */
+function ownerOnePerPerson(list){
+  var out = [], seen = {};
+  (list || []).forEach(function(u){
+    u = u || {};
+    var nm = normName(u.name || '');
+    var key = nm ? ('n:' + nm) : ('x:' + String(u.name || '') + '|' + String(u.at || ''));
+    var g = seen[key];
+    if(!g){
+      g = { name: u.name || '', track: u.track || '', subjects: u.subjects || '', at: u.at || '' };
+      seen[key] = g;
+      out.push(g);
+      return;
+    }
+    if(!g.track && u.track) g.track = u.track;
+    if(!g.subjects && u.subjects) g.subjects = u.subjects;
+    if(!g.name && u.name) g.name = u.name;
+    if(u.at){
+      if(!g.at) g.at = u.at;
+      else {
+        var a = Date.parse(u.at), b = Date.parse(g.at), earlier;
+        if(isFinite(a) && isFinite(b)) earlier = a < b;
+        else earlier = String(u.at) < String(g.at);
+        if(earlier) g.at = u.at;
+      }
+    }
+  });
+  return out;
+}
+
+/* ---------- 3a2) نفس مستخدم Supabase لنفس الاسم ---------- */
+function sbAdoptTokens(accId){
+  try{
+    var acc = sbAcct(accId);
+    var nm = normName(acc ? acc.name : '');
+    if(!nm) return false;
+    var keys = [];
+    for(var i=0;i<localStorage.length;i++){
+      var k = localStorage.key(i);
+      if(k && k.indexOf(SB_STORE) === 0) keys.push(k);
+    }
+    for(var j=0;j<keys.length;j++){
+      var id = keys[j].slice(SB_STORE.length);
+      if(!id || id === accId) continue;
+      var rec = sbTokens(id);
+      if(rec && rec.rt && rec.nm && normName(rec.nm) === nm){
+        try{ localStorage.setItem(SB_STORE + accId, JSON.stringify(rec)); return true; }catch(e2){ return false; }
+      }
+    }
+  }catch(e){}
+  return false;
+}
+
+/* ---------- 3b) رجوع لمكان الطالب بعد شاشة اختيار المذاكرة ---------- */
+var placeY = null;
+function rememberPlace(){ if(placeY === null) placeY = window.scrollY || 0; }
+function backToPlace(){
+  if(placeY === null) return;
+  var y = placeY; placeY = null;
+  if(y) restoreScroll(y);
+}
+
+/* ---------- 4) إعادة الرسم من غير ما ترجّع الطالب لفوق ---------- */
+function viewSig(){
+  return [S.tab || 'today', S.onboarded ? 1 : 0, setupMode ? 1 : 0, setupStep,
+    accountMode ? 1 : 0, sessionMode ? 1 : 0, backlogMode ? 1 : 0, emergencyMode ? 1 : 0,
+    summaryMode ? 1 : 0, quizMode ? 1 : 0, recMode ? 1 : 0, printMode ? 1 : 0,
+    adhRead.open ? 1 : 0, studyPick.open ? 1 : 0, S.roomTab || '', S.focus ? 1 : 0].join('|');
+}
+function restoreScroll(y){
+  try{
+    var max = Math.max(0, (document.documentElement.scrollHeight || 0) - window.innerHeight);
+    window.scrollTo(0, Math.min(y, max));
+  }catch(err){}
+}
+function render(){
+  var sy = window.scrollY || 0, sig = viewSig();
+  renderMain();
+  if(sy > 0 && sig === viewSig() && !(window.scrollY || 0)) restoreScroll(sy);
+}
 
 /* ---------------- boot ---------------- */
 if(S.account && S.account.id && !S.vault[S.account.id]){ S.vault[S.account.id] = profileSnapshot(); save(); }
