@@ -1,0 +1,10 @@
+{
+  "name": "khitta-push",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Sends خطة lesson reminders from GitHub Actions",
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
+}

@@ -4930,6 +4930,8 @@ function settingsView(){
     '<div class="mgroup">المذاكرة</div>'+
     '<div class="card"><div class="days">'+loadChips+'</div>'+
       '<div class="foot-note" style="text-align:right">كل بلوك ٥٠ دقيقة، وبينهم راحة ١٠ دقايق.</div></div>'+
+    '<div class="mgroup">الإشعارات</div>'+
+    '<div class="card">'+khPushCard()+'</div>'+
     '<div class="mgroup">مدينتك ومواقيت الصلاة</div>'+
     '<div class="card">'+cityChips()+
       '<button class="btn btn-ghost btn-block" style="margin-top:12px" data-act="refreshprayers">حدّث المواقيت</button>'+
@@ -7046,11 +7048,214 @@ document.addEventListener('click', function(e){
   save();
 });
 
+/* =====================================================================
+   إشعارات الموبايل (Web Push)
+   الاشتراك بيتحفظ في Supabase (push_subs) مع مواعيد الدروس، والسيرفر
+   (GitHub Actions كل ٥ دقايق) هو اللي بيبعت قبل الحصة — حتى لو التطبيق
+   مقفول. لو حاجة منهم مش متاحة، باقي التطبيق شغال زي ما هو.
+   ===================================================================== */
+/* KH-PUSH-BEGIN */
+var KH_VAPID_PUBLIC = 'BLgVE99wq_QVLSWwrnruRiLxo5vvung2V_pwboN4uPHFLmRirXFPGT4nNlJlLMvdl-En8qZqP_w1piGYomRoW6Y';
+var KH_PUSH = { state:'idle', err:'', busy:false, at:0, lead:30 };
+
+function khPushSupported(){
+  return !!(navigator.serviceWorker && window.PushManager && window.Notification && window.isSecureContext);
+}
+function khPushBytes(s){
+  var pad = '='.repeat((4 - (String(s).length % 4)) % 4);
+  var b = atob((String(s) + pad).replace(/-/g,'+').replace(/_/g,'/'));
+  var out = new Uint8Array(b.length);
+  for(var i=0;i<b.length;i++) out[i] = b.charCodeAt(i);
+  return out;
+}
+function khPushAccId(){ return (S.account && S.account.id) || ''; }
+function khPushLessons(){
+  var out = [];
+  (S.lessons || []).forEach(function(l){
+    var online = (l.type === 'online');
+    var t = String(online ? (l.release || l.start || '') : (l.start || ''));
+    var m = t.match(/^(\d{1,2}):(\d{2})$/);
+    if(!m) return;
+    var hh = +m[1], mm = +m[2];
+    if(hh > 23 || mm > 59) return;
+    var pad2 = ('0' + hh).slice(-2);
+    lessonDays(l).forEach(function(d){
+      if(d < 0 || d > 6) return;
+      out.push({ dow:+d, t:pad2 + ':' + m[2], n:String(l.name || '').trim(),
+                 p:String(l.place || '').trim(), on:online ? 1 : 0 });
+    });
+  });
+  return out.slice(0, 200);
+}
+function khPushBlocks(){
+  var out = [], t = todayYmd(), now = nowMin();
+  var plan = (S.plan && S.plan.blocks) || {};
+  for(var i=0;i<7;i++){
+    var d = addDays(t, i), list = plan[d] || [];
+    for(var k=0;k<list.length;k++){
+      var b = list[k];
+      if(!b || typeof b.start !== 'number') continue;
+      if(b.kind === 'o' || b.kind === 'e' || b.kind === 'q') continue;
+      if(!b.sub || S.done[b.id]) continue;
+      if(i === 0 && b.start <= now) continue;
+      var sub = byId(b.sub);
+      if(!sub) continue;
+      out.push({ d:d, t:pad(Math.floor(b.start / 60)) + ':' + pad(b.start % 60),
+                 n:String(sub.name || '').trim(), p:'' });
+    }
+  }
+  return out.slice(0, 120);
+}
+function khPushReg(){
+  if(!navigator.serviceWorker) return Promise.reject(new Error('nosw'));
+  if(navigator.serviceWorker.ready) return navigator.serviceWorker.ready;
+  return navigator.serviceWorker.register('service-worker.js');
+}
+function khPushSub(){ return khPushReg().then(function(reg){ return reg.pushManager.getSubscription(); }); }
+function khPushPaint(){ try{ render(); }catch(e){} }
+function khPushSave(tok, sub){
+  var j = (sub && sub.toJSON) ? sub.toJSON() : (sub || {});
+  var keys = (j && j.keys) || {};
+  return sbFetch('/rest/v1/rpc/khitta_push_save', {
+    method:'POST',
+    headers:{ 'Authorization':'Bearer ' + tok.at },
+    body:{
+      p_endpoint: j.endpoint || '',
+      p_p256dh: keys.p256dh || '',
+      p_auth: keys.auth || '',
+      p_lessons: khPushLessons(),
+      p_blocks: khPushBlocks(),
+      p_lead: KH_PUSH.lead,
+      p_ua: String((navigator && navigator.userAgent) || '').slice(0, 180)
+    }
+  }).then(function(r){ khPushSig = khPushSigNow(); return r; });
+}
+var khPushSig = '';
+function khPushSigNow(){ return JSON.stringify(khPushLessons()) + '|' + JSON.stringify(khPushBlocks()); }
+/* أول ما مواعيدك تتغير (درس جديد، بلوك اتحرك)، بنرفعها للسيرفر — مرة كل ٢٠ ثانية بالكتير */
+(function(){
+  try{
+    var orig = save, t = null;
+    save = function(){
+      var r = orig.apply(null, arguments);
+      try{
+        if(KH_PUSH.state === 'on' && khPushSigNow() !== khPushSig){
+          if(t) clearTimeout(t);
+          t = setTimeout(function(){
+            t = null;
+            if(KH_PUSH.state === 'on' && khPushSigNow() !== khPushSig) khPushSync();
+          }, 20000);
+        }
+      }catch(e){}
+      return r;
+    };
+  }catch(e){}
+})();
+function khPushEnable(){
+  if(KH_PUSH.busy) return Promise.resolve(false);
+  if(!khPushSupported()){
+    KH_PUSH.state = 'unsupported'; KH_PUSH.err = ''; khPushPaint(); return Promise.resolve(false);
+  }
+  if(!khPushAccId()){ KH_PUSH.state = 'noaccount'; KH_PUSH.err = ''; khPushPaint(); return Promise.resolve(false); }
+  KH_PUSH.busy = true; KH_PUSH.err = ''; khPushPaint();
+  return Promise.resolve().then(function(){
+    if(Notification.permission === 'granted') return 'granted';
+    if(Notification.permission === 'denied') return 'denied';
+    return Notification.requestPermission();
+  }).then(function(perm){
+    if(perm !== 'granted'){ var e = new Error('perm'); e.kind = 'perm'; throw e; }
+    return sbProvision(khPushAccId());
+  }).then(function(tok){
+    if(!tok || !tok.at) throw new Error('nosession');
+    return khPushReg().then(function(reg){
+      return reg.pushManager.getSubscription().then(function(old){
+        return old || reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: khPushBytes(KH_VAPID_PUBLIC) });
+      });
+    }).then(function(sub){ return khPushSave(tok, sub); });
+  }).then(function(){
+    KH_PUSH.state = 'on'; KH_PUSH.at = Date.now(); KH_PUSH.busy = false; khPushPaint(); return true;
+  }).catch(function(e){
+    var k = (e && e.kind) || (e && e.message) || '';
+    if(k === 'perm'){ KH_PUSH.state = 'blocked'; KH_PUSH.err = 'الإشعارات مقفولة من إعدادات المتصفح.'; }
+    else if(k === 'nosession'){ KH_PUSH.state = 'error'; KH_PUSH.err = 'مش قادر أوصل للسيرفر دلوقتي. جرّب تاني.'; }
+    else { KH_PUSH.state = 'error'; KH_PUSH.err = (typeof sbErrText === 'function' ? sbErrText(e) : 'حصلت مشكلة. جرّب تاني.'); }
+    KH_PUSH.busy = false; khPushPaint(); return false;
+  });
+}
+function khPushDisable(){
+  if(KH_PUSH.busy) return Promise.resolve(false);
+  KH_PUSH.busy = true; khPushPaint();
+  var accId = khPushAccId(), ep = '';
+  return khPushSub().then(function(sub){
+    if(!sub) return null;
+    ep = sub.endpoint || ((sub.toJSON && sub.toJSON().endpoint) || '');
+    return sub.unsubscribe().catch(function(){ return false; });
+  }).then(function(){
+    if(!ep || !accId) return null;
+    return sbProvision(accId).then(function(tok){
+      if(!tok || !tok.at) return null;
+      return sbFetch('/rest/v1/push_subs?endpoint=eq.' + encodeURIComponent(ep), {
+        method:'DELETE', headers:{ 'Authorization':'Bearer ' + tok.at, 'Prefer':'return=minimal' }
+      });
+    });
+  }).catch(function(){ return null; }).then(function(){
+    KH_PUSH.state = 'off'; KH_PUSH.busy = false; khPushPaint(); return true;
+  });
+}
+function khPushSync(){
+  var accId = khPushAccId();
+  if(!accId || !khPushSupported()) return Promise.resolve(false);
+  if(Notification.permission !== 'granted') return Promise.resolve(false);
+  return khPushSub().then(function(sub){
+    if(!sub) return false;
+    return sbProvision(accId).then(function(tok){
+      if(!tok || !tok.at) return false;
+      return khPushSave(tok, sub).then(function(){ KH_PUSH.state = 'on'; return true; });
+    });
+  }).catch(function(){ return false; });
+}
+function khPushBoot(){
+  if(!khPushSupported()){ KH_PUSH.state = 'unsupported'; return; }
+  if(Notification.permission === 'denied'){ KH_PUSH.state = 'blocked'; return; }
+  if(Notification.permission !== 'granted'){ KH_PUSH.state = 'off'; return; }
+  khPushSub().then(function(sub){
+    if(!sub){ KH_PUSH.state = 'off'; return; }
+    KH_PUSH.state = 'on';
+    khPushSync();
+  }).catch(function(){ KH_PUSH.state = 'off'; });
+}
+function khPushCard(){
+  var s = KH_PUSH.state, busy = KH_PUSH.busy, err = KH_PUSH.err || '';
+  function note(t){ return '<div class="foot-note" style="text-align:right">' + t + '</div>'; }
+  if(s === 'unsupported') return note('الإشعارات محتاجة متصفح بيدعمها (Chrome على الأندرويد) والتطبيق مفتوح من اللينك.');
+  if(s === 'noaccount') return note('الإشعارات محتاجة حساب. اعمل حسابك الأول وبعدين ارجع هنا.');
+  if(s === 'blocked') return '<div class="foot-note" style="text-align:right;color:var(--warn)">الإشعارات مقفولة للتطبيق ده من إعدادات المتصفح. من علامة القفل جنب اللينك خلي «الإشعارات» مسموحة، وبعدين ارجع هنا.</div>';
+  if(s === 'on') return '<div class="times" style="margin-top:0">'+
+      '<span class="lbl" style="min-width:56px">الإشعارات</span>'+
+      '<span style="flex:1;font-size:14px;font-weight:750;color:var(--accent)">شغالة</span></div>'+
+    note('قبل كل درس وكل مذاكرة بـ٣٠ دقيقة، حتى لو التطبيق مقفول.')+
+    '<button class="btn btn-ghost btn-block" style="margin-top:12px" data-act="pushoff"'+(busy ? ' disabled' : '')+'>'+
+      (busy ? 'بنقفل…' : 'اقفل الإشعارات')+'</button>';
+  return note('هنبعتلك إشعار قبل كل درس وكل مذاكرة بـ٣٠ دقيقة، حتى لو التطبيق مقفول.')+
+    (err ? '<div class="foot-note" style="text-align:right;color:var(--warn)">'+esc(err)+'</div>' : '')+
+    '<button class="btn btn-primary btn-block" style="margin-top:12px" data-act="pushon"'+(busy ? ' disabled' : '')+'>'+
+      (busy ? 'بنجهز…' : 'فعّل الإشعارات')+'</button>';
+}
+document.addEventListener('click', function(e){
+  var el = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+  if(!el) return;
+  var act = el.getAttribute('data-act');
+  if(act === 'pushon'){ e.preventDefault(); khPushEnable(); }
+  else if(act === 'pushoff'){ e.preventDefault(); khPushDisable(); }
+});
+/* KH-PUSH-END */
+
 /* ---------------- boot ---------------- */
 if(S.account && S.account.id && !S.vault[S.account.id]){ S.vault[S.account.id] = profileSnapshot(); save(); }
 catchInit();
 render();
 if(S.account) sbProvision(S.account.id);
+khPushBoot();
 window.addEventListener('online', function(){ if(S.account) sbProvision(S.account.id); });
 if(S.onboarded){
   if(!S.prayers[todayYmd()]) fetchPrayers();

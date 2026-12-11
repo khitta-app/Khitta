@@ -1,7 +1,8 @@
 /* خطة — service worker
    الشبكة الأول للصفحة نفسها (عشان أي نشر جديد يبان أول ما تفتح)،
-   والكاش للأيقونات والملفات الثابتة، والصفحة محفوظة كاملة عشان تشتغل من غير نت. */
-var CACHE = 'khitta-v1';
+   والكاش للأيقونات والملفات الثابتة، والصفحة محفوظة كاملة عشان تشتغل من غير نت.
+   + إشعارات الموبايل: بيستقبل الإشعار من السيرفر ويعرضه، والضغط عليه بيفتح التطبيق. */
+var CACHE = 'khitta-v2';
 var SHELL = [
   './',
   './index.html',
@@ -64,6 +65,41 @@ self.addEventListener('fetch', function(e){
         }
         return res;
       });
+    })
+  );
+});
+
+/* ---------- الإشعارات ---------- */
+self.addEventListener('push', function(e){
+  var d = {};
+  try{ d = e.data ? e.data.json() : {}; }catch(err){
+    try{ d = { body: e.data ? e.data.text() : '' }; }catch(err2){ d = {}; }
+  }
+  var title = d.title || 'خطة';
+  var opts = {
+    body: d.body || '',
+    icon: './icon-192.png',
+    badge: './icon-192.png',
+    tag: d.tag || 'khitta',
+    renotify: true,
+    dir: 'rtl',
+    lang: 'ar',
+    data: { url: d.url || './' }
+  };
+  e.waitUntil(self.registration.showNotification(title, opts));
+});
+
+self.addEventListener('notificationclick', function(e){
+  e.notification.close();
+  var url = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(list){
+      for(var i=0;i<list.length;i++){
+        var u = list[i].url || '';
+        if(u.indexOf('/Khitta/') > -1){ return list[i].focus(); }
+      }
+      if(clients.openWindow) return clients.openWindow(url);
+      return null;
     })
   );
 });
