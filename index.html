@@ -530,6 +530,17 @@ h1{font-size:17px;font-weight:700;line-height:1.3}
 .catchup{grid-column:1/-1;font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.5}
 .is-done .catchup{display:none}
 
+/* ---------- لوحة المالك ---------- */
+.ownstats{display:flex;gap:8px;margin-top:2px}
+.ownstat{flex:1;background:var(--surface-2);border-radius:14px;padding:12px 8px;text-align:center}
+.ownstat b{display:block;font-size:22px;font-weight:800;letter-spacing:-.5px;color:var(--ink);font-variant-numeric:tabular-nums}
+.ownstat span{display:block;font-size:10.5px;font-weight:700;color:var(--muted);margin-top:2px}
+.ownrow{display:flex;align-items:center;gap:10px;margin-top:7px}
+.ownday{font-size:11.5px;font-weight:700;color:var(--muted);flex:0 0 44px;font-variant-numeric:tabular-nums}
+.ownbar{flex:1;height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.ownbar i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.ownn{font-size:11.5px;font-weight:700;flex:0 0 26px;text-align:left;font-variant-numeric:tabular-nums}
+
 </style>
 </head>
 <body>
@@ -608,6 +619,7 @@ function blank(){
     prayers:{}, prayerSrc:'', prayerErr:false,
     plan:null, done:{}, stale:false, note:null, focus:null,
     account:null, accounts:[], group:null, friends:null, roomTab:'room', openFriend:null,
+    track:'',
     session:null, openMember:null, resetFor:null,
 
     pwaHint:null, vault:{}, lastName:null, justOut:false,
@@ -665,6 +677,143 @@ function load(){
 }
 function save(){
   try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK=false; }
+}
+
+/* =====================================================================
+   Supabase — حسابات حقيقية
+   الطالب بيدخل كـ anonymous user (من غير إيميل ولا رقم)، وصفه في
+   profiles مربوط بـ auth.uid(). لو النت واقف أو الإعداد ناقص، كل حاجة
+   بتكمل على التليفون زي الأول — مفيش شاشة فاضية ومفيش يوم بيضيع.
+   ===================================================================== */
+var SB_URL = 'https://hfzawwuxcmnkpdwiblir.supabase.co';
+var SB_KEY = 'sb_publishable_cfdn0czW9PhTh58BHSLklQ_DgSTkUol';
+var SB_STORE = 'khitta.sb.';   /* توكنز كل حساب لوحده، برة نسخة الاحتياطي */
+var sbBusy = {};
+var sbStatus = { state:'idle', err:'', at:0 };
+var ownerUI = { open:false, busy:false, err:'', data:null, pass:'', pending:'' };
+
+function sbTokens(accId){
+  try{ var raw = localStorage.getItem(SB_STORE + accId); return raw ? JSON.parse(raw) : null; }
+  catch(e){ return null; }
+}
+function sbSaveTokens(accId, sess){
+  var old = sbTokens(accId) || {};
+  var rec = {
+    at: sess.access_token || null,
+    rt: sess.refresh_token || old.rt || null,
+    uid: (sess.user && sess.user.id) || old.uid || null,
+    exp: Date.now() + ((+sess.expires_in || 3600) * 1000),
+    wrote: false, tk: old.tk || null, nm: old.nm || null
+  };
+  try{ localStorage.setItem(SB_STORE + accId, JSON.stringify(rec)); }catch(e){}
+  return rec;
+}
+function sbMarkWrote(accId, tk, nm){
+  var rec = sbTokens(accId); if(!rec) return;
+  rec.wrote = true; rec.tk = tk || ''; rec.nm = nm || '';
+  try{ localStorage.setItem(SB_STORE + accId, JSON.stringify(rec)); }catch(e){}
+}
+function sbErrText(e){
+  if(!e) return 'حصلت مشكلة.';
+  var m = String(e.message || '');
+  if(m.indexOf('Anonymous sign-ins are disabled') > -1) return 'تسجيل الدخول المجهول لسه مقفول في Supabase.';
+  if(e.status === 404) return 'الجداول لسه مش موجودة — شغّل سكريبت Supabase.';
+  if(e.status === 401 || e.status === 403) return 'الصلاحيات مش مظبوطة على الجداول.';
+  if(e.status === 429) return 'محاولات كتير في وقت قصير — استنى شوية.';
+  if(e.status) return m || ('خطأ ' + e.status);
+  return navigator.onLine ? 'مش قادر أوصل للسيرفر دلوقتي.' : 'مفيش نت دلوقتي.';
+}
+function sbFetch(path, opt){
+  opt = opt || {};
+  var headers = Object.assign({ 'apikey': SB_KEY, 'Content-Type': 'application/json' }, opt.headers || {});
+  var init = { method: opt.method || 'GET', headers: headers };
+  if(opt.body !== undefined) init.body = JSON.stringify(opt.body);
+  var ctrl = null, timer = null;
+  try{
+    ctrl = new AbortController();
+    init.signal = ctrl.signal;
+    timer = setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, opt.ms || 10000);
+  }catch(e){}
+  return fetch(SB_URL + path, init).then(function(r){
+    if(timer){ clearTimeout(timer); timer = null; }
+    return r.text().then(function(txt){
+      var d = null;
+      if(txt){ try{ d = JSON.parse(txt); }catch(e){ d = txt; } }
+      if(!r.ok){
+        var err = new Error((d && (d.msg || d.message || d.error_description || d.error)) || ('HTTP ' + r.status));
+        err.status = r.status; err.data = d;
+        throw err;
+      }
+      return d;
+    });
+  });
+}
+function sbSession(accId){
+  var t = sbTokens(accId);
+  if(!t || !t.rt) return Promise.resolve(null);
+  if(t.at && t.uid && t.exp && (t.exp - Date.now() > 60000)) return Promise.resolve(t);
+  return sbFetch('/auth/v1/token?grant_type=refresh_token', { method:'POST', body:{ refresh_token: t.rt } })
+    .then(function(s){ return sbSaveTokens(accId, s); })
+    .catch(function(e){
+      /* التوكنز موجودة بس مش صالحة: مش بنعمل مستخدم جديد عشان الأرقام متتكررش */
+      sbStatus.state = 'error'; sbStatus.err = sbErrText(e); sbStatus.at = Date.now();
+      return null;
+    });
+}
+function sbAcct(accId){
+  var arr = S.accounts || [];
+  for(var i=0;i<arr.length;i++){ if(arr[i].id === accId) return arr[i]; }
+  return null;
+}
+function sbTrackFor(accId){
+  if(S.account && S.account.id === accId) return normName(S.track || '');
+  var v = (S.vault || {})[accId];
+  return v ? normName(v.track || '') : '';
+}
+function sbWriteProfile(accId, tok){
+  var acc = sbAcct(accId);
+  var name = normName(acc ? acc.name : '');
+  var track = sbTrackFor(accId);
+  if(!name) return Promise.resolve(false);
+  if(tok.wrote && tok.tk === track && tok.nm === name) return Promise.resolve(true);
+  return sbFetch('/rest/v1/profiles', {
+    method:'POST',
+    headers:{ 'Authorization':'Bearer ' + tok.at, 'Prefer':'resolution=merge-duplicates,return=minimal' },
+    body:{ user_id: tok.uid, name: name, track: track || null }
+  }).then(function(){ sbMarkWrote(accId, track, name); return true; });
+}
+function sbProvision(accId){
+  accId = accId || (S.account && S.account.id);
+  if(!accId) return Promise.resolve(null);
+  if(sbBusy[accId]) return sbBusy[accId];
+  if(!navigator.onLine){
+    sbStatus.state = 'offline'; sbStatus.err = 'مفيش نت دلوقتي.'; sbStatus.at = Date.now();
+    return Promise.resolve(null);
+  }
+  var stored = sbTokens(accId);
+  var first;
+  if(stored && stored.rt){
+    first = sbSession(accId);
+  } else {
+    first = sbFetch('/auth/v1/signup', { method:'POST', body:{ data:{ app:'khitta' } } })
+      .then(function(s){ return sbSaveTokens(accId, s); });
+  }
+  var job = first.then(function(tok){
+    if(!tok || !tok.uid) return null;
+    return sbWriteProfile(accId, tok).then(function(){ return tok; });
+  }).then(function(tok){
+    if(tok){ sbStatus.state = 'ok'; sbStatus.err = ''; sbStatus.at = Date.now(); }
+    return tok;
+  }).catch(function(e){
+    sbStatus.state = 'error'; sbStatus.err = sbErrText(e); sbStatus.at = Date.now();
+    return null;
+  });
+  sbBusy[accId] = job;
+  job.then(function(){ delete sbBusy[accId]; }, function(){ delete sbBusy[accId]; });
+  return job;
+}
+function sbOwnerStats(pass){
+  return sbFetch('/rest/v1/rpc/khitta_owner_stats', { method:'POST', body:{ p_passcode: pass } });
 }
 
 /* ---------------- dates & time ---------------- */
@@ -2988,7 +3137,7 @@ function accountView(){
     '<div class="hero-w" style="padding-top:24px"><div class="logo">خ</div>'+
       '<h2>'+(isIn?'ادخل لحسابك':'اعمل حسابك')+'</h2>'+
       '<p>'+(isIn?'نفس الاسم ونفس كلمة السر اللي اخترتها.':'اسمك — عربي أو إنجليزي — وكلمة سر من اختيارك. مفيش أكواد.' )+'<br/>'+
-      '<span class="small">الحسابات هنا محاكاة للتجربة، وكل حاجة بتتحفظ على تليفونك بس. متكتبش كلمة سرك الحقيقية.</span></p>'+
+      '<span class="small">حسابك بيتعمل على السيرفر، ويومك بيتحفظ على تليفونك. متكتبش كلمة سر بتستخدمها في حاجة تانية.</span></p>'+
     '</div>'+
     '<div class="segbar" style="margin-bottom:12px">'+
       '<button class="seg'+(isIn?' on':'')+'" data-act="acctmode" data-k="in">دخول</button>'+
@@ -3664,6 +3813,7 @@ document.addEventListener('click', function(e){
     S.account = acc;
     if(!hadLive) resetProfile(null);
     ensureGroup(); logAdd(nm, 'عمل حساب'); save();
+    sbProvision(acc.id);
     accountMode = false; acctMode = '';
     if(!S.onboarded){ setupMode = true; }
     render(); window.scrollTo(0,0);
@@ -3681,6 +3831,7 @@ document.addEventListener('click', function(e){
     S.account = found;
     resetProfile(S.vault[found.id] || null);
     ensureGroup(); logAdd(found.name, 'دخل للحساب'); save();
+    sbProvision(found.id);
     accountMode = false; acctMode = '';
     if(!S.onboarded){ setupMode = true; }
     render(); window.scrollTo(0,0);
@@ -3817,7 +3968,10 @@ document.addEventListener('click', function(e){
       var p = PRESETS.filter(function(x){ return x.name === name; })[0];
       S.subjects = p.subs.map(function(n){ return { id: uid(), name: n }; });
     }
-    S.stale = true; save(); render(); return;
+    S.track = name || '';
+    S.stale = true; save(); render();
+    if(S.account) sbProvision(S.account.id);
+    return;
   }
   if(act === 'addsub'){
     S.subjects.push({ id: uid(), name:'' });
@@ -3905,6 +4059,7 @@ document.addEventListener('click', function(e){
     S.pwaHint = 'wait';
     ensureGroup();
     save(); rebuild(); render(); window.scrollTo(0,0);
+    if(S.account) sbProvision(S.account.id);
     toast('يومك جاهز'); fetchPrayers(); return;
   }
   if(act === 'rebuild'){
@@ -4473,6 +4628,44 @@ function adhView(){
   '</div>';
 }
 
+/* ---- لوحة المالك: أرقام مجمّعة بس، بكلمة سر ---- */
+function ownerNum(n){ return ar(String(n == null ? 0 : n)); }
+function ownerPanel(){
+  if(!ownerUI.open){
+    return '<div class="fl" style="margin-top:0">كلمة سر المالك</div>'+
+      '<input class="fin" id="ownerPass" type="password" value="'+esc(ownerUI.pending || '')+'" placeholder="كلمة السر اللي حطيتها في Supabase" autocomplete="off"/>'+
+      (ownerUI.err ? '<div class="foot-note" style="text-align:right;color:var(--warn)">'+esc(ownerUI.err)+'</div>' : '')+
+      '<button class="btn btn-primary btn-block" style="margin-top:12px" data-act="owneropen"'+(ownerUI.busy?' disabled':'')+'>'+(ownerUI.busy?'بنجيب الأرقام…':'افتح')+'</button>'+
+      '<div class="foot-note" style="text-align:right">أرقام مجمّعة بس — مفيش أسماء ولا بيانات حد.</div>';
+  }
+  var d = ownerUI.data || {};
+  var series = Array.isArray(d.series) ? d.series : [];
+  var max = 1;
+  series.forEach(function(x){ if((+x.n || 0) > max) max = +x.n; });
+  var rows = series.map(function(x){
+    var n = +x.n || 0;
+    var w = Math.round((n / max) * 100);
+    var parts = String(x.day || '').split('-');
+    var lbl = parts.length === 3 ? ar(parts[2] + '/' + parts[1]) : String(x.day || '');
+    return '<div class="ownrow"><span class="ownday">'+esc(lbl)+'</span>'+
+      '<span class="ownbar"><i style="width:'+w+'%"></i></span>'+
+      '<span class="ownn">'+ownerNum(n)+'</span></div>';
+  }).join('');
+  return '<div class="ownstats">'+
+      '<div class="ownstat"><b>'+ownerNum(d.total)+'</b><span>إجمالي الحسابات</span></div>'+
+      '<div class="ownstat"><b>'+ownerNum(d.today)+'</b><span>النهاردة</span></div>'+
+      '<div class="ownstat"><b>'+ownerNum(d.week)+'</b><span>آخر ٧ أيام</span></div>'+
+    '</div>'+
+    '<div class="fl">كل يوم — آخر ١٤ يوم</div>'+
+    (rows || '<div class="foot-note" style="text-align:right">مفيش حسابات لسه.</div>')+
+    '<div style="display:flex;gap:8px;margin-top:14px">'+
+      '<button class="btn btn-ghost" style="flex:1;min-height:44px" data-act="ownerreload"'+(ownerUI.busy?' disabled':'')+'>'+(ownerUI.busy?'بيحدّث…':'حدّث')+'</button>'+
+      '<button class="btn btn-ghost" style="flex:1;min-height:44px" data-act="ownerclose">اقفل</button>'+
+    '</div>'+
+    '<div class="foot-note" style="text-align:right">'+(d.now ? ('آخر تحديث \u2066'+esc(String(d.now))+'\u2069 — توقيت القاهرة') : '')+'</div>'+
+    (ownerUI.err ? '<div class="foot-note" style="text-align:right;color:var(--warn)">'+esc(ownerUI.err)+'</div>' : '');
+}
+
 /* ---- إعداداتك ---- */
 function settingsView(){
   var loadChips = [2,3,4].map(function(n){
@@ -4503,6 +4696,8 @@ function settingsView(){
       '<button class="btn btn-block" data-act="reset" style="color:var(--warn);margin-top:10px">امسح كل حاجة وابدأ من الأول</button>'+
       (storageOK?'':'<div class="foot-note">المتصفح مش بيسمح بالحفظ.</div>')+
     '</div>'+
+    '<div class="mgroup">لوحة المالك</div>'+
+    '<div class="card">'+ownerPanel()+'</div>'+
     '<div class="mgroup">نسخة احتياطية</div>'+
     '<div class="card">'+backupPanel()+'</div>'+
   '</div>';
@@ -4628,6 +4823,29 @@ document.addEventListener('click', function(e){
   if(act === 'setupnext'){ if(setupStep < 3){ setupStep++; render(); window.scrollTo(0,0); } return; }
   if(act === 'setupback'){ if(setupStep > 1){ setupStep--; render(); window.scrollTo(0,0); } return; }
   if(act === 'openaccount'){ accountMode = true; render(); window.scrollTo(0,0); return; }
+  if(act === 'owneropen' || act === 'ownerreload'){
+    if(ownerUI.busy) return;
+    var op = (act === 'ownerreload') ? ownerUI.pass : ((document.getElementById('ownerPass')||{}).value || '');
+    if(!op){ toast('اكتب كلمة سر المالك'); return; }
+    if(act !== 'ownerreload') ownerUI.pending = op;
+    ownerUI.busy = true; ownerUI.err = '';
+    render();
+    sbOwnerStats(op).then(function(d){
+      ownerUI.busy = false;
+      if(d && d.ok){ ownerUI.open = true; ownerUI.data = d; ownerUI.pass = op; ownerUI.pending = ''; ownerUI.err = ''; }
+      else { ownerUI.err = 'كلمة السر مش مظبوطة.'; }
+      render();
+    }).catch(function(e){
+      ownerUI.busy = false;
+      ownerUI.err = sbErrText(e);
+      render();
+    });
+    return;
+  }
+  if(act === 'ownerclose'){
+    ownerUI.open = false; ownerUI.data = null; ownerUI.err = '';
+    ownerUI.pass = ''; ownerUI.pending = ''; render(); return;
+  }
   if(act === 'addtask'){
     var m = nowMin() + 60; if(m > 23*60 + 30) m = 23*60 + 30;
     var nid = uid();
@@ -4718,6 +4936,8 @@ document.addEventListener('input', function(e){
 /* ---------------- boot ---------------- */
 if(S.account && S.account.id && !S.vault[S.account.id]){ S.vault[S.account.id] = profileSnapshot(); save(); }
 render();
+if(S.account) sbProvision(S.account.id);
+window.addEventListener('online', function(){ if(S.account) sbProvision(S.account.id); });
 if(S.onboarded){
   if(!S.prayers[todayYmd()]) fetchPrayers();
   if(S.focus) renderFocus();
