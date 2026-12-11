@@ -541,6 +541,77 @@ h1{font-size:17px;font-weight:700;line-height:1.3}
 .ownbar i{display:block;height:100%;border-radius:99px;background:var(--accent)}
 .ownn{font-size:11.5px;font-weight:700;flex:0 0 26px;text-align:left;font-variant-numeric:tabular-nums}
 
+/* ============ v10: تبويبات فوق + الأسبوع + الطباعة + آخر اليوم ============ */
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  padding:0 0 10px;mask-image:linear-gradient(to left,#000 0,#000 calc(100% - 16px),transparent 100%);
+  -webkit-mask-image:linear-gradient(to left,#000 0,#000 calc(100% - 16px),transparent 100%)}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:0 0 auto;font-size:12.5px;font-weight:700;color:var(--muted);background:var(--surface-2);
+  border-radius:99px;padding:7px 13px;white-space:nowrap;transition:background .16s,color .16s}
+.tabs button.on{background:var(--accent);color:#fff}
+@media (prefers-color-scheme: dark){ .tabs button.on{color:#04150f} }
+
+/* علامة صح ظاهرة جنب كل مهمة */
+.circ{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--faint);flex:0 0 auto;
+  display:inline-grid;place-items:center;margin-inline-end:10px;color:var(--accent);
+  transition:border-color .18s,background .18s}
+.circ svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .16s}
+.is-done .circ{border-color:transparent;background:var(--accent-soft)}
+.is-done .circ svg{opacity:1}
+.mini-b .tick{border:1.5px solid var(--faint);border-radius:50%;width:20px;height:20px;color:var(--accent)}
+.mini-b .tick svg{opacity:0}
+.mini-b.is-done .tick{border-color:transparent;background:var(--accent-soft)}
+.mini-b.is-done .tick svg{opacity:1}
+
+.wkcard{margin-top:16px}
+.wkacts{display:flex;gap:8px;margin-top:12px}
+.wkrebuild{display:block;width:100%;text-align:center;margin-top:12px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.wkempty{font-size:12.5px;color:var(--faint);padding:10px 2px}
+.wtg{font-size:10.5px;font-weight:700;color:var(--accent-ink);background:var(--accent-soft);
+  padding:1px 6px;border-radius:99px;margin-inline-start:6px}
+
+.eod{margin-top:12px;border:1px solid rgba(180,85,58,.22)}
+.eod-h{font-size:15.5px;font-weight:800}
+.eod-s{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.6}
+.eodrow{border-top:1px solid var(--line);padding:11px 0 2px}
+.eodn{font-size:14.5px;font-weight:700;line-height:1.5}
+.eodb{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.eodb button{font-size:12px;font-weight:700;padding:8px 11px;border-radius:10px;background:var(--surface-2);color:var(--ink-2)}
+.eodb button[data-act="eoddefer"]{color:var(--accent-ink);background:var(--accent-soft)}
+.eodb button[data-act="eodcancel"]{color:var(--warn);background:var(--warn-soft)}
+.eodlater{display:block;margin-top:12px;font-size:12px;font-weight:700;color:var(--muted)}
+
+.ptoolbar{display:flex;gap:8px;max-width:520px;margin:14px auto 0;padding:0 18px}
+.sheet{background:#fff;color:#111614;padding:20px 16px;max-width:860px;margin:14px auto 30px;border-radius:14px;overflow-x:auto;
+  box-shadow:0 1px 2px rgba(17,22,20,.06);color-scheme:light}
+.sheet h1{font-size:20px;font-weight:800;letter-spacing:-.3px}
+.sheet .shsub{font-size:12.5px;color:#5b645f;margin-top:3px}
+table.tbl{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px;page-break-inside:auto}
+@media screen{ table.tbl{min-width:520px} }
+table.tbl th,table.tbl td{border:1px solid #cfd6d2;padding:7px 8px;text-align:right;vertical-align:top;line-height:1.7}
+table.tbl th{background:#f1f4f2;font-size:11.5px;font-weight:800;color:#111614}
+table.tbl td.dn{font-weight:800;white-space:nowrap;font-size:12.5px}
+table.tbl .li{display:block;margin-bottom:5px}
+table.tbl .li:last-child{margin-bottom:0}
+table.tbl .li b{font-weight:700}
+table.tbl .li .ti{display:block;font-size:10.5px;color:#6b736e;font-variant-numeric:tabular-nums}
+table.tbl .mut{color:#98a09b}
+table.tbl .tod{display:inline-block;font-size:10px;font-weight:800;color:#0a7d57;background:#e7f6ef;
+  padding:1px 6px;border-radius:99px;margin-inline-start:5px}
+.sheet-f{font-size:11px;color:#98a09b;margin-top:6px;line-height:1.7}
+
+@media print{
+  html{color-scheme:light}
+  body{background:#fff}
+  main{padding:0 !important;min-height:0 !important}
+  .ptoolbar,.toast,#focusRoot{display:none !important}
+  .sheet{box-shadow:none;border-radius:0;margin:0;padding:0;max-width:none}
+  table.tbl{font-size:10.5px}
+  table.tbl th,table.tbl td{padding:4px 6px}
+  table.tbl .li{margin-bottom:3px}
+  @page{size:A4 portrait;margin:11mm}
+}
+
 </style>
 </head>
 <body>
@@ -4932,6 +5003,463 @@ document.addEventListener('input', function(e){
     if(y3){ y3.duration = Math.max(5, Math.min(240, +el.value||30)); save(); }
   }
 });
+
+/* =====================================================================
+   v10 — تبويبات فوق، تبويب المهام بالأسبوع، جدول الأسبوع للطباعة،
+   وآخر اليوم: تأجيل لبكرة / إلغاء / خلاصها النهاردة.
+   ===================================================================== */
+
+/* ---------- 1) تبويبات فوق ---------- */
+var TABS = [
+  { k:'today',    n:'النهاردة' },
+  { k:'week',     n:'المهام' },
+  { k:'lessons',  n:'الدروس' },
+  { k:'subjects', n:'المواد' },
+  { k:'room',     n:'الشلة' },
+  { k:'more',     n:'المزيد' }
+];
+var TAB_OF = { hw:'more', quran:'more', adh:'more', settings:'more' };
+function activeTab(){ var t = S.tab || 'today'; return TAB_OF[t] || t; }
+function tabBar(){
+  var on = activeTab();
+  return '<div class="wrap"><div class="tabs" role="tablist" aria-label="أقسام خطة">'+
+    TABS.map(function(t){
+      var sel = on === t.k;
+      return '<button role="tab" aria-selected="'+(sel ? 'true' : 'false')+'" class="'+(sel ? 'on' : '')+'"'+
+        ' data-act="gotab" data-tab="'+t.k+'">'+t.n+'</button>';
+    }).join('')+
+  '</div></div>';
+}
+function tabIntoView(){
+  try{
+    var bar = document.querySelector('.tabs');
+    if(!bar) return;
+    var on = bar.querySelector('.on');
+    if(on && bar.scrollWidth > bar.clientWidth + 4 && on.scrollIntoView){
+      on.scrollIntoView({ block:'nearest', inline:'center' });
+    }
+  }catch(err){}
+}
+function header(){
+  var t = S.tab, title = 'النهاردة', sub = 'خطة يومك، خطوة واحدة في المرة', back = false;
+  if(t === 'more'){ title = 'المزيد'; sub = 'كل حاجة تانية بعيد عن يومك'; }
+  else if(t === 'week'){ title = 'المهام'; sub = 'الأسبوع كله في مكان واحد'; }
+  else if(t === 'subjects'){ title = 'موادك'; sub = 'المواد اللي بتذاكرها'; }
+  else if(t === 'lessons'){ title = 'دروسك'; sub = 'مواعيدك الثابتة في الأسبوع'; }
+  else if(t === 'hw'){ title = 'الواجبات'; sub = 'اللي عليك وميعاده'; back = true; }
+  else if(t === 'quran'){ title = 'ورد القرآن'; sub = 'الميعاد وقد إيه كل يوم'; back = true; }
+  else if(t === 'adh'){ title = 'الأذكار'; sub = 'إعدادات التذكير'; back = true; }
+  else if(t === 'settings'){ title = 'إعداداتك'; sub = 'نومك ومدينتك'; back = true; }
+  else if(t === 'room'){ title = 'مع أصحابك'; sub = 'مذاكرة جماعية'; }
+  return '<header class="top">'+
+      '<div class="wrap top-in">'+
+        '<div class="logo">خ</div>'+
+        '<div style="flex:1;min-width:0"><h1>'+title+'</h1><div class="hsub">'+sub+'</div></div>'+
+        (back ? '<button class="mbtn" data-act="go" data-tab="more">رجوع</button>' : '')+
+      '</div>'+
+      tabBar()+
+    '</header>';
+}
+
+/* ---------- 2) تبويب المهام = الأسبوع ---------- */
+function weekDays(){
+  var t = todayYmd(), out = [];
+  for(var i=0;i<7;i++) out.push(addDays(t, i));
+  return out;
+}
+function dayBlocksOf(d){
+  var arr = (S.plan && S.plan.blocks && S.plan.blocks[d]) ? S.plan.blocks[d].slice() : [];
+  return arr.sort(function(a,b){ return a.start - b.start; });
+}
+function dayTasksOf(d){
+  var t = todayYmd();
+  return tasksList().filter(function(x){ return (x.day || t) === d && !x.canceled; });
+}
+function carryOf(d){
+  if(!S.carry || typeof S.carry !== 'object' || !Array.isArray(S.carry[d])) return [];
+  return S.carry[d];
+}
+function miniTask(key, act, time, name, done){
+  return '<button class="mini-b'+(done ? ' is-done' : '')+'" data-act="'+act+'" data-key="'+esc(key)+'">'+
+    '<span class="t">'+esc(time || '')+'</span>'+
+    '<span class="n">'+esc(name)+'</span>'+
+    '<span class="tick">'+ICON.check+'</span></button>';
+}
+function weekDayList(d){
+  var out = [];
+  carryOf(d).forEach(function(c){
+    var nm = (c.kind === 'q') ? ('ورد القرآن · ' + (+c.pages || 1) + ' صفحة') : itemName(c);
+    out.push({ min:-2, html: miniTask(c.id, 'toggle', 'من إمبارح', nm, !!S.done[c.id]) });
+  });
+  lessonsFor(d).forEach(function(l){
+    out.push({ min:l.start, html:'<div class="mini-b lesson"><span class="lpill">درس</span>'+
+      '<span class="t">'+clock(l.start)+'</span>'+
+      '<span class="n">'+esc(l.name)+(l.place ? ' · ' + esc(l.place) : '')+'</span></div>' });
+  });
+  onlineFor(d).forEach(function(l){
+    out.push({ min:l.rel, html:'<div class="mini-b lesson"><span class="lpill">أونلاين</span>'+
+      '<span class="t">نزلت '+clock(l.rel)+'</span><span class="n">'+esc(l.name)+'</span></div>' });
+  });
+  lessonTasksFor(d).forEach(function(x){
+    var nm = String(x.name || '').replace(/^\s*درس\s+/, '').trim() || 'الدرس';
+    out.push({ min:(x.min || 0) + 1, html: miniTask(x.id, 'toggle', '', 'ذاكر اللي خدته في درس ' + nm, !!S.done[x.id]) });
+  });
+  var q = quranBlock(d);
+  if(q) out.push({ min:q.start, html: miniTask(q.id, 'toggle', clock(q.start), 'ورد القرآن · ' + (+q.pages || 1) + ' صفحة', !!S.done[q.id]) });
+  dayBlocksOf(d).forEach(function(b){
+    out.push({ min:b.start, html: miniTask(b.id, 'toggle', clock(b.start), itemName(b), !!S.done[b.id]) });
+  });
+  dayTasksOf(d).forEach(function(x){
+    var m = toMin(x.at);
+    out.push({ min:(isNaN(m) ? 0 : m), html:
+      '<button class="mini-b'+(x.done ? ' is-done' : '')+'" data-act="taskdone" data-id="'+esc(x.id)+'">'+
+        '<span class="t">'+esc(x.at || '')+'</span>'+
+        '<span class="n">'+esc(x.text || 'مهمة')+'</span>'+
+        '<span class="tick">'+ICON.check+'</span></button>' });
+  });
+  out.sort(function(a,b){ return a.min - b.min; });
+  return out.map(function(x){ return x.html; }).join('');
+}
+function weekDayCounts(d){
+  var items = dayBlocksOf(d).concat(carryOf(d));
+  var q = quranBlock(d); if(q) items.push(q);
+  var lt = lessonTasksFor(d), tk = dayTasksOf(d);
+  var total = items.length + lt.length + tk.length;
+  var done = countDone(items) + countDone(lt) + tk.filter(function(x){ return !!x.done; }).length;
+  return { done:done, total:total };
+}
+function weekView(){
+  var days = weekDays(), t = todayYmd(), tot = 0, dn = 0;
+  days.forEach(function(d){ var c = weekDayCounts(d); tot += c.total; dn += c.done; });
+  var pct = tot ? Math.round(dn/tot*100) : 0;
+  var hasPlan = tot > 0;
+  var body = days.map(function(d){
+    var c = weekDayCounts(d), isT = d === t;
+    return '<div class="daycard'+(isT ? ' today' : '')+'">'+
+      '<div class="day-h">'+
+        '<div class="day-name">'+DAYS[fromYmd(d).getDay()]+(isT ? '<span class="now">النهاردة</span>' : '')+'</div>'+
+        '<div class="day-date">'+fmtDayShort(d)+' · '+c.done+' من '+c.total+'</div>'+
+      '</div>'+
+      '<div class="mini">'+(c.total ? weekDayList(d) : '<div class="wkempty">مفيش حاجة</div>')+'</div>'+
+    '</div>';
+  }).join('');
+  return '<div class="wrap">'+
+    '<div class="card wkcard">'+
+      '<div class="ec-top"><span class="ec-tag">الأسبوع</span><span class="ec-days">'+dn+' من '+tot+'</span></div>'+
+      '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
+      '<div class="ec-foot"><span>من '+fmtDayShort(days[0])+' لـ '+fmtDayShort(days[6])+'</span><span>'+pct+'%</span></div>'+
+    '</div>'+
+    (hasPlan ? '<div class="wkacts">'+
+      '<button class="btn btn-primary" style="flex:1;min-height:44px" data-act="printtbl">اطبع الجدول</button>'+
+    '</div>' : '')+
+    '<button class="wkrebuild" data-act="rebuild">ابني الخطة من جديد</button>'+
+    (hasPlan ? '' : '<div class="foot-note">لسه مفيش دروس ولا خطة. ضيف دروسك من تبويب الدروس، والجدول يتبني لوحده.</div>')+
+    '<section class="sect"><div class="sect-h"><h2>الأيام</h2><span class="muted small">علّم على اللي خلص</span></div>'+
+      body+'</section>'+
+  '</div>';
+}
+
+/* ---------- 3) جدول الأسبوع للطباعة ---------- */
+var printMode = false;
+function sheetLi(name, sub){
+  return '<span class="li"><b>'+name+'</b>'+(sub ? '<span class="ti">'+sub+'</span>' : '')+'</span>';
+}
+function sheetLessonLines(d){
+  var out = [];
+  lessonsFor(d).forEach(function(l){
+    out.push(sheetLi(esc(l.name)+(l.place ? ' · ' + esc(l.place) : ''), 'من '+clock(l.start)+' لـ '+clock(l.end)));
+  });
+  onlineFor(d).forEach(function(l){
+    out.push(sheetLi('أونلاين · '+esc(l.name), 'نزلت '+clock(l.rel)));
+  });
+  return out;
+}
+function sheetStudyLines(d){
+  var out = [];
+  dayBlocksOf(d).forEach(function(b){
+    out.push(sheetLi((S.done[b.id] ? '✓ ' : '')+esc(itemName(b)), clock(b.start)));
+  });
+  carryOf(d).forEach(function(c){
+    var nm = (c.kind === 'q') ? ('ورد القرآن · '+ar(String(+c.pages || 1))+' صفحة') : esc(itemName(c));
+    out.push(sheetLi((S.done[c.id] ? '✓ ' : '')+'من إمبارح · '+nm, ''));
+  });
+  return out;
+}
+function sheetTaskLines(d){
+  var out = [], q = quranBlock(d);
+  if(q) out.push(sheetLi('ورد القرآن · '+ar(String(+q.pages || 1))+' صفحة', clock(q.start)));
+  dayTasksOf(d).forEach(function(x){
+    if(!x.text) return;
+    var m = toMin(x.at);
+    out.push(sheetLi(esc(x.text), isNaN(m) ? '' : clock(m)));
+  });
+  return out;
+}
+function printView(){
+  var days = weekDays(), t = todayYmd();
+  var rows = days.map(function(d){
+    var dd = fromYmd(d), isT = d === t;
+    var cells = [sheetLessonLines(d), sheetStudyLines(d), sheetTaskLines(d)];
+    return '<tr>'+
+      '<td class="dn">'+DAYS[dd.getDay()]+'<br/><span class="mut">'+fmtDayShort(d)+'</span>'+
+        (isT ? '<br/><span class="tod">النهاردة</span>' : '')+'</td>'+
+      cells.map(function(lines){
+        return '<td>'+(lines.length ? lines.join('') : '<span class="mut">—</span>')+'</td>';
+      }).join('')+
+    '</tr>';
+  }).join('');
+  var nm = (S.account && S.account.name) ? S.account.name : '';
+  return '<div class="ptoolbar">'+
+      '<button class="btn btn-ghost" style="flex:0 0 auto;min-height:44px;padding:0 16px" data-act="printclose">رجوع</button>'+
+      '<button class="btn btn-primary" style="flex:1;min-height:44px" data-act="doprint">اطبع</button>'+
+    '</div>'+
+    '<div class="sheet">'+
+      '<h1>جدول الأسبوع</h1>'+
+      (nm ? '<div class="shsub">'+esc(nm)+'</div>' : '')+
+      '<div class="shsub">من '+fmtDay(days[0])+' لـ '+fmtDay(days[6])+'</div>'+
+      '<div class="sheet-f">الجدول مبني على دروسك وموادك. لو غيّرت دروسك، اطبعه تاني من تبويب المهام.</div>'+
+      '<table class="tbl"><thead><tr>'+
+        '<th style="width:17%">اليوم</th><th style="width:27%">الدروس</th>'+
+        '<th style="width:32%">المذاكرة</th><th style="width:24%">مهام وورد</th>'+
+      '</tr></thead><tbody>'+rows+'</tbody></table>'+
+    '</div>';
+}
+
+/* ---------- 4) آخر اليوم ---------- */
+function eodState(){
+  var t = todayYmd();
+  if(!S.eod || typeof S.eod !== 'object' || S.eod.day !== t){
+    S.eod = { day:t, tonight:{}, gone:{}, dismissed:false };
+  }
+  if(!S.eod.tonight || typeof S.eod.tonight !== 'object') S.eod.tonight = {};
+  if(!S.eod.gone || typeof S.eod.gone !== 'object') S.eod.gone = {};
+  return S.eod;
+}
+function eodMin(){ return Math.max(19*60 + 30, sleepMin() - 120); }
+function eodPending(){
+  var e = eodState(), out = [], t = todayYmd();
+  checklistItems().forEach(function(b){
+    if(!S.done[b.id] && !e.tonight[b.id]) out.push({ key:b.id, kind:'b', name:itemName(b) });
+  });
+  checklistTasks().forEach(function(x){
+    if(!x.done && !e.tonight[x.id]) out.push({ key:x.id, kind:'t', name:(x.text || 'مهمة') });
+  });
+  lessonTasksFor(t).forEach(function(x){
+    if(!S.done[x.id] && !e.tonight[x.id]){
+      var nm = String(x.name || '').replace(/^\s*درس\s+/, '').trim() || 'الدرس';
+      out.push({ key:x.id, kind:'l', name:'ذاكر اللي خدته في درس ' + nm });
+    }
+  });
+  return out;
+}
+function eodCard(){
+  if(!S.onboarded) return '';
+  var e = eodState();
+  if(e.dismissed) return '';
+  if(nowMin() < eodMin()) return '';
+  var list = eodPending();
+  if(!list.length) return '';
+  var rows = list.map(function(x){
+    return '<div class="eodrow">'+
+      '<div class="eodn">'+esc(x.name)+'</div>'+
+      '<div class="eodb">'+
+        '<button data-act="eoddefer" data-key="'+esc(x.key)+'">تأجيل لبكرة</button>'+
+        '<button data-act="eodcancel" data-key="'+esc(x.key)+'">إلغاء</button>'+
+        '<button data-act="eodtonight" data-key="'+esc(x.key)+'">خلاصها النهاردة</button>'+
+      '</div></div>';
+  }).join('');
+  return '<div class="card eod">'+
+    '<div class="eod-h">خلص النهاردة؟</div>'+
+    '<div class="eod-s">فاضل '+list.length+(list.length === 1 ? ' حاجة' : ' حاجات')+' لسه معلّمة. قولّي نعمل فيهم إيه.</div>'+
+    rows+
+    '<button class="eodlater" data-act="eoddismiss">بعدين</button>'+
+  '</div>';
+}
+function eodDeferBlock(key){
+  var tm = addDays(todayYmd(), 1);
+  if(!S.carry || typeof S.carry !== 'object') S.carry = {};
+  if(!Array.isArray(S.carry[tm])) S.carry[tm] = [];
+  var b = findPlanBlock(key);
+  if(b){
+    S.carry[tm].push({ id:'c|'+uid(), carry:true,
+      kind:(b.kind === 'q' ? 'q' : (b.kind === 'h' ? 'h' : 'b')),
+      sub:b.sub || '', lname:b.lname || '', hw:b.hw || '', pages:b.pages || 0, start:0, end:0 });
+  }else{
+    var c = carryOf(todayYmd()).filter(function(x){ return x.id === key; })[0];
+    if(c){ var copy = JSON.parse(JSON.stringify(c)); copy.id = 'c|'+uid(); S.carry[tm].push(copy); }
+  }
+  eodState().gone[key] = 1;
+  save(); render(); toast('هتبقى بكرة');
+}
+function eodCancel(key){
+  tasksList().forEach(function(x){ if(x.id === key) x.canceled = true; });
+  eodState().gone[key] = 1;
+  save(); render(); toast('اتشالت');
+}
+
+/* ---------- 5) النهاردة: الكارت فوق القايمة ---------- */
+function todayView(){
+  var c = checklistCounts();
+  return '<div class="wrap">'+
+    '<div class="dayhead">'+esc(daySentence())+'</div>'+
+    installHint()+
+    '<button class="addtask" data-act="addtask">+ مهمة</button>'+
+    prayerCard()+
+    eodCard()+
+    adhLine('top')+
+    '<section class="sect" style="margin-top:16px">'+
+      '<div class="sect-h"><h2>يومك</h2><span class="muted small">'+(c.total ? (c.done + ' من ' + c.total) : '')+'</span></div>'+
+      '<div class="tl">'+dayList()+'</div>'+
+    '</section>'+
+    adhLine('quiet')+
+    '<div class="foot-note">مفيش أوقات على المهام. علّم على اللي خلصته وقت ما تخلصه، ولو غلطت دوس عليه تاني.</div>'+
+  '</div>';
+}
+
+/* ---------- 6) قوايم اليوم بتحترم المؤجّل والملغي ---------- */
+function checklistItems(){
+  var t = todayYmd(), out = [], e = eodState();
+  checklistBlocks().forEach(function(b){ if(!e.gone[b.id]) out.push(b); });
+  carryOf(t).forEach(function(c){ if(!e.gone[c.id]) out.push(c); });
+  var q = quranBlock(t);
+  if(q && !e.gone[q.id]) out.push(q);
+  return out.sort(function(a,b){ return (a.start || 0) - (b.start || 0); });
+}
+function checklistTasks(){
+  var t = todayYmd();
+  return tasksList().filter(function(x){ return (x.day || t) === t && !x.canceled; });
+}
+function lessonTasksFor(day){
+  var out = [], e = (day === todayYmd()) ? eodState() : null;
+  lessonsFor(day).forEach(function(l){
+    var k = 'lt|'+l.id+'|'+day;
+    if(!(e && e.gone[k])) out.push({ id:k, min:l.start, name:l.name });
+  });
+  onlineFor(day).forEach(function(l){
+    var k = 'lt|'+l.id+'|'+day;
+    if(!(e && e.gone[k])) out.push({ id:k, min:l.rel, name:l.name, online:true });
+  });
+  return out;
+}
+function checkRow(b, isNext){
+  var done = !!S.done[b.id];
+  var cu = b.carry ? 'من إمبارح' : (b.kind ? '' : backlogTag(b.sub));
+  var hasTime = (typeof b.start === 'number' && b.start > 0);
+  return '<div class="blk'+(done ? ' is-done' : '')+(isNext ? ' next' : '')+'">'+
+    '<button class="blk-main" data-act="toggle" data-key="'+esc(b.id)+'" aria-pressed="'+done+'">'+
+      '<span class="blk-name"><span class="circ" aria-hidden="true">'+ICON.check+'</span>'+esc(itemName(b))+'</span>'+
+      (hasTime ? '<span class="blk-time">'+clock(b.start)+'</span>' : '')+
+      (cu ? '<span class="catchup">'+esc(cu)+'</span>' : '')+
+    '</button>'+
+    ((done || b.carry) ? '' : '<button class="ibtn" data-act="pickstudy" data-key="'+esc(b.id)+'" aria-label="ابدأ">'+ICON.play+'</button>')+
+  '</div>';
+}
+
+function quranRow(b){
+  var done = !!S.done[b.id];
+  return '<div class="blk'+(done ? ' is-done' : '')+'">'+
+    '<button class="blk-main" data-act="toggle" data-key="'+esc(b.id)+'" aria-pressed="'+done+'">'+
+      '<span class="blk-name"><span class="circ" aria-hidden="true">'+ICON.check+'</span>ورد القرآن · '+(+b.pages || 1)+' صفحة</span>'+
+      ((typeof b.start === 'number' && b.start > 0) ? '<span class="blk-time">'+clock(b.start)+'</span>' : '')+
+    '</button>'+
+  '</div>';
+}
+
+/* ---------- 7) المزيد: من غير تكرار التبويبات ---------- */
+function moreView(){
+  return '<div class="wrap">'+
+    '<div class="mgroup">يومك</div>'+
+    mact('عندي متراكم','اللي فاتك، بيدخل في بلوكاتك','newbacklog')+
+    mgo('الواجبات','اللي عليك وميعاده','hw')+
+    '<div class="mgroup">ورد وأذكار</div>'+
+    mgo('ورد القرآن','الميعاد وقد إيه كل يوم','quran')+
+    mgo('الأذكار','الصباح والمساء، والنصوص كاملة','adh')+
+    '<div class="mgroup">لو الدنيا ضاقت</div>'+
+    mact('خطة الطوارئ','مفيش وقت النهاردة','newemerg')+
+    '<div class="mgroup">إعداداتك</div>'+
+    mgo('إعداداتك','نومك، مدينتك، ومواقيت الصلاة','settings')+
+    mact('حسابك','اسمك وكلمة السر','openaccount')+
+    '<div class="foot-note">خطة · نسخة ٧</div>'+
+  '</div>';
+}
+
+/* ---------- 8) الراوتر ---------- */
+function render(){
+  var app = document.getElementById('app');
+  if(!S.account && !needsWelcome()){ app.innerHTML = accountView(); window.scrollTo(0,0); return; }
+  if(accountMode){ app.innerHTML = (S.onboarded ? acctHeader() : '') + accountView(); return; }
+  if(sessionMode){ app.innerHTML = sessionHeader() + sessionView(); renderFocus(); return; }
+  if(backlogMode){ app.innerHTML = backlogHeader() + backlogView(); return; }
+  if(emergencyMode){ app.innerHTML = emergHeader() + emergView(); return; }
+  if(summaryMode){ app.innerHTML = summaryHeader() + summaryView(); return; }
+  if(quizMode){ app.innerHTML = quizHeader() + quizView(); return; }
+  if(recMode){ app.innerHTML = recHeader() + recView(); return; }
+  if(!S.onboarded && !setupMode){ app.innerHTML = welcomeView(); renderFocus(); return; }
+  if(!S.onboarded){ app.innerHTML = setupShell(); return; }
+  if(printMode){ app.innerHTML = printView(); window.scrollTo(0,0); return; }
+  if(adhRead.open){ app.innerHTML = adhReadHeader() + adhReadView(); return; }
+  if(studyPick.open){ app.innerHTML = studyPickView(); return; }
+  ensurePlan();
+  var body;
+  if(S.tab === 'more') body = moreView();
+  else if(S.tab === 'week') body = weekView();
+  else if(S.tab === 'subjects') body = subjectsView();
+  else if(S.tab === 'lessons') body = lessonsView();
+  else if(S.tab === 'hw') body = hwView();
+  else if(S.tab === 'quran') body = quranView();
+  else if(S.tab === 'adh') body = adhView();
+  else if(S.tab === 'settings') body = settingsView();
+  else if(S.tab === 'room'){
+    var rt = S.roomTab || 'room';
+    if(rt === 'admin' && !S.account) rt = 'room';
+    body = '<div class="wrap" style="padding-top:14px">' + roomTabs() + '</div>' +
+      (rt === 'group' ? groupView() : (rt === 'friends' ? friendsView() : (rt === 'admin' ? adminView() : roomView())));
+  }
+  else body = todayView();
+  app.innerHTML = header() + body + nav();
+  tabIntoView();
+  renderFocus();
+}
+
+/* ---------- 9) أحداث v10 ---------- */
+document.addEventListener('click', function(e){
+  var el = e.target.closest('[data-act]');
+  if(!el) return;
+  var act = el.getAttribute('data-act');
+
+  if(act === 'gotab'){
+    printMode = false;
+    S.tab = el.getAttribute('data-tab');
+    sessionMode = false; emergencyMode = false; summaryMode = false;
+    quizMode = false; recMode = false; backlogMode = false;
+    adhRead.open = false; studyPick.open = false;
+    save(); render(); window.scrollTo(0,0); return;
+  }
+  if(act === 'printtbl'){ printMode = true; save(); render(); window.scrollTo(0,0); return; }
+  if(act === 'printclose'){ printMode = false; S.tab = 'week'; save(); render(); window.scrollTo(0,0); return; }
+  if(act === 'doprint'){ try{ window.print(); }catch(err){} return; }
+  if(act === 'eoddefer'){
+    var k = el.getAttribute('data-key');
+    var t = tasksList().filter(function(x){ return x.id === k; })[0];
+    if(t){ t.day = addDays(todayYmd(), 1); save(); render(); toast('هتبقى بكرة'); return; }
+    if(/^lt\|/.test(k)){
+      var nm = '';
+      lessonTasksFor(todayYmd()).forEach(function(x){ if(x.id === k) nm = x.name; });
+      tasksList().push({ id:uid(), text:'ذاكر اللي خدته في درس '+String(nm || '').replace(/^\s*درس\s+/, '').trim(),
+        at:'18:00', duration:30, done:false, day:addDays(todayYmd(), 1) });
+      eodState().gone[k] = 1;
+      save(); render(); toast('هتبقى بكرة'); return;
+    }
+    eodDeferBlock(k); return;
+  }
+  if(act === 'eodcancel'){ eodCancel(el.getAttribute('data-key')); return; }
+  if(act === 'eodtonight'){
+    eodState().tonight[el.getAttribute('data-key')] = 1;
+    save(); render(); toast('تمام، خليها النهاردة'); return;
+  }
+  if(act === 'eoddismiss'){ eodState().dismissed = true; save(); render(); return; }
+});
+
 
 /* ---------------- boot ---------------- */
 if(S.account && S.account.id && !S.vault[S.account.id]){ S.vault[S.account.id] = profileSnapshot(); save(); }
