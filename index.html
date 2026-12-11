@@ -174,9 +174,12 @@ h1{font-size:17px;font-weight:700;line-height:1.3}
 
 /* user task row */
 .blk.task{display:flex;align-items:center;gap:10px;padding:12px 2px;min-height:60px}
-.chkwrap{flex:0 0 auto;display:flex;align-items:center;padding:0}
+.chkwrap{flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);
+  display:grid;place-items:center;padding:0;margin-inline-end:11px;transition:border-color .2s ease,background .2s ease}
+.blk.task.is-done .chkwrap{border-color:transparent}
 .chkwrap .chk{width:0;margin-inline-start:0}
-.chkwrap .chk.on{width:17px;margin-inline-start:0}
+.chkwrap .chk.on{width:15px;margin-inline-start:0}
+.chkwrap .chk svg{width:15px;height:15px}
 .blk.task .tmain{flex:1;min-width:0}
 .blk.task .tin{display:block;width:100%;border:0;background:transparent;font-size:15.5px;font-weight:600;
   padding:0;min-width:0;outline:none;color:var(--ink);line-height:1.45}
@@ -1101,7 +1104,6 @@ function futureBlocks(){
 function ensurePlan(){
   var t = todayYmd();
   if(!S.plan || S.stale || !S.plan.blocks[t]){ rebuild(); return; }
-  if(needsAutoReplan()) replanToday(false);
 }
 function needsAutoReplan(){
   var list = todayBlocks();
@@ -4179,13 +4181,10 @@ function daySentence(){
   ls.forEach(function(l){ if(now >= l.start - 10 && now < l.end) cur = l; else if(l.start > now && !next) next = l; });
   if(cur) out += ' دلوقتي عندك درس ' + cur.name + ' لحد ' + clock(cur.end) + '.';
   else if(next) out += ' عندك درس ' + next.name + ' الساعة ' + clock(next.start) + '.';
-  if(blocks.length) out += ' وفاضل ' + blocks.length + (blocks.length === 1 ? ' بلوك مذاكرة' : ' بلوكات مذاكرة') + '.';
-  else if(!ls.length) out += ' مفيش مذاكرة متحطة النهاردة.';
-  var last = 0;
-  todayAll().forEach(function(b){ if(b.end > last) last = b.end; });
-  ls.forEach(function(l){ if(l.end > last) last = l.end; });
-  if(!blocks.length && !ls.length) out += ' ارتاح، أو ضيف مهمة لنفسك.';
-  else if(last) out += ' وآخر حاجة الساعة ' + clock(last) + '.';
+  var cc = checklistCounts(), left = Math.max(0, cc.total - cc.done);
+  if(left) out += ' وفاضل ' + left + (left === 1 ? ' حاجة' : ' حاجات') + ' في القايمة.';
+  else if(!ls.length) out += ' مفيش حاجة في القايمة النهاردة.';
+  if(!left && !ls.length) out += ' ارتاح، أو ضيف مهمة لنفسك.';
   return out;
 }
 function taskRow(x){
@@ -4196,8 +4195,6 @@ function taskRow(x){
     '<div class="tmain">'+
       '<input class="tin" data-act="tasktext" data-id="'+x.id+'" value="'+esc(x.text||'')+'" placeholder="اكتب المهمة" autocomplete="off"/>'+
       '<div class="tmeta">'+
-        '<input class="ttime" type="time" data-act="tasktime" data-id="'+x.id+'" value="'+(x.at||'18:00')+'" aria-label="وقت البداية"/>'+
-        '<span class="tdot">·</span>'+
         '<input class="tdur" type="number" min="5" max="240" step="5" data-act="taskduration" data-id="'+x.id+'" value="'+duration+'" aria-label="المدة بالدقائق" title="المدة بالدقائق"/>'+
         '<span class="tunit">دقيقة</span>'+
       '</div>'+
@@ -4214,57 +4211,88 @@ function adhRow(it){
     '<span class="adtag">'+(d>=n?'خلصت':'افتح')+'</span>'+
   '</button>';
 }
-function dayList(){
-  var t = todayYmd(), items = [];
-  prayerSet(t).forEach(function(p){ items.push({ min:p.min, kind:'p', p:p }); });
-  lessonsFor(t).forEach(function(l){ items.push({ min:l.start, kind:'l', l:l }); });
-  onlineFor(t).forEach(function(l){ items.push({ min:l.rel, kind:'o', l:l }); });
-  todayAll().forEach(function(b){ items.push({ min:b.start, kind:'b', b:b }); });
-  adhSetsToday().forEach(function(it){ items.push({ min:it.min, kind:'a', it:it }); });
-  tasksList().filter(function(x){ return (x.day||todayYmd()) === t; }).forEach(function(x){ var m = toMin(x.at); items.push({ min:isNaN(m)?0:m, kind:'t', x:x }); });
-  items.push({ min:sleepMin(), kind:'z' });
-  items.sort(function(a,b){ return a.min - b.min; });
-  var now = nowMin(), html = '';
-  var nextId = '';
-  for(var n0=0;n0<items.length;n0++){ if(items[n0].kind === 'b' && !S.done[items[n0].b.id] && items[n0].b.end > now){ nextId = items[n0].b.id; break; } }
-  for(var i=0;i<items.length;i++){
-    var it = items[i];
-    if(it.kind === 'p'){
-      var pdone = !!S.done[prayerKey(t,it.p.k)];
-      html += '<div class="prow'+(pdone?' done':'')+'">'+ICON.pray+'<span class="pn">'+it.p.label+(pdone?' ✓':'')+'</span><span class="pt">'+clock(it.p.min)+'</span><span class="pl"></span></div>';
-    }else if(it.kind === 'l'){
-      var inside = prayerSet(t).filter(function(p){ return p.min > it.l.start && p.min < it.l.end; });
-      html += '<div class="lrow'+(now>=it.l.start&&now<it.l.end?' live':'')+'">'+ICON.clock+'<span class="pn">درس '+esc(it.l.name)+'</span>'+
-        '<span class="pt">'+clock(it.l.start)+' – '+clock(it.l.end)+'</span><span class="pl"></span></div>'+
-        (inside.length?'<div class="lnote">'+inside.map(function(p){ return p.label+' '+hm(p.min); }).join(' · ')+' جوه الدرس — مش هتتحسب بلوك مذاكرة</div>':'');
-    }else if(it.kind === 'o'){
-      html += '<div class="lrow">'+ICON.play+'<span class="pn">أونلاين · '+esc(it.l.name)+'</span><span class="pt">نزلت '+clock(it.l.rel)+'</span><span class="pl"></span></div>';
-    }else if(it.kind === 'z'){
-      html += '<div class="sleeprow">'+ICON.bed+'<span class="pn">'+clock(it.min)+' — نوم</span><span class="pl"></span></div>';
-    }else if(it.kind === 'a'){
-      html += adhRow(it.it);
-    }else if(it.kind === 't'){
-      html += taskRow(it.x);
-    }else{
-      var b = it.b, s = byId(b.sub), done = !!S.done[b.id];
-      var name = b.kind === 'q' ? ('ورد القرآن · ' + (+b.pages||1) + ' صفحة')
-        : (b.kind === 'h' ? ('واجب · ' + (b.lname||'')) : (s ? s.name : 'مذاكرة'));
-      var col = s ? colorOf(s) : '#999';
-      var missed = isMissed(b);
-      html += '<div class="blk'+(done?' is-done':'')+(missed?' missed':'')+(b.id===nextId?' next':'')+'">'+
-        '<button class="blk-main" data-act="toggle" data-key="'+esc(b.id)+'" aria-pressed="'+done+'">'+
-          '<span class="blk-name">'+esc(name)+
-            '<span class="chk" aria-hidden="true">'+ICON.check+'</span></span>'+
-          '<span class="blk-time">'+clock(b.start)+'</span>'+
-          (missed?'<span class="mtag late">فات الوقت</span>':'')+
-          (b.kind ? '' : (function(){ var cu = backlogTag(b.sub); return cu ? '<span class="catchup">'+esc(cu)+'</span>' : ''; })())+
-        '</button>'+
-        (done || b.kind === 'q' ? '' : '<button class="ibtn" data-act="pickstudy" data-key="'+esc(b.id)+'" aria-label="ابدأ">'+ICON.play+'</button>')+
-      '</div>';
-    }
-  }
-  return html;
+/* ---- النهاردة: قايمة من غير أوقات، والمواعيد الثابتة لوحدها ---- */
+function checklistBlocks(){
+  var t = todayYmd();
+  return (((S.plan && S.plan.blocks && S.plan.blocks[t]) || [])).slice().sort(function(a,b){ return a.start - b.start; });
 }
+function checklistTasks(){
+  var t = todayYmd();
+  return tasksList().filter(function(x){ return (x.day || t) === t; });
+}
+function checklistItems(){
+  var t = todayYmd(), out = checklistBlocks(), q = quranBlock(t);
+  if(q) out.push(q);
+  return out.sort(function(a,b){ return a.start - b.start; });
+}
+function checklistCounts(){
+  var it = checklistItems(), tk = checklistTasks(), n = countDone(it);
+  tk.forEach(function(x){ if(x.done) n++; });
+  return { done:n, total: it.length + tk.length };
+}
+function itemName(b){
+  var s = byId(b.sub);
+  if(b.kind === 'h') return 'واجب · ' + (b.lname || (s ? s.name : ''));
+  return s ? s.name : 'مذاكرة';
+}
+function checkRow(b, isNext){
+  var done = !!S.done[b.id];
+  var cu = b.kind ? '' : backlogTag(b.sub);
+  return '<div class="blk'+(done ? ' is-done' : '')+(isNext ? ' next' : '')+'">'+
+    '<button class="blk-main" data-act="toggle" data-key="'+esc(b.id)+'" aria-pressed="'+done+'">'+
+      '<span class="blk-name">'+esc(itemName(b))+'<span class="chk" aria-hidden="true">'+ICON.check+'</span></span>'+
+      (cu ? '<span class="catchup">'+esc(cu)+'</span>' : '')+
+    '</button>'+
+    (done ? '' : '<button class="ibtn" data-act="pickstudy" data-key="'+esc(b.id)+'" aria-label="ابدأ">'+ICON.play+'</button>')+
+  '</div>';
+}
+function quranRow(b){
+  var done = !!S.done[b.id];
+  return '<div class="blk'+(done ? ' is-done' : '')+'">'+
+    '<button class="blk-main" data-act="toggle" data-key="'+esc(b.id)+'" aria-pressed="'+done+'">'+
+      '<span class="blk-name">ورد القرآن · '+(+b.pages || 1)+' صفحة<span class="chk" aria-hidden="true">'+ICON.check+'</span></span>'+
+    '</button>'+
+  '</div>';
+}
+function dayCheckList(){
+  var it = checklistItems(), out = '', nextKey = '';
+  for(var i=0;i<it.length;i++){ if(!S.done[it[i].id] && it[i].kind !== 'q'){ nextKey = it[i].id; break; } }
+  it.forEach(function(b){
+    out += (b.kind === 'q') ? quranRow(b) : checkRow(b, b.id === nextKey);
+  });
+  checklistTasks().forEach(function(x){ out += taskRow(x); });
+  return out;
+}
+
+/* ---- المواعيد اللي ليها وقت فعلاً: الصلوات، الدروس، والأذكار ---- */
+function prayerRow(p){
+  var t = todayYmd(), pd = !!S.done[prayerKey(t, p.k)];
+  return '<div class="prow'+(pd ? ' done' : '')+'">'+ICON.pray+'<span class="pn">'+p.label+(pd ? ' ✓' : '')+'</span><span class="pt">'+clock(p.min)+'</span><span class="pl"></span></div>';
+}
+function lessonRow(l){
+  var t = todayYmd(), now = nowMin();
+  var inside = prayerSet(t).filter(function(p){ return p.min > l.start && p.min < l.end; });
+  return '<div class="lrow'+(now >= l.start && now < l.end ? ' live' : '')+'">'+ICON.clock+'<span class="pn">درس '+esc(l.name)+'</span>'+
+    '<span class="pt">'+clock(l.start)+' – '+clock(l.end)+'</span><span class="pl"></span></div>'+
+    (inside.length ? '<div class="lnote">'+inside.map(function(p){ return p.label+' '+hm(p.min); }).join(' · ')+' جوه الدرس — مش هتتحسب بلوك مذاكرة</div>' : '');
+}
+function onlineRow(l){
+  return '<div class="lrow">'+ICON.play+'<span class="pn">أونلاين · '+esc(l.name)+'</span><span class="pt">نزلت '+clock(l.rel)+'</span><span class="pl"></span></div>';
+}
+function sleepRow(){
+  return '<div class="sleeprow">'+ICON.bed+'<span class="pn">'+clock(sleepMin())+' — نوم</span><span class="pl"></span></div>';
+}
+function dayFixedList(){
+  var t = todayYmd(), items = [];
+  prayerSet(t).forEach(function(p){ items.push({ min:p.min, html:prayerRow(p) }); });
+  lessonsFor(t).forEach(function(l){ items.push({ min:l.start, html:lessonRow(l) }); });
+  onlineFor(t).forEach(function(l){ items.push({ min:l.rel, html:onlineRow(l) }); });
+  adhSetsToday().forEach(function(it){ items.push({ min:it.min, html:adhRow(it) }); });
+  items.push({ min:sleepMin(), html:sleepRow() });
+  items.sort(function(a,b){ return a.min - b.min; });
+  return items.map(function(x){ return x.html; }).join('');
+}
+
 function adhLine(mode){
   var a = ensureAdhkar();
   if(a.on === false) return '';
@@ -4280,18 +4308,26 @@ function adhLine(mode){
   return '<div class="dhikrline">'+esc(st.why)+'</div>';
 }
 function todayView(){
-  var t = todayYmd(), all = todayAll(), done = countDone(all);
+  var c = checklistCounts();
+  var empty = subjectsList().length
+    ? 'مفيش حاجة في القايمة النهاردة. ارتاح، أو ضيف مهمة لنفسك.'
+    : 'لسه مفيش مواد. زوّد موادك عشان نبني القايمة.';
   return '<div class="wrap">'+
     '<div class="dayhead">'+esc(daySentence())+'</div>'+
     '<button class="addtask" data-act="addtask">+ مهمة</button>'+
     prayerCard()+
     adhLine('top')+
     '<section class="sect" style="margin-top:16px">'+
-      '<div class="sect-h"><h2>يومك</h2><span class="muted small">'+done+' من '+all.length+'</span></div>'+
-      '<div class="tl">'+dayList()+'</div>'+
+      '<div class="sect-h"><h2>اللي هتعمله</h2><span class="muted small">'+(c.total ? (c.done + ' من ' + c.total) : '')+'</span></div>'+
+      '<div class="tl">'+(c.total ? dayCheckList() :
+        '<div class="card" style="text-align:center;color:var(--muted);font-size:14px;padding:24px 16px">'+empty+'</div>')+'</div>'+
+    '</section>'+
+    '<section class="sect">'+
+      '<div class="sect-h"><h2>مواعيدك</h2><span class="muted small">الصلوات والدروس والأذكار</span></div>'+
+      '<div class="tl">'+dayFixedList()+'</div>'+
     '</section>'+
     adhLine('quiet')+
-    '<div class="foot-note">الخطة بتتظبط لوحدها لو فاتك بلوك. مفيش أحمر، مفيش لوم.</div>'+
+    '<div class="foot-note">مفيش أوقات على القايمة. علّم على اللي خلصته وقت ما تخلصه، ولو غلطت دوس عليه تاني.</div>'+
   '</div>';
 }
 
