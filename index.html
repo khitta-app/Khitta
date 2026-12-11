@@ -646,6 +646,8 @@ function load(){
     o.homework.forEach(function(h){
       if(typeof h.due !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(h.due)) h.due = addDays(todayYmd(), 2);
     });
+    if(o.pwaHint === 'wait') o.pwaHint = null;
+    o.justOut = false;
     if(!Array.isArray(o.accounts)) o.accounts = o.account ? [o.account] : [];
     if(!Array.isArray(o.summaries)) o.summaries = [];
     return Object.assign(b, o);
@@ -2901,7 +2903,7 @@ function isStandalone(){
   return false;
 }
 function installHint(){
-  if(!S || !S.onboarded || S.pwaHint === false || isStandalone()) return '';
+  if(!S || !S.onboarded || S.pwaHint === false || S.pwaHint === 'wait' || isStandalone()) return '';
   var ios = /iPad|iPhone|iPod/.test(navigator.userAgent || '');
   var how = ios
     ? 'من زرار المشاركة اختار «إضافة إلى الشاشة الرئيسية».'
@@ -2960,7 +2962,7 @@ function accountView(){
     '</div>'+
     '<div class="card">'+
       '<label class="fl" style="margin-top:0">الاسم الثلاثي</label>'+
-      '<input class="fin" id="inName" placeholder="مثال: معاذ محمد سيد" autocomplete="name"/>'+
+      '<input class="fin" id="inName" value="'+esc(S.lastName || '')+'" placeholder="مثال: معاذ محمد سيد" autocomplete="name"/>'+
       '<label class="fl">كلمة السر</label>'+
       '<input class="fin" id="inPass" type="password" placeholder="٤ حروف على الأقل" autocomplete="'+(isIn?'current-password':'new-password')+'"/>'+
       (isIn ? '' :
@@ -2969,6 +2971,7 @@ function accountView(){
       '<button class="btn btn-primary btn-block" style="margin-top:16px" data-act="'+(isIn?'signin':'signup')+'">'+(isIn?'ادخل':'اعمل حسابي')+'</button>'+
     '</div>'+
     (isIn ? '' : '<button class="btn btn-block" data-act="skipaccount" style="margin-top:10px;color:var(--muted);font-weight:600">كمّل من غير حساب</button>')+
+    (isIn && S.justOut ? '<div class="note" style="margin-top:12px"><span class="grow">خرجت من حسابك. بياناتك زي ما هي — ادخل بنفس الاسم وكلمة السر وترجع تلاقي كل حاجة.</span></div>' : '')+
     '<div class="foot-note">'+(isIn?'الدخول بنفس الاسم ونفس كلمة السر، على نفس التليفون.':'من غير حساب، الشلة والمجموعة هيقفلوا لحد ما تعمل واحد.')+'</div>'+
   '</div>';
 }
@@ -3589,11 +3592,18 @@ document.addEventListener('click', function(e){
     return;
   }
   if(act === 'start'){ setupMode = true; setupStep = 1; accountMode = false; S.tab = 'today'; render(); window.scrollTo(0,0); return; }
-  if(act === 'backapp'){ accountMode = false; sessionMode = false; render(); return; }
+  if(act === 'backapp'){ accountMode = false; sessionMode = false; S.justOut = false; save(); render(); return; }
   if(act === 'acctmode'){ acctMode = el.getAttribute('data-k'); render(); window.scrollTo(0,0); return; }
   if(act === 'signout'){
-    if(S.account) logAdd(S.account.name, 'خرج من الحساب');
-    S.account = null; acctMode = 'in'; save(); render(); window.scrollTo(0,0);
+    var whoOut = S.account ? S.account.name : '';
+    try{ if(whoOut) logAdd(whoOut, 'خرج من الحساب'); }catch(e){}
+    S.account = null;
+    if(whoOut){ S.lastName = whoOut; S.justOut = true; }
+    acctMode = 'in';
+    accountMode = true; sessionMode = false; emergencyMode = false; backlogMode = false;
+    summaryMode = false; quizMode = false; recMode = false;
+    adhRead.open = false; studyPick.open = false;
+    save(); render(); window.scrollTo(0,0);
     toast('خرجت من حسابك'); return;
   }
   if(act === 'newaccount'){ accountMode = true; render(); window.scrollTo(0,0); return; }
@@ -3609,6 +3619,7 @@ document.addEventListener('click', function(e){
     if(ps !== ps2){ toast('كلمتين السر مش زي بعض'); return; }
     if(findAccount(nm)){ toast('الاسم ده معمول بيه حساب — ادخل بكلمة السر'); return; }
     var acc = { name:nm, hash:hashPass(ps), at:Date.now(), joinedAt:Date.now() };
+    S.justOut = false;
     S.accounts = (S.accounts || []).concat([acc]);
     S.account = acc;
     ensureGroup(); logAdd(nm, 'عمل حساب'); save();
@@ -3625,6 +3636,7 @@ document.addEventListener('click', function(e){
     if(!found){ toast('مفيش حساب بالاسم ده على التليفون'); return; }
     if(found.hash !== hashPass(ps3)){ toast('كلمة السر مش مظبوطة'); return; }
     found.at = Date.now();
+    S.justOut = false;
     S.account = found;
     ensureGroup(); logAdd(found.name, 'دخل للحساب'); save();
     accountMode = false; acctMode = '';
@@ -3848,6 +3860,7 @@ document.addEventListener('click', function(e){
   if(act === 'finish'){
     if(!subjectsList().length) return;
     S.onboarded = true; S.tab = 'today'; S.stale = true; setupMode = false; accountMode = false;
+    S.pwaHint = 'wait';
     ensureGroup();
     save(); rebuild(); render(); window.scrollTo(0,0);
     toast('يومك جاهز'); fetchPrayers(); return;
@@ -4208,6 +4221,7 @@ function checkRow(b, isNext){
   return '<div class="blk'+(done ? ' is-done' : '')+(isNext ? ' next' : '')+'">'+
     '<button class="blk-main" data-act="toggle" data-key="'+esc(b.id)+'" aria-pressed="'+done+'">'+
       '<span class="blk-name">'+esc(itemName(b))+'<span class="chk" aria-hidden="true">'+ICON.check+'</span></span>'+
+      (typeof b.start === 'number' ? '<span class="blk-time">'+clock(b.start)+'</span>' : '')+
       (cu ? '<span class="catchup">'+esc(cu)+'</span>' : '')+
     '</button>'+
     (done ? '' : '<button class="ibtn" data-act="pickstudy" data-key="'+esc(b.id)+'" aria-label="ابدأ">'+ICON.play+'</button>')+
@@ -4218,6 +4232,7 @@ function quranRow(b){
   return '<div class="blk'+(done ? ' is-done' : '')+'">'+
     '<button class="blk-main" data-act="toggle" data-key="'+esc(b.id)+'" aria-pressed="'+done+'">'+
       '<span class="blk-name">ورد القرآن · '+(+b.pages || 1)+' صفحة<span class="chk" aria-hidden="true">'+ICON.check+'</span></span>'+
+      (typeof b.start === 'number' ? '<span class="blk-time">'+clock(b.start)+'</span>' : '')+
     '</button>'+
   '</div>';
 }
