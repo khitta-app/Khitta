@@ -58,7 +58,7 @@ function payloadFor(it) {
   return JSON.stringify({
     title,
     body: bits.join(' — '),
-    tag: it.sub_id + ':' + it.time,
+    tag: it.sub_id + ':' + it.time + ':' + (it.lead || 0),
     url: '/Khitta/'
   });
 }
