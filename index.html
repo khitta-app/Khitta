@@ -5304,7 +5304,7 @@ function weekDayList(d){
     out.push({ min:(x.min || 0) + 1, html: miniTask(x.id, 'toggle', '', 'ذاكر اللي خدته في درس ' + nm, !!S.done[x.id]) });
   });
   reviewsFor(d).forEach(function(x){
-    out.push({ min:x.min, html: miniTask(x.id, 'toggle', '', 'راجع اللي خدته في درس ' + rvName(x.name), !!S.done[x.id]) });
+    out.push({ min:x.min, html: miniTask(x.id, 'toggle', '', rvText(x), !!S.done[x.id]) });
   });
   var q = quranBlock(d);
   if(q) out.push({ min:q.start, html: miniTask(q.id, 'toggle', clock(q.start), 'ورد القرآن · ' + (+q.pages || 1) + ' صفحة', !!S.done[q.id]) });
@@ -5719,7 +5719,7 @@ function eodPending(){
   });
   reviewsFor(t).forEach(function(x){
     if(!S.done[x.id] && !e.tonight[x.id] && !e.gone[x.id]){
-      out.push({ key:x.id, kind:'r', name:'راجع اللي خدته في درس ' + rvName(x.name) });
+      out.push({ key:x.id, kind:'r', name:rvText(x) });
     }
   });
   return out;
@@ -6848,7 +6848,7 @@ function catchSweep(){
       var st = settleOf(x.id);
       if(st === 'cancel' || st === 'tonight' || st === 'defer') return;
       catchAdd({ sub:x.sub || '', kind:'review', srcDay:d, addedDay:d,
-                 text:'راجع اللي خدته في درس ' + rvName(x.name) });
+                 text:rvText(x) });
       changed = true;
     });
   });
@@ -6871,6 +6871,7 @@ function catchInit(){
 
 /* ---------- 6) التكرار المتباعد: ٣ مراجعات لكل درس ---------- */
 function rvName(n){ return String(n || '').replace(/^\s*درس\s+/, '').trim() || 'الدرس'; }
+function rvText(x){ return 'راجع اللي خدته في درس ' + rvName(x.name) + ' من ' + ar(x.gap) + ' أيام'; }
 function rvLabel(g){
   if(g === 3) return 'من ٣ أيام';
   if(g === 6) return 'من ٦ أيام';
@@ -6893,8 +6894,7 @@ function reviewRow(x){
   return '<div class="blk task lesson-task rvtask'+(done ? ' is-done' : '')+'">'+
     '<button class="chkwrap" data-act="toggle" data-key="'+esc(x.id)+'" aria-pressed="'+done+'" aria-label="خلصتها">'+
       '<span class="chk'+(done ? ' on' : '')+'" aria-hidden="true">'+ICON.check+'</span></button>'+
-    '<div class="ltx">'+esc('راجع اللي خدته في درس ' + rvName(x.name))+
-      '<span class="rvtag">'+esc(rvLabel(x.gap))+'</span></div>'+
+    '<div class="ltx">'+esc(rvText(x))+'</div>'+
   '</div>';
 }
 
@@ -7026,7 +7026,7 @@ document.addEventListener('click', function(e){
     reviewsFor(todayYmd()).forEach(function(y){ if(y.id === key) rv = y; });
     if(rv){
       catchAdd({ sub:rv.sub, kind:'review', srcDay:rv.srcDay, addedDay:todayYmd(),
-                 missedDay:todayYmd(), text:'راجع اللي خدته في درس ' + rvName(rv.name) });
+                 missedDay:todayYmd(), text:rvText(rv) });
       catchPlace();
     }
     settleSet(key, 'defer');
