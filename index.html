@@ -217,8 +217,6 @@ h1{font-size:17px;font-weight:700;line-height:1.3}
 .day-name .now{font-size:10px;font-weight:700;color:var(--accent-ink);background:var(--accent-soft);
   padding:2px 7px;border-radius:99px;margin-inline-start:7px;vertical-align:1px}
 .day-date{font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
-.exam-chip{font-size:10.5px;font-weight:700;color:var(--warn);background:var(--warn-soft);padding:2px 8px;
-  border-radius:99px;margin-inline-start:6px;vertical-align:1px}
 .mini{display:flex;flex-direction:column}
 .mini-b{display:flex;align-items:center;gap:10px;width:100%;text-align:right;padding:11px 2px;border-radius:0;
   background:none;font-size:14px;border-top:1px solid var(--line);min-height:44px}
@@ -244,7 +242,6 @@ h1{font-size:17px;font-weight:700;line-height:1.3}
 .ec-title{font-size:17px;font-weight:700;margin-top:10px}
 .ec-date{font-size:12.5px;color:var(--muted);margin-top:2px}
 .ec-foot{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);margin-top:8px}
-.exam-card{background:var(--surface);border:0;border-radius:var(--r);box-shadow:var(--sh)}
 .priv{margin-top:14px;display:flex;gap:10px;align-items:flex-start;padding:13px 14px;border-radius:14px;
   background:var(--accent-soft);color:var(--accent-ink);font-size:12.5px;font-weight:600;line-height:1.6}
 .priv svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;flex:0 0 auto;margin-top:2px}
@@ -267,11 +264,11 @@ h1{font-size:17px;font-weight:700;line-height:1.3}
 .dinput{background:var(--surface-2);border:0;border-radius:10px;padding:0 10px;font-size:12.5px;color:var(--ink-2);
   min-height:36px;outline:none;font-variant-numeric:tabular-nums}
 .dinput:focus{box-shadow:inset 0 0 0 1.5px var(--accent)}
-.examline{position:relative;display:inline-flex;align-items:center;gap:8px;padding:5px 11px;border-radius:10px;
+.datechip{position:relative;display:inline-flex;align-items:center;gap:8px;padding:5px 11px;border-radius:10px;
   background:var(--surface-2);font-size:12.5px;color:var(--ink-2);line-height:1.6}
-.examline .exlab{font-size:11.5px;color:var(--muted)}
-.examline .exdate{font-weight:700;font-variant-numeric:tabular-nums}
-.examtap{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer}
+.datechip .dclab{font-size:11.5px;color:var(--muted)}
+.datechip .dcval{font-weight:700;font-variant-numeric:tabular-nums}
+.dctap{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer}
 .days{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .days button{min-width:42px;min-height:34px;padding:0 8px;border-radius:10px;border:0;background:var(--surface-2);
   font-size:12.5px;font-weight:700;color:var(--muted)}
@@ -637,7 +634,7 @@ function load(){
       l.dow = l.dows[0];
       if(l.type !== 'online') l.type = 'offline';
       if(!l.release) l.release = l.start || '18:00';
-      if(typeof l.exam !== 'string') l.exam = '';
+      delete l.exam;
     });
     if(!Array.isArray(o.homework)) o.homework = [];
     if(o.group && typeof o.group === 'object'){
@@ -645,9 +642,9 @@ function load(){
     }
     if(Array.isArray(o.friends)){ o.friends.forEach(function(f){ if(f.muted === undefined) f.muted = false; }); }
     if(!Array.isArray(o.subjects)) o.subjects = [];
-    o.subjects.forEach(function(s){
-      delete s.prio;
-      if(typeof s.exam !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s.exam) || s.exam < todayYmd()) s.exam = defaultExam();
+    o.subjects.forEach(function(s){ delete s.prio; delete s.exam; });
+    o.homework.forEach(function(h){
+      if(typeof h.due !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(h.due)) h.due = addDays(todayYmd(), 2);
     });
     if(!Array.isArray(o.accounts)) o.accounts = o.account ? [o.account] : [];
     if(!Array.isArray(o.summaries)) o.summaries = [];
@@ -996,43 +993,8 @@ function dueLabel(due){
   if(d === 1) return 'مستحق بكرة';
   return 'مستحق ' + fmtDayShort(due);
 }
-/* امتحان الدرس بيرفع نصيب المادة من البلوكات قبل الامتحان */
-function examBoost(s, day){
-  var dates = [];
-  if(s.exam) dates.push(s.exam);
-  (S.lessons || []).forEach(function(l){
-    if(!l.exam) return;
-    if(String(l.name||'').trim() !== String(s.name||'').trim()) return;
-    dates.push(l.exam);
-  });
-  var best = null;
-  dates.forEach(function(dt){
-    var d = diffDays(day, dt);
-    if(d < 0) return;
-    if(best === null || d < best) best = d;
-  });
-  if(best === null) return 0;
-  if(best <= 1) return 1.6;
-  if(best <= 3) return 1.0;
-  if(best <= 7) return 0.45;
-  return 0;
-}
-/* قوة السحب في توزيع البلوكات: الامتحان القريب ياخد نصيب أكبر من اليوم */
-function examPull(s, day){ return examBoost(s, day) * 2.5; }
-function weight(s, day){
-  var w;
-  if(s.exam){
-    var d = diffDays(day, s.exam);
-    if(d <= 0) return 0;
-    w = 1 / Math.pow(d + 2, 0.6);
-    if(d <= 1) w *= 3; else if(d <= 3) w *= 1.9; else if(d <= 7) w *= 1.35;
-  }else{
-    w = 0.16;
-  }
-  var b = examBoost(s, day);
-  if(b) w *= (1 + b);
-  return w;
-}
+/* كل المواد زي بعضها: مفيش امتحان يرجّح حاجة على حاجة */
+function weight(s, day){ return 1; }
 function subjectsList(){
   return S.subjects.filter(function(s){ return s.name && s.name.trim(); });
 }
@@ -1042,9 +1004,7 @@ function buildPlan(from){
   var counts = {}, prev = null;
   for(var i=0;i<7;i++){
     var day = addDays(from, i);
-    var examDay = subs.some(function(s){ return s.exam === day; });
     var n = S.cfg.load;
-    if(examDay) n = Math.max(1, n - 1);
     var slots = slotsFrom(dayStart(), n, busyWindows(day));
     var blocks = [];
     var hwQ = hwDueSoon(day, 2).slice(0, Math.max(0, Math.min(2, n - 1)));
@@ -1077,11 +1037,10 @@ function buildPlan(from){
       var best = null, bs = 1e9;
       for(var c=0;c<subs.length;c++){
         var s2 = subs[c];
-        if(s2.exam === day) continue;
         var used = 0;
         for(var q=0;q<blocks.length;q++){ if(blocks[q].sub === s2.id) used++; }
         if(used >= 2) continue;
-        var score = (counts[s2.id] || 0) + used * 0.6 + (s2.id === prev ? 0.4 : 0) - examPull(s2, day);
+        var score = (counts[s2.id] || 0) + used * 0.6 + (s2.id === prev ? 0.4 : 0);
         if(score < bs){ bs = score; best = s2; }
       }
       if(!best) break;
@@ -1184,11 +1143,10 @@ function replanToday(silent){
     }
     var best = null, bs = 1e9;
     subs.forEach(function(s){
-      if(s.exam === t) return;
       var used = 0;
       for(var i=0;i<fresh.length;i++){ if(fresh[i].sub === s.id) used++; }
       if(used >= 2) return;
-      var sc = used * 0.7 + (s.id === prev ? 0.4 : 0) - (debt[s.id] || 0) * 0.3 - examPull(s, t);
+      var sc = used * 0.7 + (s.id === prev ? 0.4 : 0) - (debt[s.id] || 0) * 0.3;
       if(sc < bs){ bs = sc; best = s; }
     });
     if(!best) return;
@@ -1223,9 +1181,9 @@ function bumpTomorrow(subId){
   if(blocks.some(function(b){ return b.sub === subId; })) return true;
   var target = null, worst = -1;
   blocks.forEach(function(b){
-    var s = byId(b.sub);
-    var d = s && s.exam ? diffDays(t, s.exam) : 99;
-    if(d > worst){ worst = d; target = b; }
+    var cnt = 0;
+    blocks.forEach(function(x){ if(x.sub === b.sub) cnt++; });
+    if(cnt > worst){ worst = cnt; target = b; }
   });
   if(!target) return false;
   target.sub = subId;
@@ -1400,7 +1358,7 @@ function hwRows(){
         '<button class="del" data-act="delhw" data-id="'+h.id+'" aria-label="حذف الواجب">'+ICON.trash+'</button>'+
       '</div>'+
       '<div class="subcard-meta">'+ sel +
-        '<input class="dinput" type="date" data-act="hwdue" data-id="'+h.id+'" value="'+(h.due||'')+'" aria-label="ميعاد التسليم"/>'+
+        dateChip('hwdue', h.id, h.due, 'التسليم', hwDefaultDue)+
         '<button class="hwbtn'+(h.done?' on':'')+'" data-act="hwdone" data-id="'+h.id+'">'+(h.done?'خلصته':'لسه')+'</button>'+
       '</div>'+
     '</div>';
@@ -1414,7 +1372,6 @@ function subjectRows(){
         '<input class="in-name" data-act="name" data-id="'+s.id+'" value="'+esc(s.name)+'" placeholder="اسم المادة" autocomplete="off"/>'+
         '<button class="del" data-act="del" data-id="'+s.id+'" aria-label="حذف المادة">'+ICON.trash+'</button>'+
       '</div>'+
-      '<div class="subcard-meta">'+ examLine(s) +'</div>'+
     '</div>';
   }).join('');
 }
@@ -1453,11 +1410,6 @@ function lessonRows(){
       '</div>'+
       '<div class="days" style="margin-top:8px">'+days+'</div>'+
       type + times +
-      '<div class="times" style="margin-top:10px">'+
-        '<span class="lbl">امتحان الدرس</span>'+
-        '<input class="dinput" type="date" data-act="lexam" data-id="'+l.id+'" value="'+(l.exam||'')+'"/>'+
-        (l.exam ? '<button class="hwbtn" data-act="lexamclear" data-id="'+l.id+'">امسح</button>' : '')+
-      '</div>'+
       (on ? '' : '<input class="fin" style="margin-top:10px;min-height:44px" data-act="lplace" data-id="'+l.id+'" value="'+esc(l.place||'')+'" placeholder="المكان (اختياري)"/>')+
     '</div>';
   }).join('');
@@ -1547,34 +1499,6 @@ function anchorsCard(){
     (chips ? '<div class="prayers">'+chips+'</div>' : '')+
     '<div class="pnext">'+npLine+'</div>'+
     '<div class="psrc">'+prayerSourceLabel(t)+'</div>'+
-  '</div>';
-}
-
-function examCard(){
-  var t = todayYmd();
-  var upcoming = S.subjects.filter(function(s){ return s.exam && s.exam >= t; })
-    .sort(function(a,b){ return a.exam < b.exam ? -1 : (a.exam > b.exam ? 1 : 0); });
-  var anyExam = S.subjects.some(function(s){ return !!s.exam; });
-  if(!upcoming.length){
-    return '<div class="card exam-card none" style="margin-top:14px">'+
-      '<div class="ec-top"><span class="ec-tag">أقرب امتحان</span></div>'+
-      '<div class="ec-title">'+(anyExam?'الامتحانات اللي عليك خلصت':'لسه مفيش تواريخ امتحانات')+'</div>'+
-      '<div class="ec-date">'+(anyExam?'امسح المواد اللي خلصت من تبويب المواد، أو زوّد مواد الترم الجديد.'
-        :'حدّد تاريخ كل امتحان، والخطة هتظبط على قد الأيام الباقية.')+'</div>'+
-      (anyExam?'':'<button class="btn btn-ghost btn-block" style="margin-top:14px" data-act="go" data-tab="subjects">حدّد التواريخ</button>')+
-    '</div>';
-  }
-  var s = upcoming[0], d = diffDays(t, s.exam);
-  var all = blocksOfSubject(s.id), done = countDone(all);
-  var pct = all.length ? Math.round(done/all.length*100) : 0;
-  return '<div class="card exam-card" style="margin-top:14px">'+
-    '<div class="ec-top"><span class="ec-tag">'+(d===0?'امتحان النهاردة':'أقرب امتحان')+'</span>'+
-      (d===0?'':'<span class="ec-days">'+daysLabel(d)+'</span>')+'</div>'+
-    '<div class="ec-title">'+esc(s.name)+'</div>'+
-    '<div class="ec-date">'+fmtDay(s.exam)+'</div>'+
-    (d===0 ? '<div class="ec-foot" style="margin-top:12px"><span>بالتوفيق — راجع بس وارتاح</span></div>'
-      : '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
-        '<div class="ec-foot"><span>خلصت '+done+' من '+all.length+' بلوك في خطة الأسبوع</span><span>'+pct+'%</span></div>')+
   '</div>';
 }
 
@@ -1759,13 +1683,10 @@ function weekView(){
   var t = todayYmd();
   var body = days.map(function(d){
     var blocks = S.plan.blocks[d], dDone = countDone(blocks), isToday = d === t;
-    var exams = S.subjects.filter(function(s){ return s.exam === d; }).map(function(s){ return s.name; })
-      .concat((S.lessons||[]).filter(function(l){ return l.exam === d; })
-        .map(function(l){ return 'درس ' + (l.name || 'من غير اسم'); }));
     return '<div class="daycard'+(isToday?' today':'')+'">'+
       '<div class="day-h">'+
         '<div class="day-name">'+DAYS[fromYmd(d).getDay()]+(isToday?'<span class="now">النهاردة</span>':'')+
-          (exams.length?'<span class="exam-chip">امتحان '+esc(exams.join(' و '))+'</span>':'')+'</div>'+
+          '</div>'+
         '<div class="day-date">'+fmtDayShort(d)+' · '+dDone+'/'+blocks.length+'</div>'+
       '</div>'+
       '<div class="mini">'+ dayItems(d) +'</div>'+
@@ -2128,7 +2049,6 @@ var TIPS = [
   '١٥ دقيقة مراجعة قبل النوم بتثبّت أكتر من ساعة الصبح.',
   'اكتب في سطر واحد هتعمل إيه في البلوك قبل ما تدوس ابدأ.',
   'لو فاتك بلوك، متحاولش تعوّضه كله النهاردة. الخطة بتوزّعه.',
-  'الامتحان اللي قرّب مش معناه تهمل الباقي — ده اللي الخطة بتمنعه.',
   'خد راحة ١٠ دقايق حقيقية: قوم اتحرك، متفتحش تليفون.'
 ];
 var NAME_POOL = ['أحمد سيد فتحي','سلمى محمود علي','خالد إبراهيم حسن','نور الدين مصطفى','حسن علي عبد الله',
@@ -2398,7 +2318,7 @@ function emergView(){
   if(!subs.length){
     return '<div class="wrap"><div class="card" style="margin-top:16px;text-align:center;padding:24px 16px">'+
       '<div class="fname" style="font-size:17px">محتاج مادة الأول</div>'+
-      '<div class="fst" style="margin-top:6px;white-space:normal">زوّد موادك ومواعيد الامتحانات، وبعدها خطة الطوارئ تعرف تبدأ منين.</div></div></div>';
+      '<div class="fst" style="margin-top:6px;white-space:normal">زوّد موادك، وبعدها خطة الطوارئ تعرف تبدأ منين.</div></div></div>';
   }
   var subChips = subs.map(function(s){
     return '<button data-act="emergsub" data-id="'+s.id+'" class="'+(e.sub===s.id?'on':'')+'">'+esc(s.name)+'</button>';
@@ -2425,11 +2345,11 @@ function buildEmergency(){
   var e = ensureEmerg(), t = todayYmd(), now = nowMin();
   var end = Math.min(now + e.hours*60, sleepMin() - 45);
   if(end <= now + 20){ toast('مفيش وقت كفاية النهاردة — نام والباقي بكرة'); return; }
-  var examSub = byId(e.sub) || mostUrgent();
-  if(!examSub){ toast('اختار مادة'); return; }
-  var rest = subjectsList().filter(function(s){ return s.id !== examSub.id; })
+  var focusSub = byId(e.sub) || mostUrgent();
+  if(!focusSub){ toast('اختار مادة'); return; }
+  var rest = subjectsList().filter(function(s){ return s.id !== focusSub.id; })
     .sort(function(a,b){ return weight(b,t) - weight(a,t); }).slice(0,2);
-  var order = [examSub].concat(rest);
+  var order = [focusSub].concat(rest);
   var keep = todayBlocks().filter(function(b){ return S.done[b.id] || b.end <= now; });
   var busy = busyWindows(t).slice();
   keep.forEach(function(b){ busy.push([b.start-5, b.end+5]); });
@@ -2454,7 +2374,7 @@ function buildEmergency(){
 function emergCard(){
   return '<div class="card" style="margin-top:14px">'+
     '<div class="ec-top"><span class="ec-tag">خطة طوارئ</span><span class="ec-days">لما الوقت يبقى قليل</span></div>'+
-    '<div class="ec-title" style="font-size:16px;margin-top:8px">امتحان قرّب ومفيش وقت؟ بلوكات قصيرة على الأهم بس</div>'+
+    '<div class="ec-title" style="font-size:16px;margin-top:8px">مفيش وقت النهاردة؟ بلوكات قصيرة على الأهم بس</div>'+
     '<button class="btn btn-ghost btn-block" style="margin-top:12px" data-act="newemerg">اعمل خطة طوارئ</button>'+
   '</div>';
 }
@@ -3001,30 +2921,24 @@ if('serviceWorker' in navigator && location.protocol !== 'file:'){
 }
 
 /* =====================================================================
-   الموادك: تاريخ الامتحان بيتحط لوحده، وتقدر تغيّره من سطر المادة
+   الواجبات: ميعاد التسليم بيتحط لوحده، وتقدر تغيّره من الشريحة
    ===================================================================== */
-function defaultExam(){
-  var d = new Date();
-  var y = d.getFullYear();
-  var end = new Date(y, 5, 1);                 /* أول يونيو */
-  if(ymd(d) >= ymd(end)) end = new Date(y + 1, 5, 1);
-  return ymd(end);
-}
-function examLine(s){
-  var exam = (typeof s.exam === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.exam)) ? s.exam : defaultExam();
-  return '<div class="examline">'+
-    '<span class="exlab">الامتحان</span>'+
-    '<span class="exdate">'+fmtDayShort(exam)+'</span>'+
-    '<input class="examtap" type="date" data-act="exam" data-id="'+s.id+'" value="'+exam+'" aria-label="تاريخ الامتحان"/>'+
+function hwDefaultDue(){ return addDays(todayYmd(), 2); }
+function dateChip(act, id, iso, label, fallback){
+  var v = (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso)) ? iso : fallback();
+  return '<div class="datechip">'+
+    '<span class="dclab">'+label+'</span>'+
+    '<span class="dcval">'+fmtDayShort(v)+'</span>'+
+    '<input class="dctap" type="date" data-act="'+act+'" data-id="'+id+'" value="'+v+'" aria-label="'+label+'"/>'+
   '</div>';
 }
 document.addEventListener('change', function(e){
   var el = e.target;
-  if(!el || !el.getAttribute || el.getAttribute('data-act') !== 'exam') return;
-  var s = byId(el.getAttribute('data-id'));
-  if(!s) return;
-  if(el.value){ s.exam = el.value; S.stale = true; save(); }
-  render();
+  if(!el || !el.getAttribute || el.getAttribute('data-act') !== 'hwdue') return;
+  var h = hwById(el.getAttribute('data-id'));
+  if(!h) return;
+  h.due = el.value || hwDefaultDue();
+  S.stale = true; save(); render();
 });
 
 /* ---------- account screen ---------- */
@@ -3847,12 +3761,12 @@ document.addEventListener('click', function(e){
     if(!name){ S.subjects = []; }
     else{
       var p = PRESETS.filter(function(x){ return x.name === name; })[0];
-      S.subjects = p.subs.map(function(n){ return { id: uid(), name: n, exam: defaultExam() }; });
+      S.subjects = p.subs.map(function(n){ return { id: uid(), name: n }; });
     }
     S.stale = true; save(); render(); return;
   }
   if(act === 'addsub'){
-    S.subjects.push({ id: uid(), name:'', exam: defaultExam() });
+    S.subjects.push({ id: uid(), name:'' });
     S.stale = true; save(); render();
     var inputs = document.querySelectorAll('.in-name');
     if(inputs.length) inputs[inputs.length-1].focus();
@@ -3884,11 +3798,6 @@ document.addEventListener('click', function(e){
   }
   if(act === 'qtoggle'){ var q1 = quranCfg(); q1.on = !q1.on; S.stale = true; save(); render(); return; }
   if(act === 'qpages'){ var q2 = quranCfg(); q2.pages = +el.getAttribute('data-n') || 1; save(); render(); return; }
-  if(act === 'lexamclear'){
-    var lx = lessonById(el.getAttribute('data-id'));
-    if(lx){ lx.exam = ''; S.stale = true; save(); render(); }
-    return;
-  }
   if(act === 'addlesson'){
     var tdow = fromYmd(todayYmd()).getDay();
     S.lessons.push({ id: uid(), name:'', dows:[tdow], dow:tdow, type:'offline',
@@ -4017,9 +3926,7 @@ document.addEventListener('input', function(e){
   if(act === 'lstart'){ var l3 = lessonById(id); if(l3){ l3.start = el.value || '17:00'; S.stale = true; save(); } }
   if(act === 'lend'){ var l4 = lessonById(id); if(l4){ l4.end = el.value || '19:00'; S.stale = true; save(); } }
   if(act === 'lrelease'){ var l5 = lessonById(id); if(l5){ l5.release = el.value || '18:00'; S.stale = true; save(); } }
-  if(act === 'lexam'){ var l6 = lessonById(id); if(l6){ l6.exam = el.value || ''; S.stale = true; save(); } }
   if(act === 'hwtitle'){ var h1 = hwById(id); if(h1){ h1.title = el.value; save(); } }
-  if(act === 'hwdue'){ var h2 = hwById(id); if(h2){ h2.due = el.value || ''; S.stale = true; save(); } }
   if(act === 'hwsub'){ var h3 = hwById(id); if(h3){ h3.sub = el.value; S.stale = true; save(); } }
   if(act === 'qtime'){ var q3 = quranCfg(); q3.at = el.value || '20:30'; S.stale = true; save(); }
   if(act === 'sessgoal'){ ensureSession().goal = el.value; save(); }
@@ -4170,7 +4077,7 @@ function stepLessons(){
     '<div class="sub-list">'+(lessonQuickRows() ||
       '<div class="card" style="text-align:center;color:var(--muted);font-size:14px">مفيش دروس لسه. لو عندك، ضيفها.</div>')+'</div>'+
     '<button class="addbtn" data-act="addlesson">+ زوّد درس</button>'+
-    '<div class="foot-note" style="text-align:right">تقدر تظبط الأونلاين وامتحانات الدروس بعدين من «المزيد».</div>';
+    '<div class="foot-note" style="text-align:right">تقدر تظبط الأونلاين بعدين من «المزيد».</div>';
 }
 function stepSleep(){
   return '<div class="slead"><h2>بتنام وبتصحى إمتى؟</h2><p>ده اللي بيحدد بداية يومك وآخره.</p></div>'+
@@ -4422,7 +4329,7 @@ function moreView(){
     '<div class="mgroup">مع أصحابك</div>'+
     mgo('الشلة','غرفة مذاكرة مع أصحابك','room')+
     '<div class="mgroup">لو الدنيا ضاقت</div>'+
-    mact('خطة الطوارئ','امتحان قرب ومفيش وقت','newemerg')+
+    mact('خطة الطوارئ','مفيش وقت النهاردة','newemerg')+
     '<div class="mgroup">إعداداتك</div>'+
     mgo('إعداداتك','نومك، مدينتك، ومواقيت الصلاة','settings')+
     mact('حسابك','اسمك وكلمة السر','openaccount')+
