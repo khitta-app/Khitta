@@ -267,9 +267,11 @@ h1{font-size:17px;font-weight:700;line-height:1.3}
 .dinput{background:var(--surface-2);border:0;border-radius:10px;padding:0 10px;font-size:12.5px;color:var(--ink-2);
   min-height:36px;outline:none;font-variant-numeric:tabular-nums}
 .dinput:focus{box-shadow:inset 0 0 0 1.5px var(--accent)}
-.prio{display:flex;gap:2px;background:var(--surface-2);padding:2px;border-radius:10px;border:0}
-.prio button{padding:6px 10px;border-radius:8px;font-size:12px;font-weight:700;color:var(--muted)}
-.prio button.on{background:var(--surface);color:var(--accent-ink);box-shadow:0 1px 2px rgba(0,0,0,.07)}
+.examline{position:relative;display:inline-flex;align-items:center;gap:8px;padding:5px 11px;border-radius:10px;
+  background:var(--surface-2);font-size:12.5px;color:var(--ink-2);line-height:1.6}
+.examline .exlab{font-size:11.5px;color:var(--muted)}
+.examline .exdate{font-weight:700;font-variant-numeric:tabular-nums}
+.examtap{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer}
 .days{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .days button{min-width:42px;min-height:34px;padding:0 8px;border-radius:10px;border:0;background:var(--surface-2);
   font-size:12.5px;font-weight:700;color:var(--muted)}
@@ -642,6 +644,11 @@ function load(){
       o.group.features = Object.assign({ room:true, tip:true, plan:true, friends:true }, o.group.features||{});
     }
     if(Array.isArray(o.friends)){ o.friends.forEach(function(f){ if(f.muted === undefined) f.muted = false; }); }
+    if(!Array.isArray(o.subjects)) o.subjects = [];
+    o.subjects.forEach(function(s){
+      delete s.prio;
+      if(typeof s.exam !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s.exam) || s.exam < todayYmd()) s.exam = defaultExam();
+    });
     if(!Array.isArray(o.accounts)) o.accounts = o.account ? [o.account] : [];
     if(!Array.isArray(o.summaries)) o.summaries = [];
     return Object.assign(b, o);
@@ -1017,10 +1024,10 @@ function weight(s, day){
   if(s.exam){
     var d = diffDays(day, s.exam);
     if(d <= 0) return 0;
-    w = (s.prio || 2) / Math.pow(d + 2, 0.6);
+    w = 1 / Math.pow(d + 2, 0.6);
     if(d <= 1) w *= 3; else if(d <= 3) w *= 1.9; else if(d <= 7) w *= 1.35;
   }else{
-    w = (s.prio || 2) * 0.16;
+    w = 0.16;
   }
   var b = examBoost(s, day);
   if(b) w *= (1 + b);
@@ -1370,12 +1377,6 @@ function welcomeView(){
   '</div>';
 }
 
-function prioChips(s){
-  var labels = ['مهمة قوي','عادية','سهلة'], vals = [3,2,1];
-  return '<div class="prio">'+ vals.map(function(v,i){
-    return '<button data-act="prio" data-id="'+s.id+'" data-prio="'+v+'" class="'+((s.prio||2)===v?'on':'')+'">'+labels[i]+'</button>';
-  }).join('') +'</div>';
-}
 function cityChips(){
   return '<div class="days">'+ CITIES.map(function(c){
     var on = S.cfg.city && S.cfg.city.name === c.name;
@@ -1413,10 +1414,7 @@ function subjectRows(){
         '<input class="in-name" data-act="name" data-id="'+s.id+'" value="'+esc(s.name)+'" placeholder="اسم المادة" autocomplete="off"/>'+
         '<button class="del" data-act="del" data-id="'+s.id+'" aria-label="حذف المادة">'+ICON.trash+'</button>'+
       '</div>'+
-      '<div class="subcard-meta">'+
-        '<input class="dinput" type="date" data-act="exam" data-id="'+s.id+'" value="'+(s.exam||'')+'" aria-label="تاريخ الامتحان"/>'+
-        prioChips(s)+
-      '</div>'+
+      '<div class="subcard-meta">'+ examLine(s) +'</div>'+
     '</div>';
   }).join('');
 }
@@ -1485,7 +1483,6 @@ function setupView(){
       '</div>'+
       '<div class="sub-list" style="margin-top:12px">'+(subjectRows() || '<div class="card" style="text-align:center;color:var(--muted);font-size:14px">اختار قائمة من فوق، أو زوّد مادة بنفسك.</div>')+'</div>'+
       '<button class="addbtn" data-act="addsub">+ زوّد مادة</button>'+
-      '<div class="foot-note" style="text-align:right">تاريخ الامتحان اختياري، بس هو اللي بيخلي الخطة تعرف إيه الأهم.</div>'+
     '</div>'+
 
     '<div class="sect"><div class="sect-h"><h2>نومك وصحيتك</h2><span class="muted small">حدود اليوم</span></div>'+
@@ -3003,6 +3000,33 @@ if('serviceWorker' in navigator && location.protocol !== 'file:'){
   });
 }
 
+/* =====================================================================
+   الموادك: تاريخ الامتحان بيتحط لوحده، وتقدر تغيّره من سطر المادة
+   ===================================================================== */
+function defaultExam(){
+  var d = new Date();
+  var y = d.getFullYear();
+  var end = new Date(y, 5, 1);                 /* أول يونيو */
+  if(ymd(d) >= ymd(end)) end = new Date(y + 1, 5, 1);
+  return ymd(end);
+}
+function examLine(s){
+  var exam = (typeof s.exam === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.exam)) ? s.exam : defaultExam();
+  return '<div class="examline">'+
+    '<span class="exlab">الامتحان</span>'+
+    '<span class="exdate">'+fmtDayShort(exam)+'</span>'+
+    '<input class="examtap" type="date" data-act="exam" data-id="'+s.id+'" value="'+exam+'" aria-label="تاريخ الامتحان"/>'+
+  '</div>';
+}
+document.addEventListener('change', function(e){
+  var el = e.target;
+  if(!el || !el.getAttribute || el.getAttribute('data-act') !== 'exam') return;
+  var s = byId(el.getAttribute('data-id'));
+  if(!s) return;
+  if(el.value){ s.exam = el.value; S.stale = true; save(); }
+  render();
+});
+
 /* ---------- account screen ---------- */
 var accountMode = false;
 var acctMode = '';
@@ -3823,12 +3847,12 @@ document.addEventListener('click', function(e){
     if(!name){ S.subjects = []; }
     else{
       var p = PRESETS.filter(function(x){ return x.name === name; })[0];
-      S.subjects = p.subs.map(function(n){ return { id: uid(), name: n, exam:'', prio:2 }; });
+      S.subjects = p.subs.map(function(n){ return { id: uid(), name: n, exam: defaultExam() }; });
     }
     S.stale = true; save(); render(); return;
   }
   if(act === 'addsub'){
-    S.subjects.push({ id: uid(), name:'', exam:'', prio:2 });
+    S.subjects.push({ id: uid(), name:'', exam: defaultExam() });
     S.stale = true; save(); render();
     var inputs = document.querySelectorAll('.in-name');
     if(inputs.length) inputs[inputs.length-1].focus();
@@ -3838,11 +3862,6 @@ document.addEventListener('click', function(e){
     var id = el.getAttribute('data-id');
     S.subjects = S.subjects.filter(function(s){ return s.id !== id; });
     S.stale = true; save(); render(); toast('اتمسحت'); return;
-  }
-  if(act === 'prio'){
-    var sb = byId(el.getAttribute('data-id'));
-    if(sb) sb.prio = +el.getAttribute('data-prio');
-    S.stale = true; save(); render(); return;
   }
   if(act === 'addhw'){
     var firstSub = subjectsList()[0];
@@ -3993,7 +4012,6 @@ document.addEventListener('input', function(e){
       btn.textContent = ok ? 'ابني يومي' : 'اكتب مادة واحدة على الأقل';
     }
   }
-  if(act === 'exam'){ var s2 = byId(id); if(s2){ s2.exam = el.value || ''; S.stale = true; save(); } }
   if(act === 'lname'){ var l1 = lessonById(id); if(l1){ l1.name = el.value; save(); } }
   if(act === 'lplace'){ var l2 = lessonById(id); if(l2){ l2.place = el.value; save(); } }
   if(act === 'lstart'){ var l3 = lessonById(id); if(l3){ l3.start = el.value || '17:00'; S.stale = true; save(); } }
@@ -4508,7 +4526,6 @@ function subjectsView(){
     '<div class="slead"><h2>موادك</h2><p>المواد اللي بتذاكرها. الخطة بتوزّع البلوكات عليها.</p></div>'+
     '<div class="sub-list">'+(subjectRows() || '<div class="card" style="text-align:center;color:var(--muted);font-size:14px">لسه مفيش مواد.</div>')+'</div>'+
     '<button class="addbtn" data-act="addsub">+ زوّد مادة</button>'+
-    '<div class="foot-note" style="text-align:right">تاريخ الامتحان اختياري، بس هو اللي بيخلي الخطة تعرف إيه الأهم.</div>'+
   '</div>';
 }
 
