@@ -3597,7 +3597,11 @@ document.addEventListener('click', function(e){
     idbDel(did).then(function(){ refreshClips(); toast('اتمسح'); });
     return;
   }
-  if(act === 'start'){ setupMode = true; setupStep = 1; accountMode = false; S.tab = 'today'; render(); window.scrollTo(0,0); return; }
+  if(act === 'start'){
+    setupMode = true; setupStep = 1; accountMode = false; S.tab = 'today';
+    if(!S.account){ accountMode = true; acctMode = ((S.accounts||[]).length ? 'in' : 'up'); }
+    render(); window.scrollTo(0,0); return;
+  }
   if(act === 'backapp'){ accountMode = false; sessionMode = false; S.justOut = false; save(); render(); return; }
   if(act === 'acctmode'){ acctMode = el.getAttribute('data-k'); render(); window.scrollTo(0,0); return; }
   if(act === 'signout'){
