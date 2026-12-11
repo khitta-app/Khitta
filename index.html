@@ -808,9 +808,9 @@ function sbSaveTokens(accId, sess){
   try{ localStorage.setItem(SB_STORE + accId, JSON.stringify(rec)); }catch(e){}
   return rec;
 }
-function sbMarkWrote(accId, tk, nm){
+function sbMarkWrote(accId, tk, nm, subs){
   var rec = sbTokens(accId); if(!rec) return;
-  rec.wrote = true; rec.tk = tk || ''; rec.nm = nm || '';
+  rec.wrote = true; rec.tk = tk || ''; rec.nm = nm || ''; rec.sj = subs || '';
   try{ localStorage.setItem(SB_STORE + accId, JSON.stringify(rec)); }catch(e){}
 }
 function sbErrText(e){
@@ -870,21 +870,27 @@ function sbTrackFor(accId){
   var v = (S.vault || {})[accId];
   return v ? normName(v.track || '') : '';
 }
+function sbSubjectsFor(accId){
+  var data = S.account && S.account.id === accId ? S : (S.vault || {})[accId];
+  var arr = data && Array.isArray(data.subjects) ? data.subjects : [];
+  return arr.map(function(x){ return normName(x && x.name || ''); }).filter(function(x){ return x; }).join(', ');
+}
 function sbWriteProfile(accId, tok){
   var acc = sbAcct(accId);
   var name = normName(acc ? acc.name : '');
   var track = sbTrackFor(accId);
-  if(!name) return Promise.resolve(false);
-  if(tok.wrote && tok.tk === track && tok.nm === name) return Promise.resolve(true);
+  var subs = sbSubjectsFor(accId);
+  if(!name || !track || !subs) return Promise.resolve(false);
+  if(tok.wrote && tok.tk === track && tok.nm === name && tok.sj === subs) return Promise.resolve(true);
   return sbFetch('/rest/v1/profiles', {
     method:'POST',
     headers:{ 'Authorization':'Bearer ' + tok.at, 'Prefer':'resolution=merge-duplicates,return=minimal' },
-    body:{ user_id: tok.uid, name: name, track: track || null }
-  }).then(function(){ sbMarkWrote(accId, track, name); return true; });
+    body:{ user_id: tok.uid, name: name, track: track, subjects: subs }
+  }).then(function(){ sbMarkWrote(accId, track, name, subs); return true; });
 }
 function sbProvision(accId){
   accId = accId || (S.account && S.account.id);
-  if(!accId) return Promise.resolve(null);
+  if(!accId || !sbTrackFor(accId) || !sbSubjectsFor(accId)) return Promise.resolve(null);
   if(sbBusy[accId]) return sbBusy[accId];
   if(!navigator.onLine){
     sbStatus.state = 'offline'; sbStatus.err = 'مفيش نت دلوقتي.'; sbStatus.at = Date.now();
@@ -900,7 +906,7 @@ function sbProvision(accId){
   }
   var job = first.then(function(tok){
     if(!tok || !tok.uid) return null;
-    return sbWriteProfile(accId, tok).then(function(){ return tok; });
+    return sbWriteProfile(accId, tok).catch(function(){ return false; }).then(function(){ return tok; });
   }).then(function(tok){
     if(tok){ sbStatus.state = 'ok'; sbStatus.err = ''; sbStatus.at = Date.now(); }
     return tok;
@@ -3929,7 +3935,6 @@ document.addEventListener('click', function(e){
     S.account = acc;
     if(!hadLive) resetProfile(null);
     ensureGroup(); logAdd(nm, 'عمل حساب'); save();
-    sbProvision(acc.id);
     accountMode = false; acctMode = '';
     if(!S.onboarded){ setupMode = true; }
     render(); window.scrollTo(0,0);
@@ -3947,7 +3952,6 @@ document.addEventListener('click', function(e){
     S.account = found;
     resetProfile(S.vault[found.id] || null);
     ensureGroup(); logAdd(found.name, 'دخل للحساب'); save();
-    sbProvision(found.id);
     accountMode = false; acctMode = '';
     if(!S.onboarded){ setupMode = true; }
     render(); window.scrollTo(0,0);
@@ -4171,6 +4175,7 @@ document.addEventListener('click', function(e){
   if(act === 'refreshprayers'){ toast('بنجيب المواقيت…'); fetchPrayers(); return; }
   if(act === 'finish'){
     if(!subjectsList().length) return;
+    if(S.account && (!normName(S.track || '') || !subjectsList().length)){ toast('اختار شعبتك ومادة واحدة على الأقل'); return; }
     S.onboarded = true; S.tab = 'today'; S.stale = true; setupMode = false; accountMode = false;
     S.pwaHint = 'wait';
     ensureGroup();
@@ -4234,6 +4239,11 @@ document.addEventListener('click', function(e){
   }
 });
 
+document.addEventListener('focusout', function(e){
+  var el = e.target, act = el.getAttribute && el.getAttribute('data-act');
+  if(act === 'name' && S.account && normName(S.track || '') && subjectsList().length) sbProvision(S.account.id);
+});
+
 document.addEventListener('input', function(e){
   var el = e.target, act = el.getAttribute && el.getAttribute('data-act');
   if(!act) return;
@@ -4245,6 +4255,12 @@ document.addEventListener('input', function(e){
       var ok = subjectsList().length > 0;
       btn.disabled = !ok;
       btn.textContent = ok ? 'ابني يومي' : 'اكتب مادة واحدة على الأقل';
+    }
+    var next = document.querySelector('[data-act="setupnext"]');
+    if(next && setupStep === 1){
+      var ready = !!normName(S.track || '') && subjectsList().length > 0;
+      next.disabled = !ready;
+      next.textContent = ready ? 'التالي' : 'اختار شعبتك وموادك الأول';
     }
   }
   if(act === 'lname'){ var l1 = lessonById(id); if(l1){ l1.name = el.value; save(); } }
@@ -4351,8 +4367,9 @@ function setupShell(){
   var body = setupStep === 1 ? stepSubjects() : (setupStep === 2 ? stepLessons() : stepSleep());
   var btn;
   if(setupStep === 1){
-    btn = '<button class="btn btn-primary btn-block" data-act="setupnext" '+(subjectsList().length?'':'disabled')+'>'+
-      (subjectsList().length ? 'التالي' : 'اختار موادك الأول')+'</button>';
+    var ready = !!normName(S.track || '') && subjectsList().length > 0;
+    btn = '<button class="btn btn-primary btn-block" data-act="setupnext" '+(ready?'':'disabled')+'>'+
+      (ready ? 'التالي' : 'اختار شعبتك وموادك الأول')+'</button>';
   }else if(setupStep === 2){
     btn = '<button class="btn btn-primary btn-block" data-act="setupnext">التالي</button>'+
       '<button class="btn btn-block" data-act="setupnext" style="color:var(--muted);min-height:42px">مفيش دروس، كمّل</button>';
@@ -4370,7 +4387,7 @@ function setupShell(){
     '<div class="cta-fixed"><div class="in">'+btn+'</div></div>';
 }
 function stepSubjects(){
-  return '<div class="slead"><h2>إيه موادك؟</h2><p>اختار شعبتك، أو اكتب موادك واحدة واحدة.</p></div>'+
+  return '<div class="slead"><h2>اختار شعبتك وموادك</h2><p>اختار شعبتك من فوق، أو اكتب موادك واحدة واحدة.</p></div>'+
     '<div class="presets" style="margin-top:6px">'+
       PRESETS.map(function(p){ return '<button data-act="preset" data-name="'+esc(p.name)+'">'+p.name+'</button>'; }).join('')+
     '</div>'+
@@ -4965,7 +4982,12 @@ document.addEventListener('click', function(e){
     S.tab = 'quran'; sessionMode = false; save(); render(); window.scrollTo(0,0); return;
   }
   if(act === 'go'){ adhRead.open = false; studyPick.open = false; render(); return; }
-  if(act === 'setupnext'){ if(setupStep < 3){ setupStep++; render(); window.scrollTo(0,0); } return; }
+  if(act === 'setupnext'){
+    if(setupStep === 1 && (!normName(S.track || '') || !subjectsList().length)){ toast('اختار شعبتك ومادة واحدة على الأقل'); return; }
+    if(setupStep === 1 && S.account) sbProvision(S.account.id);
+    if(setupStep < 3){ setupStep++; render(); window.scrollTo(0,0); }
+    return;
+  }
   if(act === 'setupback'){ if(setupStep > 1){ setupStep--; render(); window.scrollTo(0,0); } return; }
   if(act === 'openaccount'){ accountMode = true; render(); window.scrollTo(0,0); return; }
   if(act === 'owneropen' || act === 'ownerreload'){
