@@ -6864,6 +6864,11 @@ function catchTick(){
 function catchInit(){
   try{
     catchMigrate();
+    try{
+      var _c = catchArr();
+      var _f = _c.filter(function(x){ return x.kind !== 'review'; });
+      if(_f.length !== _c.length) S.catchItems = _f;
+    }catch(e){}
     if(!S.catchSwept) S.catchSwept = todayYmd();
     save();
   }catch(e){}
@@ -6871,21 +6876,22 @@ function catchInit(){
 
 /* ---------- 6) التكرار المتباعد: ٣ مراجعات لكل درس ---------- */
 function rvName(n){ return String(n || '').replace(/^\s*درس\s+/, '').trim() || 'الدرس'; }
-function rvText(x){ return 'راجع ' + rvName(x.name) + ' من ' + ar(x.gap) + ' أيام'; }
+function rvText(x){ return 'واجب درس ' + rvName(x.name); }
 function rvLabel(g){
   if(g === 3) return 'من ٣ أيام';
   if(g === 6) return 'من ٦ أيام';
   if(g === 9) return 'من ٩ أيام';
   return 'مراجعة';
 }
+/* واجب بعد كل درس — مكان المراجعة القديمة */
 function reviewsFor(day){
   var out = [];
-  RV_GAPS.forEach(function(g){
-    var src = addDays(day, -g);
-    lessonsFor(src).concat(onlineFor(src)).forEach(function(l){
-      out.push({ id:'rv|' + l.id + '|' + src + '|' + g, min:RV_MIN, name:l.name,
-                 gap:g, srcDay:src, sub:(subByName(l.name) || {}).id || '' });
-    });
+  lessonsFor(day).concat(onlineFor(day)).forEach(function(l){
+    var m = String(l.end || l.start || '').match(/^(\d{1,2}):(\d{2})$/);
+    var mins = m ? (+m[1]) * 60 + (+m[2]) : RV_MIN;
+    if(mins > 23 * 60) mins = RV_MIN;
+    out.push({ id:'rv|' + l.id + '|' + day, min:mins, name:l.name,
+               gap:0, srcDay:day, sub:(subByName(l.name) || {}).id || '' });
   });
   return out;
 }
