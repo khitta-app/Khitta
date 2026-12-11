@@ -2063,9 +2063,13 @@ function hashPass(p){
 }
 function normName(n){ return String(n||'').replace(/\s+/g,' ').trim(); }
 function nameParts(n){ var s = normName(n); return s ? s.split(' ').length : 0; }
+/* مفتاح الاسم: مسافات زيادة وحروف كبيرة/صغيرة وفاصلة علوية متكسرة مش بتفرق */
+function nameKey(n){
+  return normName(n).replace(/[\u2018\u2019\u02bc\u00b4`]/g, "'").toLowerCase();
+}
 function findAccount(name){
-  var arr = S.accounts || [], key = normName(name);
-  for(var i=0;i<arr.length;i++){ if(normName(arr[i].name) === key) return arr[i]; }
+  var arr = S.accounts || [], key = nameKey(name);
+  for(var i=0;i<arr.length;i++){ if(nameKey(arr[i].name) === key) return arr[i]; }
   return null;
 }
 function ensureGroup(){
@@ -2953,7 +2957,7 @@ function accountView(){
   return '<div class="wrap">'+
     '<div class="hero-w" style="padding-top:24px"><div class="logo">خ</div>'+
       '<h2>'+(isIn?'ادخل لحسابك':'اعمل حسابك')+'</h2>'+
-      '<p>'+(isIn?'نفس اسمك الثلاثي ونفس كلمة السر اللي اخترتها.':'اسمك الثلاثي، وكلمة سر من اختيارك. مفيش أكواد.' )+'<br/>'+
+      '<p>'+(isIn?'نفس الاسم ونفس كلمة السر اللي اخترتها.':'اسمك — عربي أو إنجليزي — وكلمة سر من اختيارك. مفيش أكواد.' )+'<br/>'+
       '<span class="small">الحسابات هنا محاكاة للتجربة، وكل حاجة بتتحفظ على تليفونك بس. متكتبش كلمة سرك الحقيقية.</span></p>'+
     '</div>'+
     '<div class="segbar" style="margin-bottom:12px">'+
@@ -2961,7 +2965,7 @@ function accountView(){
       '<button class="seg'+(!isIn?' on':'')+'" data-act="acctmode" data-k="up">حساب جديد</button>'+
     '</div>'+
     '<div class="card">'+
-      '<label class="fl" style="margin-top:0">الاسم الثلاثي</label>'+
+      '<label class="fl" style="margin-top:0">اسمك</label>'+
       '<input class="fin" id="inName" value="'+esc(S.lastName || '')+'" placeholder="مثال: معاذ محمد سيد" autocomplete="name"/>'+
       '<label class="fl">كلمة السر</label>'+
       '<input class="fin" id="inPass" type="password" placeholder="٤ حروف على الأقل" autocomplete="'+(isIn?'current-password':'new-password')+'"/>'+
@@ -2992,7 +2996,7 @@ function signedInView(){
 
 function acctHeader(){
   return '<header class="top"><div class="wrap top-in"><div class="logo">خ</div>'+
-    '<div style="flex:1"><h1>حسابك</h1><div class="hsub">اسمك الثلاثي وكلمة السر</div></div>'+
+    '<div style="flex:1"><h1>حسابك</h1><div class="hsub">اسمك وكلمة السر</div></div>'+
     (S.onboarded ? '<button class="btn btn-ghost" style="min-height:38px;padding:0 14px" data-act="backapp">رجوع</button>' : '')+
   '</div></header>';
 }
@@ -3614,7 +3618,7 @@ document.addEventListener('click', function(e){
     var nm = normName((document.getElementById('inName')||{}).value || '');
     var ps = (document.getElementById('inPass')||{}).value || '';
     var ps2 = (document.getElementById('inPass2')||{}).value || '';
-    if(nameParts(nm) < 3){ toast('اكتب اسمك الثلاثي'); return; }
+    if(nameParts(nm) < 2){ toast('اكتب اسمك — الاسم الأول والأخير'); return; }
     if(ps.length < 4){ toast('كلمة السر ٤ حروف على الأقل'); return; }
     if(ps !== ps2){ toast('كلمتين السر مش زي بعض'); return; }
     if(findAccount(nm)){ toast('الاسم ده معمول بيه حساب — ادخل بكلمة السر'); return; }
@@ -3701,8 +3705,8 @@ document.addEventListener('click', function(e){
     var mname = '';
     S.friends.forEach(function(f){ if(f.id === rid){ f.passHash = h; mname = f.name; } });
     if(mname){
-      (S.accounts||[]).forEach(function(a){ if(normName(a.name) === normName(mname)) a.hash = h; });
-      if(S.account && normName(S.account.name) === normName(mname)) S.account.hash = h;
+      (S.accounts||[]).forEach(function(a){ if(nameKey(a.name) === nameKey(mname)) a.hash = h; });
+      if(S.account && nameKey(S.account.name) === nameKey(mname)) S.account.hash = h;
       logAdd(mname, 'اتعملت كلمة سر جديدة');
     }
     S.resetFor = null; save(); render();
