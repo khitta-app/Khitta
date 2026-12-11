@@ -3918,7 +3918,7 @@ document.addEventListener('click', function(e){
     var nm = normName((document.getElementById('inName')||{}).value || '');
     var ps = (document.getElementById('inPass')||{}).value || '';
     var ps2 = (document.getElementById('inPass2')||{}).value || '';
-    if(nameParts(nm) < 2){ toast('اكتب اسمك — الاسم الأول والأخير'); return; }
+    if(nameParts(nm) < 3){ toast('اكتب اسمك الثلاثي: الاسم الأول واسم الأب واسم الجد'); return; }
     if(ps.length < 4){ toast('كلمة السر ٤ حروف على الأقل'); return; }
     if(ps !== ps2){ toast('كلمتين السر مش زي بعض'); return; }
     if(findAccount(nm)){ toast('الاسم ده معمول بيه حساب — ادخل بكلمة السر'); return; }
