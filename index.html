@@ -734,6 +734,16 @@ html,body{touch-action:pan-x pan-y}
 #grRoot .grchip.on{background:var(--accent);color:#04150f}
 #grRoot .grsub{font-size:12px;color:var(--muted);white-space:normal;line-height:1.6}
 #grRoot select.fin{appearance:none;-webkit-appearance:none;padding-left:40px;background-repeat:no-repeat;background-position:left 14px center;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1l5 5 5-5' fill='none' stroke='%238a938d' stroke-width='2' stroke-linecap='round'/></svg>")}
+/* ============ v14: المتراكم بيمتلي لوحده + التكرار المتباعد ============ */
+.catchcard{margin-top:14px}
+.cl-h{font-size:11.5px;font-weight:700;color:var(--muted)}
+.cl-s{font-size:15px;font-weight:700;line-height:1.6;margin-top:4px}
+.cl-bar{margin-top:10px;height:7px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.cl-bar i{display:block;height:100%;border-radius:99px;background:var(--accent);transition:width .3s}
+.eod-hint{font-size:11.5px;color:var(--faint);margin-top:8px}
+.rvtag{display:inline-block;margin-inline-start:8px;font-size:10.5px;font-weight:700;color:var(--accent-ink);
+  background:var(--accent-soft);padding:1px 7px;border-radius:99px;vertical-align:middle}
+.blk.task.rvtask .chkwrap{border-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -1179,6 +1189,7 @@ function lessonNow(){
 function newId(p){ return p + Date.now().toString(36) + Math.floor(Math.random()*900+100); }
 function markDone(key){
   S.done[key] = 1;
+  if(String(key).indexOf('cb|') === 0){ catchSetDone(String(key).slice(3), true); return; }
   var b = findPlanBlock(key);
   if(!b) return;
   if(b.hw) setHwDone(b.hw, true);
@@ -1186,6 +1197,7 @@ function markDone(key){
 }
 function unmarkDone(key){
   delete S.done[key];
+  if(String(key).indexOf('cb|') === 0){ catchSetDone(String(key).slice(3), false); return; }
   var b = findPlanBlock(key);
   if(b && b.hw) setHwDone(b.hw, false);
   if(b && b.kind !== 'h' && b.sub) restoreBacklog(b.sub);
@@ -1468,7 +1480,8 @@ function futureBlocks(){
 }
 function ensurePlan(){
   var t = todayYmd();
-  if(!S.plan || S.stale || !S.plan.blocks[t]){ rebuild(); return; }
+  if(!S.plan || S.stale || !S.plan.blocks[t]) rebuild();
+  try{ catchTick(); }catch(e){}
 }
 function needsAutoReplan(){
   var list = todayBlocks();
@@ -3812,7 +3825,7 @@ document.addEventListener('click', function(e){
   if(act === 'bln'){ blForm.n = +el.getAttribute('data-n') || 1; render(); return; }
   if(act === 'bldel'){
     var bld = el.getAttribute('data-id');
-    S.backlog = backlogList().filter(function(x){ return x.id !== bld; });
+    S.catchItems = catchArr().filter(function(x){ return x.id !== bld && x.batch !== bld; });
     save(); render(); return;
   }
   if(act === 'bladd'){
@@ -3821,9 +3834,11 @@ document.addEventListener('click', function(e){
     var ch0 = String(blForm.ch || '').trim();
     if(!sid0){ toast('اختار مادة'); return; }
     if(!ch0){ toast('اكتب اسم الباب'); return; }
-    S.backlog = backlogList().concat([{ id:newId('b'), sub:sid0, ch:ch0, n:Math.max(1, +blForm.n||1), done:0, at:todayYmd() }]);
+    var n0 = Math.max(1, +blForm.n||1), bt0 = newId('bt');
+    for(var bi=0;bi<n0;bi++){ catchAdd({ sub:sid0, ch:ch0, kind:'manual', batch:bt0, addedDay:todayYmd() }); }
+    catchPlace();
     blForm.ch = '';
-    save(); render(); window.scrollTo(0,0); toast('اتضاف — هيدخل في بلوكاتك'); return;
+    save(); render(); window.scrollTo(0,0); toast('اتضاف — هيتحط في أول فاضي'); return;
   }
   if(act === 'adhsetset'){
     var ad0 = ensureAdhkar();
@@ -4600,10 +4615,20 @@ function checklistCounts(){
   var lt = lessonTasksFor(todayYmd());
   tk.forEach(function(x){ if(x.done) n++; });
   lt.forEach(function(x){ if(S.done[x.id]) n++; });
-  return { done:n, total: it.length + tk.length + lt.length };
+  var e0 = eodState(), rv = 0;
+  reviewsFor(todayYmd()).forEach(function(x){
+    if(e0.gone[x.id]) return;
+    rv++;
+    if(S.done[x.id]) n++;
+  });
+  return { done:n, total: it.length + tk.length + lt.length + rv };
 }
 function itemName(b){
   var s = byId(b.sub);
+  if(b.catch){
+    var kx = catchById(b.catch);
+    return 'متراكم · ' + (s ? s.name : ((kx && kx.text) ? kx.text : 'حاجة وراك'));
+  }
   if(b.kind === 'h') return 'واجب · ' + (b.lname || (s ? s.name : ''));
   return s ? s.name : 'مذاكرة';
 }
@@ -4658,6 +4683,10 @@ function dayList(){
   onlineFor(t).forEach(function(l){
     items.push({ min:l.rel, html:onlineRow(l) });
     items.push({ min:l.rel, html:lessonTaskRow({ id:'lt|'+l.id+'|'+t, name:l.name, online:true }) });
+  });
+  reviewsFor(t).forEach(function(x){
+    if(eodState().gone[x.id]) return;
+    items.push({ min:x.min, html:reviewRow(x) });
   });
   adhSetsToday().forEach(function(it){ items.push({ min:it.min, html:adhRow(it) }); });
   var it = checklistItems(), nextKey = '';
@@ -4727,7 +4756,10 @@ function mrow(title, sub, act, val){
     '<svg class="mc" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>';
 }
 function mgo(title, sub, tab){ return '<button class="mrow" data-act="go" data-tab="'+tab+'"><span class="mt"><b>'+title+'</b><span>'+sub+'</span></span><svg class="mc" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>'; }
-function mact(title, sub, act){ return '<button class="mrow" data-act="'+act+'"><span class="mt"><b>'+title+'</b><span>'+sub+'</span></span><svg class="mc" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>'; }
+function mact(title, sub, act){
+  if(act === 'newbacklog') sub = catchHeadline();
+  return '<button class="mrow" data-act="'+act+'"><span class="mt"><b>'+title+'</b><span>'+sub+'</span></span><svg class="mc" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>';
+}
 function moreView(){
   return '<div class="wrap">'+
     '<div class="mgroup">يومك</div>'+
@@ -5227,6 +5259,7 @@ function weekDays(){
 }
 function dayBlocksOf(d){
   var arr = (S.plan && S.plan.blocks && S.plan.blocks[d]) ? S.plan.blocks[d].slice() : [];
+  catchBlocksFor(d).forEach(function(b){ arr.push(b); });
   return arr.sort(function(a,b){ return a.start - b.start; });
 }
 function dayTasksOf(d){
@@ -5262,10 +5295,14 @@ function weekDayList(d){
     var nm = String(x.name || '').replace(/^\s*درس\s+/, '').trim() || 'الدرس';
     out.push({ min:(x.min || 0) + 1, html: miniTask(x.id, 'toggle', '', 'ذاكر اللي خدته في درس ' + nm, !!S.done[x.id]) });
   });
+  reviewsFor(d).forEach(function(x){
+    out.push({ min:x.min, html: miniTask(x.id, 'toggle', '', 'راجع اللي خدته في درس ' + rvName(x.name), !!S.done[x.id]) });
+  });
   var q = quranBlock(d);
   if(q) out.push({ min:q.start, html: miniTask(q.id, 'toggle', clock(q.start), 'ورد القرآن · ' + (+q.pages || 1) + ' صفحة', !!S.done[q.id]) });
   dayBlocksOf(d).forEach(function(b){
-    out.push({ min:b.start, html: miniTask(b.id, 'toggle', clock(b.start), itemName(b), !!S.done[b.id]) });
+    var bnm = b.catch ? ('متراكم · ' + catchShort(catchById(b.catch))) : itemName(b);
+    out.push({ min:b.start, html: miniTask(b.id, 'toggle', clock(b.start), bnm, !!S.done[b.id]) });
   });
   dayTasksOf(d).forEach(function(x){
     var m = toMin(x.at);
@@ -5281,9 +5318,9 @@ function weekDayList(d){
 function weekDayCounts(d){
   var items = dayBlocksOf(d).concat(carryOf(d));
   var q = quranBlock(d); if(q) items.push(q);
-  var lt = lessonTasksFor(d), tk = dayTasksOf(d);
-  var total = items.length + lt.length + tk.length;
-  var done = countDone(items) + countDone(lt) + tk.filter(function(x){ return !!x.done; }).length;
+  var lt = lessonTasksFor(d), tk = dayTasksOf(d), rv = reviewsFor(d);
+  var total = items.length + lt.length + tk.length + rv.length;
+  var done = countDone(items) + countDone(lt) + tk.filter(function(x){ return !!x.done; }).length + countDone(rv);
   return { done:done, total:total };
 }
 function weekView(){
@@ -5672,6 +5709,11 @@ function eodPending(){
       out.push({ key:x.id, kind:'l', name:'ذاكر اللي خدته في درس ' + nm });
     }
   });
+  reviewsFor(t).forEach(function(x){
+    if(!S.done[x.id] && !e.tonight[x.id] && !e.gone[x.id]){
+      out.push({ key:x.id, kind:'r', name:'راجع اللي خدته في درس ' + rvName(x.name) });
+    }
+  });
   return out;
 }
 function eodCard(){
@@ -5693,6 +5735,7 @@ function eodCard(){
   return '<div class="card eod">'+
     '<div class="eod-h">خلص النهاردة؟</div>'+
     '<div class="eod-s">فاضل '+list.length+(list.length === 1 ? ' حاجة' : ' حاجات')+' لسه معلّمة. قولّي نعمل فيهم إيه.</div>'+
+    '<div class="eod-hint">اللي تسيبه من غير قرار هينزل المتراكم لوحده، وهيتحط في أول فاضي في أيامك.</div>'+
     rows+
     '<button class="eodlater" data-act="eoddismiss">بعدين</button>'+
   '</div>';
@@ -5745,6 +5788,7 @@ function checklistItems(){
   carryOf(t).forEach(function(c){ if(!e.gone[c.id]) out.push(c); });
   var q = quranBlock(t);
   if(q && !e.gone[q.id]) out.push(q);
+  catchBlocksFor(t).forEach(function(b){ out.push(b); });
   return out.sort(function(a,b){ return (a.start || 0) - (b.start || 0); });
 }
 function checklistTasks(){
@@ -5765,7 +5809,7 @@ function lessonTasksFor(day){
 }
 function checkRow(b, isNext){
   var done = !!S.done[b.id];
-  var cu = b.carry ? 'من إمبارح' : (b.kind ? '' : backlogTag(b.sub));
+  var cu = b.carry ? 'من إمبارح' : (b.catch ? catchTag(b) : (b.kind ? '' : backlogTag(b.sub)));
   var hasTime = (typeof b.start === 'number' && b.start > 0);
   return '<div class="blk'+(done ? ' is-done' : '')+(isNext ? ' next' : '')+'">'+
     '<button class="blk-main" data-act="toggle" data-key="'+esc(b.id)+'" aria-pressed="'+done+'">'+
@@ -5773,7 +5817,7 @@ function checkRow(b, isNext){
       (hasTime ? '<span class="blk-time">'+clock(b.start)+'</span>' : '')+
       (cu ? '<span class="catchup">'+esc(cu)+'</span>' : '')+
     '</button>'+
-    ((done || b.carry) ? '' : '<button class="ibtn" data-act="pickstudy" data-key="'+esc(b.id)+'" aria-label="ابدأ">'+ICON.play+'</button>')+
+    ((done || b.carry || b.catch) ? '' : '<button class="ibtn" data-act="pickstudy" data-key="'+esc(b.id)+'" aria-label="ابدأ">'+ICON.play+'</button>')+
   '</div>';
 }
 
@@ -6554,8 +6598,435 @@ window.addEventListener('online', function(){
   if(S.account && (S.tab || 'today') === 'room') grRefresh(true);
 });
 
+/* =====================================================================
+   v14 — المتراكم بيمتلي لوحده، والتكرار المتباعد
+   اللي بيفضل من يومك من غير ما يتعلّم ولا يتلغى بينزل المتراكم لوحده،
+   وبعدين بيتحط في أول فاضي في الأيام اللي جاية، الأقدم الأول.
+   وكل درس بيحصل بيفتح ٣ مراجعات: بعد ٣ و٦ و٩ أيام.
+   ===================================================================== */
+var RV_GAPS = [3, 6, 9];
+var RV_MIN = 18 * 60;
+
+/* ---------- 1) المتراكم: كل حاجة وراك بقت سطر لوحده ---------- */
+function catchArr(){
+  if(!Array.isArray(S.catchItems)) S.catchItems = [];
+  return S.catchItems;
+}
+function catchById(id){
+  var a = catchArr();
+  for(var i=0;i<a.length;i++){ if(a[i].id === id) return a[i]; }
+  return null;
+}
+function catchPending(){
+  return catchArr().filter(function(x){ return !x.done; });
+}
+function catchAdd(o){
+  var it = { id:newId('k'), sub:o.sub || '', ch:o.ch || '', text:o.text || '',
+             kind:o.kind || 'block', batch:o.batch || '',
+             addedDay:o.addedDay || todayYmd(), srcDay:o.srcDay || '',
+             missedDay:o.missedDay || '', done:0, doneDay:'', place:null };
+  catchArr().push(it);
+  return it;
+}
+function catchSetDone(id, v){
+  var x = catchById(id);
+  if(!x) return;
+  x.done = v ? 1 : 0;
+  x.doneDay = v ? todayYmd() : '';
+}
+function catchSubName(id){ var s = byId(id); return s ? s.name : ''; }
+function catchLabel(x){
+  if(!x) return 'حاجة وراك';
+  if(x.text) return x.text;
+  var nm = catchSubName(x.sub);
+  if(nm && x.ch) return nm + ' · ' + x.ch;
+  if(nm && x.kind === 'block') return nm + ' · مذاكرة فاتت';
+  return nm || x.ch || 'حاجة وراك';
+}
+function catchTag(b){
+  var x = b.catch ? catchById(b.catch) : null;
+  return x ? catchLabel(x) : '';
+}
+/* اسم قصير لصفوف الأسبوع */
+function catchShort(x){
+  var s = catchSubName(x.sub);
+  if(x.kind === 'review') return 'مراجعة · ' + (s || 'درس');
+  if(x.kind === 'lesson') return 'مذاكرة درس · ' + (s || '');
+  if(x.ch) return (s ? s + ' · ' + x.ch : x.ch);
+  if(x.text) return x.text;
+  return s || 'حاجة وراك';
+}
+function catchWhen(day){
+  var t = todayYmd(), d = diffDays(t, day);
+  if(d < 0) return '';
+  if(d === 0) return 'النهاردة';
+  if(d === 1) return 'بكرة';
+  if(d === 2) return 'بعد بكرة';
+  return DAYS[fromYmd(day).getDay()] + ' ' + fmtDayShort(day);
+}
+
+/* ---------- 2) قرار اليوم اللي فات محفوظ ---------- */
+function catchSettles(){
+  if(!S.settle || typeof S.settle !== 'object') S.settle = {};
+  return S.settle;
+}
+function settleOf(key){ var s = catchSettles(); return key ? (s[key] || '') : ''; }
+function settleSet(key, v){
+  if(!key) return;
+  var s = catchSettles();
+  s[key] = v;
+  var ks = Object.keys(s);
+  if(ks.length > 600){ for(var i=0;i<200;i++) delete s[ks[i]]; }
+}
+
+/* ---------- 3) تحويل المتراكم القديم (بالعدد) لسطور ---------- */
+function catchMigrate(){
+  if(S.catchReady) return;
+  var arr = catchArr(), old = Array.isArray(S.backlog) ? S.backlog : [];
+  old.forEach(function(x){
+    var n = Math.max(0, +x.n || 0), d = Math.max(0, Math.min(n, +x.done || 0));
+    for(var i=0;i<n;i++){
+      arr.push({ id:newId('k'), sub:x.sub || '', ch:x.ch || '', text:'', kind:'manual',
+                 batch:x.id || '', addedDay:x.at || todayYmd(), srcDay:'', missedDay:'',
+                 done: i < d ? 1 : 0, doneDay:'', place:null });
+    }
+  });
+  S.backlog = [];
+  S.catchReady = 1;
+}
+
+/* ---------- 4) أول فاضي في اليوم ---------- */
+function catchCap(){
+  var n = +S.cfg.load || 3;
+  return Math.max(1, Math.ceil(n / 2));
+}
+function catchPlacedOn(day){
+  var out = [];
+  catchArr().forEach(function(x){
+    if(x.done || !x.place || x.place.day !== day) return;
+    out.push(x.place);
+  });
+  return out;
+}
+function catchFree(day){
+  var busy = busyWindows(day).slice();
+  var arr = (S.plan && S.plan.blocks && S.plan.blocks[day]) || [];
+  arr.forEach(function(b){ var s = +b.start, e = +b.end; if(e > s) busy.push([s, e]); });
+  catchPlacedOn(day).forEach(function(p){ busy.push([p.start, p.end]); });
+  carryOf(day).forEach(function(c){ var s = +c.start, e = +c.end; if(e > s) busy.push([s, e]); });
+  busy.sort(function(a,b){ return a[0] - b[0]; });
+  var out = [], cur = dayStart(), limit = sleepMin() - 45, guard = 0;
+  if(day === todayYmd()) cur = Math.max(cur, nowMin() + 5);
+  while(cur + BLOCK <= limit && guard++ < 40){
+    var end = cur + BLOCK, hit = 0;
+    for(var i=0;i<busy.length;i++){
+      if(cur < busy[i][1] && end > busy[i][0] && busy[i][1] > hit) hit = busy[i][1];
+    }
+    if(hit){ cur = hit + 5; continue; }
+    out.push({ start:cur, end:end });
+    cur = end + GAP;
+  }
+  return out;
+}
+/* الأقدم الأول، والمادة اللي وراها دروس أكتر بتاخد نصيب أكبر.
+   ومفيش يوم بياخد أكتر من طاقته: عدد البلوكات ولا الفاضي اللي فيه. */
+function catchPlace(){
+  if(!S.plan || !S.plan.blocks) return false;
+  var t = todayYmd(), arr = catchArr(), changed = false;
+  arr.forEach(function(x){
+    if(x.done || !x.place) return;
+    var p = x.place, missed = (p.day < t) || (p.day === t && +p.end <= nowMin());
+    if(missed){
+      if(!x.missedDay || p.day > x.missedDay) x.missedDay = p.day;
+      x.place = null; changed = true;
+    }
+  });
+  var pend = arr.filter(function(x){ return !x.done && !x.place; });
+  if(!pend.length) return changed;
+  var weight = {};
+  arr.forEach(function(x){ if(!x.done) weight[x.sub] = (weight[x.sub] || 0) + 1; });
+  pend.sort(function(a,b){
+    if(a.addedDay !== b.addedDay) return a.addedDay < b.addedDay ? -1 : 1;
+    var wa = weight[a.sub] || 0, wb = weight[b.sub] || 0;
+    if(wa !== wb) return wb - wa;
+    return a.id < b.id ? -1 : 1;
+  });
+  pend.forEach(function(x){
+    var from = t;
+    if(x.missedDay && x.missedDay >= from) from = addDays(x.missedDay, 1);
+    for(var i=0;i<10;i++){
+      var day = addDays(from, i);
+      if(catchPlacedOn(day).length >= catchCap()) continue;
+      var slots = catchFree(day);
+      if(!slots.length) continue;
+      x.place = { day:day, start:slots[0].start, end:slots[0].end };
+      changed = true;
+      break;
+    }
+  });
+  return changed;
+}
+function catchBlocksFor(day){
+  var t = todayYmd(), out = [], e = (day === t) ? eodState() : null;
+  catchArr().forEach(function(x){
+    if(!x.place || x.place.day !== day) return;
+    if(x.done && x.doneDay !== day) return;
+    var key = 'cb|' + x.id;
+    if(e && (e.gone[key] || settleOf(key) === 'cancel')) return;
+    out.push({ id:key, kind:'b', sub:x.sub || '', catch:x.id, ch:x.ch || '', text:x.text || '',
+               start:x.place.start, end:x.place.end });
+  });
+  return out;
+}
+
+/* ---------- 5) قفل اليوم: اللي فات من غير قرار بينزل المتراكم ---------- */
+function catchSweep(){
+  var t = todayYmd();
+  if(!S.catchSwept){ S.catchSwept = t; return false; }
+  if(S.catchSwept >= t) return false;
+  var from = S.catchSwept, min = addDays(t, -7);
+  if(from < min) from = min;
+  var days = [];
+  for(var i=0;i<21;i++){
+    var d = addDays(from, i);
+    if(d >= t) break;
+    days.push(d);
+  }
+  var changed = false;
+  days.forEach(function(d){
+    var blocks = ((S.plan && S.plan.blocks && S.plan.blocks[d]) || []).concat(carryOf(d) || []);
+    blocks.forEach(function(b){
+      if(S.done[b.id]) return;
+      if(b.kind === 'q' || b.kind === 'e') return;
+      var st = settleOf(b.id);
+      if(st === 'cancel' || st === 'tonight' || st === 'defer') return;
+      catchAdd({ sub:b.sub || '', ch:(b.ch || b.lname || ''), kind:'block', srcDay:d, addedDay:d,
+                 text:(b.kind === 'h' ? ('واجب · ' + (b.lname || '')) : '') });
+      changed = true;
+    });
+    tasksList().forEach(function(x){
+      if((x.day || t) !== d || x.done || x.canceled) return;
+      var st = settleOf(x.id);
+      if(st === 'cancel' || st === 'tonight' || st === 'defer') return;
+      catchAdd({ sub:'', kind:'task', text:(x.text || 'مهمة'), srcDay:d, addedDay:d });
+      changed = true;
+    });
+    lessonTasksFor(d).forEach(function(x){
+      if(S.done[x.id]) return;
+      var st = settleOf(x.id);
+      if(st === 'cancel' || st === 'tonight' || st === 'defer') return;
+      catchAdd({ sub:(subByName(x.name) || {}).id || '', kind:'lesson', srcDay:d, addedDay:d,
+                 text:'ذاكر اللي خدته في درس ' + rvName(x.name) });
+      changed = true;
+    });
+    reviewsFor(d).forEach(function(x){
+      if(S.done[x.id]) return;
+      var st = settleOf(x.id);
+      if(st === 'cancel' || st === 'tonight' || st === 'defer') return;
+      catchAdd({ sub:x.sub || '', kind:'review', srcDay:d, addedDay:d,
+                 text:'راجع اللي خدته في درس ' + rvName(x.name) });
+      changed = true;
+    });
+  });
+  S.catchSwept = t;
+  return true;
+}
+function catchTick(){
+  catchMigrate();
+  var a = catchSweep();
+  var b = catchPlace();
+  if(a || b) save();
+}
+function catchInit(){
+  try{
+    catchMigrate();
+    if(!S.catchSwept) S.catchSwept = todayYmd();
+    save();
+  }catch(e){}
+}
+
+/* ---------- 6) التكرار المتباعد: ٣ مراجعات لكل درس ---------- */
+function rvName(n){ return String(n || '').replace(/^\s*درس\s+/, '').trim() || 'الدرس'; }
+function rvLabel(g){
+  if(g === 3) return 'بعد ٣ أيام';
+  if(g === 6) return 'بعد ٦ أيام';
+  if(g === 9) return 'بعد ٩ أيام';
+  return 'مراجعة';
+}
+function reviewsFor(day){
+  var out = [];
+  RV_GAPS.forEach(function(g){
+    var src = addDays(day, -g);
+    lessonsFor(src).concat(onlineFor(src)).forEach(function(l){
+      out.push({ id:'rv|' + l.id + '|' + src + '|' + g, min:RV_MIN, name:l.name,
+                 gap:g, srcDay:src, sub:(subByName(l.name) || {}).id || '' });
+    });
+  });
+  return out;
+}
+function reviewRow(x){
+  var done = !!S.done[x.id];
+  return '<div class="blk task lesson-task rvtask'+(done ? ' is-done' : '')+'">'+
+    '<button class="chkwrap" data-act="toggle" data-key="'+esc(x.id)+'" aria-pressed="'+done+'" aria-label="خلصتها">'+
+      '<span class="chk'+(done ? ' on' : '')+'" aria-hidden="true">'+ICON.check+'</span></button>'+
+    '<div class="ltx">'+esc('راجع اللي خدته في درس ' + rvName(x.name))+
+      '<span class="rvtag">'+esc(rvLabel(x.gap))+'</span></div>'+
+  '</div>';
+}
+
+/* ---------- 7) سطر التقدم ---------- */
+function catchWeekCleared(){
+  var t = todayYmd(), lim = addDays(t, -6), n = 0;
+  catchArr().forEach(function(x){
+    if(x.done && x.doneDay && x.doneDay >= lim && x.doneDay <= t) n++;
+  });
+  return n;
+}
+function catchLine(){
+  var left = catchPending().length, done = catchWeekCleared(), txt;
+  if(!left && !done) txt = 'مفيش حاجة وراك. ماشي تمام، وكمّل كده.';
+  else if(!left) txt = 'مفيش حاجة وراك، وخلصت ' + done + ' من أول الأسبوع.';
+  else if(!done) txt = 'وراك ' + left + ' لسه، ولسه مخلصتش حاجة منهم الأسبوع ده.';
+  else txt = 'وراك ' + left + ' لسه، وخلصت ' + done + ' من أول الأسبوع.';
+  var tot = left + done, pct = tot ? Math.round(done / tot * 100) : 100;
+  return '<div class="card catchcard">'+
+    '<div class="cl-h">متراكمك</div>'+
+    '<div class="cl-s">' + esc(txt) + '</div>'+
+    '<div class="cl-bar"><i style="width:' + pct + '%"></i></div>'+
+  '</div>';
+}
+function catchHeadline(){
+  var left = catchPending().length;
+  if(!left) return 'مفيش حاجة وراك';
+  return 'وراك ' + left + (left === 1 ? ' حاجة' : ' حاجات') + '، وبتتحط لوحدها في أيامك';
+}
+
+/* ---------- 8) شاشة المتراكم ---------- */
+function backlogView(){
+  var subs = subjectsList(), t = todayYmd();
+  var sid = byId(blForm.sub) ? blForm.sub : (subs[0] || {}).id;
+  var chips = subs.map(function(s){
+    return '<button data-act="blsub" data-id="'+s.id+'" class="'+(sid===s.id?'on':'')+'">'+esc(s.name)+'</button>';
+  }).join('');
+  var counts = [1,2,3,4,5,6,8,10].map(function(n){
+    return '<button data-act="bln" data-n="'+n+'" class="'+(blForm.n===n?'on':'')+'">'+n+'</button>';
+  }).join('');
+  var arr = catchArr();
+  var pend = arr.filter(function(x){ return !x.done; });
+  var done = arr.filter(function(x){ return !!x.done; }).sort(function(a,b){ return a.doneDay < b.doneDay ? 1 : -1; });
+  var groups = [], seen = {};
+  pend.forEach(function(x){
+    if(x.kind === 'manual' && x.batch){
+      if(!seen[x.batch]){
+        seen[x.batch] = { key:x.batch, sub:x.sub, ch:x.ch, text:'', n:0, items:[] };
+        groups.push(seen[x.batch]);
+      }
+      seen[x.batch].n++;
+      seen[x.batch].items.push(x);
+      return;
+    }
+    groups.push({ key:x.id, sub:x.sub, ch:x.ch, text:x.text, n:1, items:[x] });
+  });
+  var rows = groups.map(function(g){
+    var it0 = g.items[0], lab = catchLabel(it0), st;
+    if(g.n > 1) st = 'فاضل ' + g.n + ' في نفس الباب';
+    else if(it0.place) st = 'متحط ' + catchWhen(it0.place.day) + ' · ' + clock(it0.place.start);
+    else st = 'مستني فاضي في يومك';
+    return '<div class="frow">'+
+      '<span class="fmeta2"><span class="fname">'+esc(lab)+'</span>'+
+        '<span class="fst">'+esc(st)+'</span></span>'+
+      '<button class="del" data-act="bldel" data-id="'+esc(g.key)+'" aria-label="حذف">'+ICON.trash+'</button>'+
+    '</div>';
+  }).join('');
+  var doneRows = done.slice(0, 12).map(function(x){
+    var st = x.doneDay ? ('خلصته ' + catchWhen(x.doneDay)) : 'خلصته';
+    return '<div class="frow">'+
+      '<span class="fmeta2"><span class="fname">'+esc(catchLabel(x))+'</span>'+
+        '<span class="fst on">'+esc(st)+'</span></span>'+
+    '</div>';
+  }).join('');
+  var form = subs.length ? (
+      '<div class="fl">المادة</div>'+
+      '<div class="pick">'+chips+'</div>'+
+      '<div class="fl">الباب أو الفصل</div>'+
+      '<input class="fin" id="inBlCh" data-act="blch" value="'+esc(blForm.ch||'')+'" placeholder="مثال: الباب التاني — الكيمياء العضوية" autocomplete="off"/>'+
+      '<div class="fl">كام درس ورا؟</div>'+
+      '<div class="pick">'+counts+'</div>'+
+      '<button class="btn btn-primary btn-block" style="margin-top:18px" data-act="bladd">ضيف للمتراكم</button>'
+    ) : (
+      '<div class="fname" style="font-size:15px">محتاج مادة الأول</div>'+
+      '<div class="fst" style="margin-top:6px;white-space:normal">زوّد موادك، وبعدها اكتب اللي وراك فيها.</div>'
+    );
+  return '<div class="wrap">'+
+    catchLine()+
+    '<section class="sect" style="margin-top:20px">'+
+      '<div class="sect-h"><h2>وراك دلوقتي</h2><span class="muted small">'+(pend.length ? pend.length : '')+'</span></div>'+
+      (rows || '<div class="foot-note">مفيش حاجة متراكمة. أول ما يتراكم عليك درس، هينزل هنا لوحده.</div>')+
+    '</section>'+
+    (doneRows ? '<section class="sect"><div class="sect-h"><h2>خلصت</h2><span class="muted small">'+done.length+'</span></div>'+doneRows+'</section>' : '')+
+    '<div class="slead" style="margin-top:22px"><h2>ضيف بنفسك</h2><p>لو عايز تكتب اللي وراك بإيدك بدل ما تستنى اليوم يخلص. أي حاجة تفضل من يومك من غير قرار بتنزل هنا لوحدها.</p></div>'+
+    '<div class="card">'+ form +'</div>'+
+    '<div class="foot-note">اللي بتعلّم عليه في يومه بيتحسب هنا. واللي بيفضل من غير قرار بينزل المتراكم لوحده.</div>'+
+  '</div>';
+}
+
+/* ---------- 9) أزرار آخر اليوم على اللي جاي من المتراكم والمراجعات ---------- */
+document.addEventListener('click', function(e){
+  var el = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+  if(!el) return;
+  var act = el.getAttribute('data-act'), key = el.getAttribute('data-key') || '';
+  if(key.indexOf('cb|') === 0){
+    var id = key.slice(3), x = catchById(id);
+    if(act === 'eodcancel'){
+      e.stopPropagation();
+      S.catchItems = catchArr().filter(function(y){ return y.id !== id; });
+      eodState().gone[key] = 1;
+      save(); render(); toast('اتشالت من المتراكم'); return;
+    }
+    if(act === 'eoddefer'){
+      e.stopPropagation();
+      if(x){ x.missedDay = todayYmd(); x.place = null; }
+      eodState().gone[key] = 1;
+      save(); render(); toast('هتتحط في أول فاضي من بكرة'); return;
+    }
+    if(act === 'eodtonight'){
+      e.stopPropagation();
+      catchSetDone(id, true);
+      save(); render(); toast('تمام، خليها النهاردة'); return;
+    }
+    return;
+  }
+  if(key.indexOf('rv|') === 0 && act === 'eoddefer'){
+    e.stopPropagation();
+    var rv = null;
+    reviewsFor(todayYmd()).forEach(function(y){ if(y.id === key) rv = y; });
+    if(rv){
+      catchAdd({ sub:rv.sub, kind:'review', srcDay:rv.srcDay, addedDay:todayYmd(),
+                 missedDay:todayYmd(), text:'راجع اللي خدته في درس ' + rvName(rv.name) });
+      catchPlace();
+    }
+    settleSet(key, 'defer');
+    eodState().gone[key] = 1;
+    save(); render(); toast('هتتحط في المتراكم من بكرة'); return;
+  }
+}, true);
+
+/* القرارات بتتسجل عشان اليوم اللي بعده يعرف إيه اللي اتلغى وإيه اللي اتأجل */
+document.addEventListener('click', function(e){
+  var el = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+  if(!el) return;
+  var act = el.getAttribute('data-act'), key = el.getAttribute('data-key');
+  if(!key) return;
+  if(act === 'eoddefer') settleSet(key, 'defer');
+  else if(act === 'eodcancel') settleSet(key, 'cancel');
+  else if(act === 'eodtonight') settleSet(key, 'tonight');
+  else return;
+  save();
+});
+
 /* ---------------- boot ---------------- */
 if(S.account && S.account.id && !S.vault[S.account.id]){ S.vault[S.account.id] = profileSnapshot(); save(); }
+catchInit();
 render();
 if(S.account) sbProvision(S.account.id);
 window.addEventListener('online', function(){ if(S.account) sbProvision(S.account.id); });
