@@ -838,6 +838,16 @@ html,body{touch-action:pan-x pan-y}
 .wqta{width:100%;min-height:120px;border-radius:12px;border:0;background:var(--surface-2);
   padding:12px 14px;line-height:1.8;resize:none;font-family:inherit;font-size:15px;color:var(--ink)}
 .wqta:focus{box-shadow:inset 0 0 0 1.5px var(--accent);background:var(--surface)}
+
+/* ---------- v17: الستريك وكرت الأسبوع ---------- */
+.stk{display:inline-flex;align-items:center;gap:7px;margin:8px 2px 0;padding:0 13px;min-height:44px;
+  border-radius:99px;background:var(--surface-2);color:var(--ink-2);font-size:13px;font-weight:700;
+  max-width:100%;overflow:hidden}
+.stk-fire{font-size:15px;line-height:1;flex:0 0 auto}
+.stk-n{font-weight:800;color:var(--ink);flex:0 0 auto;font-variant-numeric:tabular-nums}
+.stk-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.stk.hot{background:var(--accent-soft);color:var(--accent-ink)}
+.stk.hot .stk-n{color:var(--accent-ink)}
 </style>
 </head>
 <body>
@@ -850,6 +860,7 @@ html,body{touch-action:pan-x pan-y}
 /* =====================================================================
    خطة — يومك مبني على صلاتك ونومك
    ملف واحد، من غير إنترنت، كل حاجة بتتحفظ على التليفون
+   v17 — ستريك الأيام ورا بعض، وكرت أسبوع بيتشارك على واتساب
    ===================================================================== */
 
 var KEY = 'khitta.v2';
@@ -921,6 +932,7 @@ function blank(){
     session:null, openMember:null, resetFor:null,
 
     pwaHint:null, vault:{}, lastName:null, justOut:false,
+    streak:{ n:0, last:'' },
     emerg:null, summaries:null, quiz:null, draftSummary:null,
     backlog:[],
     adhkar:null,
@@ -973,6 +985,11 @@ function load(){
     if(!Array.isArray(o.summaries)) o.summaries = [];
     if(!Array.isArray(o.wrong)) o.wrong = [];
     if(typeof o.wrongDismiss !== 'string') o.wrongDismiss = '';
+    if(!o.streak || typeof o.streak !== 'object'){ o.streak = { n:0, last:'' }; }
+    else {
+      o.streak.n = Math.max(0, Math.floor(+o.streak.n || 0));
+      if(typeof o.streak.last !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(o.streak.last)) o.streak.last = '';
+    }
     return Object.assign(b, o);
   }catch(e){ return blank(); }
 }
@@ -1271,6 +1288,7 @@ function lessonNow(){
 function newId(p){ return p + Date.now().toString(36) + Math.floor(Math.random()*900+100); }
 function markDone(key){
   S.done[key] = 1;
+  streakTouch();
   if(String(key).indexOf('cb|') === 0){ catchSetDone(String(key).slice(3), true); return; }
   var b = findPlanBlock(key);
   if(!b) return;
@@ -5682,7 +5700,9 @@ document.addEventListener('click', function(e){
   if(act === 'taskdone'){
     var td = tasksList().filter(function(x){ return x.id === el.getAttribute('data-id'); })[0];
     if(td){
-      td.done = !td.done; buzz(td.done ? 14 : 6); save();
+      td.done = !td.done; buzz(td.done ? 14 : 6);
+      if(td.done) streakTouch();
+      save();
       var trow = el.closest('.blk') || el;
       trow.classList.toggle('is-done', td.done);
       var tchk = trow.querySelector('.chk'); if(tchk) tchk.classList.toggle('on', td.done);
@@ -5916,9 +5936,10 @@ function weekView(){
       '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
       '<div class="ec-foot"><span>من '+fmtDayShort(days[0])+' لـ '+fmtDayShort(days[6])+'</span><span>'+pct+'%</span></div>'+
     '</div>'+
-    (hasPlan ? '<div class="wkacts">'+
-      '<button class="btn btn-primary" style="flex:1;min-height:44px" data-act="printtbl">اطبع الجدول</button>'+
-    '</div>' : '')+
+    '<div class="wkacts">'+
+      '<button class="btn btn-primary" style="flex:1;min-height:44px" data-act="shareweek">شارك أسبوعك</button>'+
+      (hasPlan ? '<button class="btn btn-ghost" style="flex:1;min-height:44px" data-act="printtbl">اطبع الجدول</button>' : '')+
+    '</div>'+
     '<button class="wkrebuild" data-act="rebuild">ابني الخطة من جديد</button>'+
     (hasPlan ? '' : '<div class="foot-note">لسه مفيش دروس ولا خطة. ضيف دروسك من تبويب الدروس، والجدول يتبني لوحده.</div>')+
     '<section class="sect"><div class="sect-h"><h2>الأيام</h2><span class="muted small">علّم على اللي خلص</span></div>'+
@@ -6355,6 +6376,7 @@ function todayView(){
   return '<div class="wrap">'+
     lessonReminder()+
     '<div class="dayhead">'+esc(daySentence())+'</div>'+
+    streakRow()+
     wqTodayCard()+
     installHint()+
     '<button class="addtask" data-act="addtask">+ مهمة</button>'+
@@ -8737,6 +8759,208 @@ function rmBoot(){
     if(!document.hidden){ try{ rmPing(); }catch(e){} }
   });
 }
+
+/* =====================================================================
+   v17 — الستريك وكرت الأسبوع اللي يتشارك
+   الستريك بيعد أيام ورا بعض: اليوم بيتحسب أول ما الطالب يعلّم على
+   حاجة خلصها. كله على التليفون، من غير سيرفر ومن غير أي حساب.
+   لما يوم يفوت بيرجع واحد بهدوء، من غير رسالة لوم ومن غير مودال.
+   ===================================================================== */
+function streakState(){
+  if(!S.streak || typeof S.streak !== 'object') S.streak = { n:0, last:'' };
+  if(typeof S.streak.n !== 'number' || !isFinite(S.streak.n) || S.streak.n < 0) S.streak.n = 0;
+  if(typeof S.streak.last !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(S.streak.last)) S.streak.last = '';
+  return S.streak;
+}
+/* بتتنادى مع أول علامة في اليوم — لو اليوم محسوب خلاص، مبتعملش حاجة */
+function streakTouch(){
+  var st = streakState(), t = todayYmd();
+  if(st.last === t) return false;
+  var gap = st.last ? diffDays(st.last, t) : 0;
+  st.n = (gap === 1 && st.n > 0) ? (st.n + 1) : 1;
+  st.last = t;
+  save();
+  return true;
+}
+/* اللي بيتعرض: لو فات يوم كامل، بيرجع صفر بهدوء وخلاص */
+function streakLive(){
+  var st = streakState(), t = todayYmd();
+  if(!st.last) return st;
+  var gap = diffDays(st.last, t);
+  if((gap > 1 || gap < 0) && st.n){ st.n = 0; save(); }
+  return st;
+}
+function streakDays(){
+  var st = streakLive(), t = todayYmd();
+  var n = Math.floor(Number(st.n));
+  if(!isFinite(n) || n < 2) return 0;
+  if(typeof st.last !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(st.last)) return 0;
+  var gap = diffDays(st.last, t);
+  if(gap < 0 || gap > 1) return 0;
+  return n;
+}
+function streakWord(n){
+  if(n === 2) return 'يومين ورا بعض';
+  if(n >= 3 && n <= 10) return 'أيام ورا بعض';
+  return 'يوم ورا بعض';
+}
+/* سطر واحد صغير تحت عنوان اليوم — ومش بيظهر غير من يومين ورا بعض */
+function streakRow(){
+  var n = streakDays();
+  if(!(n >= 2)) return '';   /* مفيش سطر قبل يومين ورا بعض، ولا بعد أي تصفير */
+  return '<div class="stk' + (n >= 7 ? ' hot' : '') + '">'+
+    '<span class="stk-fire" aria-hidden="true">🔥</span>'+
+    '<span class="stk-n">' + String(n) + '</span>'+
+    '<span class="stk-t">' + streakWord(n) + '</span>'+
+  '</div>';
+}
+
+/* ---------- كرت الأسبوع: صورة ١٠٨٠×١٣٥٠ تنزل زي صورة الجدول ---------- */
+var CARD_W = 1080, CARD_H = 1350;
+var CARD_FONT = '"Noto Sans Arabic","SF Arabic","Segoe UI",Tahoma,Arial,sans-serif';
+function weekStats(){
+  var days = weekDays(), lessons = 0, done = 0, study = 0;
+  days.forEach(function(d){
+    lessons += lessonsFor(d).length + onlineFor(d).length;
+    var c = weekDayCounts(d);
+    done += c.done;
+    if(c.done > 0) study++;
+  });
+  return { lessons:lessons, done:done, days:study, streak:streakDays() };
+}
+function cardFont(g, w, size){ g.font = w + ' ' + size + 'px ' + CARD_FONT; }
+function cardFit(g, txt, maxW, w, size){
+  var s = size;
+  cardFont(g, w, s);
+  while(s > 18 && g.measureText(txt).width > maxW){ s -= 2; cardFont(g, w, s); }
+  return s;
+}
+function cardRound(g, x, y, w, h, r){
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+function shareCardCanvas(){
+  var D = weekStats(), days = weekDays();
+  var W = CARD_W, H = CARD_H, P = 84;
+  var cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  var g = cv.getContext('2d');
+
+  var bg = g.createLinearGradient(0, 0, W * 0.4, H);
+  bg.addColorStop(0, '#12a074');
+  bg.addColorStop(0.55, '#0b7b58');
+  bg.addColorStop(1, '#05432f');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+
+  g.save();
+  g.globalAlpha = 0.06; g.fillStyle = '#ffffff';
+  g.beginPath(); g.arc(W - 60, 130, 320, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(60, H - 40, 280, 0, Math.PI * 2); g.fill();
+  g.restore();
+
+  g.direction = 'rtl'; g.textBaseline = 'alphabetic';
+
+  /* الهيدر */
+  cardFont(g, 800, 62); g.fillStyle = '#ffffff'; g.textAlign = 'right';
+  g.fillText('خطة', W - P, P + 62);
+  cardFont(g, 500, 27); g.fillStyle = 'rgba(255,255,255,.74)'; g.textAlign = 'left';
+  g.fillText('من ' + ar(fmtDayShort(days[0])) + ' لـ ' + ar(fmtDayShort(days[6])), P, P + 58);
+
+  g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(P, P + 104); g.lineTo(W - P, P + 104); g.stroke();
+
+  /* الاسم */
+  g.textAlign = 'right';
+  cardFont(g, 500, 30); g.fillStyle = 'rgba(255,255,255,.62)';
+  g.fillText('أسبوعك في أرقام', W - P, 272);
+
+  var nm = (S.account && S.account.name) ? String(S.account.name).trim() : '';
+  if(!nm) nm = 'طالب ثانوية عامة';
+  var nsz = cardFit(g, nm, W - P * 2, 800, 88);
+  g.fillStyle = '#ffffff';
+  g.fillText(nm, W - P, 372 + (nsz - 88) * 0.2);
+
+  g.fillStyle = 'rgba(255,255,255,.55)';
+  cardRound(g, W - P - 132, 400, 132, 7, 3.5); g.fill();
+
+  /* الأرقام التلاتة */
+  var stats = [
+    { n:D.done,    l1:'مهمة',  l2:'خلصتها' },
+    { n:D.days,    l1:'يوم',   l2:'مذاكرة' },
+    { n:D.lessons, l1:'حصة',   l2:'في الأسبوع' }
+  ];
+  var colW = (W - P * 2) / 3;
+  var centers = [W - P - colW / 2, W / 2, P + colW / 2];
+  stats.forEach(function(st, i){
+    var num = st.n ? ar(String(st.n)) : '—';
+    var s = cardFit(g, num, colW - 46, 800, st.n ? 132 : 104);
+    g.fillStyle = '#ffffff'; g.textAlign = 'center';
+    cardFont(g, 800, s);
+    g.fillText(num, centers[i], 660);
+    g.fillStyle = 'rgba(255,255,255,.72)';
+    cardFont(g, 600, 29);
+    g.fillText(st.l1, centers[i], 714);
+    g.fillText(st.l2, centers[i], 754);
+  });
+  g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2;
+  [P + colW, P + colW * 2].forEach(function(x){
+    g.beginPath(); g.moveTo(x, 572); g.lineTo(x, 776); g.stroke();
+  });
+
+  /* الستريك لو من يومين ورا بعض */
+  var cy = 945;
+  if(D.streak >= 2){
+    var txt = '🔥 ' + ar(String(D.streak)) + ' ' + streakWord(D.streak);
+    cardFont(g, 700, 40);
+    var tw = g.measureText(txt).width, pw = tw + 104, ph = 96;
+    var px = (W - pw) / 2, py = cy - ph / 2;
+    g.fillStyle = 'rgba(255,255,255,.14)';
+    cardRound(g, px, py, pw, ph, ph / 2); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#ffffff'; g.textAlign = 'center';
+    cardFont(g, 700, 40);
+    g.fillText(txt, W / 2, cy + 14);
+  }else{
+    cardFont(g, 500, 32); g.fillStyle = 'rgba(255,255,255,.66)'; g.textAlign = 'center';
+    g.fillText('واحد ورا التاني، والفرق بيبان', W / 2, cy + 11);
+  }
+
+  /* الفوتر */
+  g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(P, H - 220); g.lineTo(W - P, H - 220); g.stroke();
+  g.textAlign = 'right'; g.fillStyle = '#ffffff';
+  cardFont(g, 800, 40); g.fillText('خطة', W - P, H - 140);
+  cardFont(g, 500, 26); g.fillStyle = 'rgba(255,255,255,.62)';
+  g.fillText('دليلك في الثانوية العامة', W - P, H - 92);
+  g.save();
+  g.direction = 'ltr'; g.textAlign = 'left';
+  cardFont(g, 500, 26); g.fillStyle = 'rgba(255,255,255,.62)';
+  g.fillText('khitta-app.github.io/Khitta', P, H - 140);
+  g.restore();
+
+  return cv;
+}
+function shareWeekCard(){
+  try{
+    var cv = shareCardCanvas();
+    var bin = atob(cv.toDataURL('image/png').split(',')[1]), n = bin.length, u = new Uint8Array(n);
+    for(var i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
+    saveFile(new Blob([u], { type:'image/png' }), 'خطة-أسبوعي.png');
+    toast('الكارت نزل — ابعته لأصحابك');
+  }catch(err){
+    toast('مش عارف أعمل الكارت هنا. جرب تاني.');
+  }
+}
+document.addEventListener('click', function(e){
+  var el = e.target.closest('[data-act]');
+  if(!el) return;
+  if(el.getAttribute('data-act') === 'shareweek') shareWeekCard();
+});
 
 </script>
 </body>
