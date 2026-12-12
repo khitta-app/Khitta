@@ -3953,6 +3953,7 @@ document.addEventListener('click', function(e){
   if(act === 'acctmode'){ acctMode = el.getAttribute('data-k'); render(); window.scrollTo(0,0); return; }
   if(act === 'signout'){
     var whoOut = S.account ? S.account.name : '';
+    try{ khPushDisable(); }catch(e){}
     try{ if(whoOut) logAdd(whoOut, 'خرج من الحساب'); }catch(e){}
     stashProfile();
     S.account = null;
