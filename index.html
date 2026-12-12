@@ -1706,7 +1706,7 @@ function header(){
     : (t === 'subjects' ? 'موادك، ويومك، وصلاتك'
     : (t === 'room' ? 'مذاكرة مع أصحابك' : 'دليلك الكامل في رحلة الثانوية العامة'));
   return '<header class="top"><div class="wrap top-in">'+
-      '<div class="logo">خ</div>'+
+      '<div class="logo" data-act="ownertap">خ</div>'+
       '<div style="flex:1;min-width:0"><h1>'+title+'</h1><div class="hsub">'+sub+'</div></div>'+
     '</div></header>';
 }
@@ -1724,7 +1724,7 @@ function nav(){
 function welcomeView(){
   return '<div class="wrap">'+
     '<div class="hero-w">'+
-      '<div class="logo">خ</div>'+
+      '<div class="logo" data-act="ownertap">خ</div>'+
       '<h2>خطة</h2>'+
       '<div class="tagline">دليلك الكامل في رحلة الثانوية العامة</div>'+
       '<p>مش جدول تاني تحاول تلتزم بيه.<br/>التطبيق يبني يومك حوالين صلاتك ونومك، ولو فاتك بلوك بيعيد ترتيب الباقي بدل ما يحسبها عليك.</p>'+
@@ -3951,6 +3951,17 @@ document.addEventListener('click', function(e){
   }
   if(act === 'backapp'){ accountMode = false; sessionMode = false; S.justOut = false; save(); render(); return; }
   if(act === 'acctmode'){ acctMode = el.getAttribute('data-k'); render(); window.scrollTo(0,0); return; }
+  if(act === 'ownertap'){
+    ownerTapCount++;
+    if(ownerTapCount >= 7){
+      ownerTapCount = 0;
+      var onNow = !ownerShownNow();
+      try{ localStorage.setItem('khOwner', onNow ? '1' : '0'); }catch(e){}
+      render(); window.scrollTo(0,0);
+      toast(onNow ? 'لوحة المالك ظهرت' : 'لوحة المالك اتخفت');
+    }
+    return;
+  }
   if(act === 'signout'){
     var whoOut = S.account ? S.account.name : '';
     try{ khPushDisable(); }catch(e){}
@@ -4404,7 +4415,7 @@ function header(){
   else if(t === 'settings'){ title = 'إعداداتك'; sub = 'نومك ومدينتك'; back = true; }
   else if(t === 'room'){ title = 'مع أصحابك'; sub = 'مذاكرة جماعية'; back = true; }
   return '<header class="top"><div class="wrap top-in">'+
-      '<div class="logo">خ</div>'+
+      '<div class="logo" data-act="ownertap">خ</div>'+
       '<div style="flex:1;min-width:0"><h1>'+title+'</h1><div class="hsub">'+sub+'</div></div>'+
       (back ? '<button class="mbtn" data-act="go" data-tab="'+(t==='more'?'today':'more')+'">رجوع</button>'
             : '<button class="mbtn" data-act="go" data-tab="more">'+ICON.menu+' المزيد</button>')+
@@ -4416,7 +4427,7 @@ function nav(){ return ''; }
 function welcomeView(){
   return '<div class="wrap">'+
     '<div class="hero-w">'+
-      '<div class="logo">خ</div>'+
+      '<div class="logo" data-act="ownertap">خ</div>'+
       '<h2>خطة</h2>'+
       '<div class="tagline">دليلك الكامل في رحلة الثانوية العامة</div>'+
       '<p>بتقوللي موادك ومواعيد دروسك ونومك.<br/>وأنا أبني يومك، وأقولك تعمل إيه دلوقتي بس.</p>'+
@@ -4875,6 +4886,8 @@ function ownerUsersBlock(){
     : '';
   return '<div class="ownlist">' + rows + '</div>' + more;
 }
+var ownerTapCount = 0;
+function ownerShownNow(){ try{ return localStorage.getItem('khOwner') === '1'; }catch(e){ return false; } }
 function ownerPanel(){
   if(!ownerUI.open){
     return '<div class="fl" style="margin-top:0">كلمة سر المالك</div>'+
@@ -4945,8 +4958,8 @@ function settingsView(){
       '<button class="btn btn-block" data-act="reset" style="color:var(--warn);margin-top:10px">امسح كل حاجة وابدأ من الأول</button>'+
       (storageOK?'':'<div class="foot-note">المتصفح مش بيسمح بالحفظ.</div>')+
     '</div>'+
-    '<div class="mgroup">لوحة المالك</div>'+
-    '<div class="card">'+ownerPanel()+'</div>'+
+(ownerShownNow() ? '<div class="mgroup">لوحة المالك</div>'+
+    '<div class="card">'+ownerPanel()+'</div>' : '')+
     '<div class="mgroup">نسخة احتياطية</div>'+
     '<div class="card">'+backupPanel()+'</div>'+
   '</div>';
@@ -5253,7 +5266,7 @@ function header(){
   else if(t === 'room'){ title = 'مع أصحابك'; sub = 'مذاكرة جماعية'; }
   return '<header class="top">'+
       '<div class="wrap top-in">'+
-        '<div class="logo">خ</div>'+
+        '<div class="logo" data-act="ownertap">خ</div>'+
         '<div style="flex:1;min-width:0"><h1>'+title+'</h1><div class="hsub">'+sub+'</div></div>'+
         (back ? '<button class="mbtn" data-act="go" data-tab="more">رجوع</button>' : '')+
       '</div>'+
