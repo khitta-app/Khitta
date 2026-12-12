@@ -1001,34 +1001,19 @@ function sbWriteProfile(accId, tok){
 }
 function sbProvision(accId){
   accId = accId || (S.account && S.account.id);
-  if(!accId || !sbTrackFor(accId) || !sbSubjectsFor(accId)) return Promise.resolve(null);
-  if(sbBusy[accId]) return sbBusy[accId];
+  if(!accId) return Promise.resolve(null);
+  var acc = sbAcct(accId);
+  if(!acc || !acc.sb){ sbStatus.state = 'noaccount'; sbStatus.err = ''; return Promise.resolve(null); }
   if(!navigator.onLine){
     sbStatus.state = 'offline'; sbStatus.err = 'مفيش نت دلوقتي.'; sbStatus.at = Date.now();
     return Promise.resolve(null);
   }
-  var stored = sbTokens(accId);
-  var first;
-  if(stored && stored.rt){
-    first = sbSession(accId);
-  } else if(stored && stored.uid && sbSignedBefore(accId)){
-    /* الحساب ده عمل مستخدم قبل كده — مش بنعمل واحد تاني */
-    sbStatus.state = 'error'; sbStatus.err = 'الحساب متسجل بالفعل — بنحاول نرجع الاتصال.'; sbStatus.at = Date.now();
-    return Promise.resolve(null);
-  } else if(sbSignedBefore(accId)){
-    sbStatus.state = 'error'; sbStatus.err = 'الحساب ده اتعمل قبل كده على التليفون ده — مش بنعمل حساب جديد.'; sbStatus.at = Date.now();
-    return Promise.resolve(null);
-  } else if(sbAdoptTokens(accId)){
-    first = sbSession(accId);
-  } else {
-    first = sbFetch('/auth/v1/signup', { method:'POST', body:{ data:{ app:'khitta' } } })
-      .then(function(s){ sbMarkSigned(accId); return sbSaveTokens(accId, s); });
-  }
-  var job = first.then(function(tok){
-    if(!tok || !tok.uid) return null;
+  if(sbBusy[accId]) return sbBusy[accId];
+  var job = sbSession(accId).then(function(tok){
+    if(!tok || !tok.at) throw new Error('محتاج تدخل بالإيميل تاني.');
     return sbWriteProfile(accId, tok).catch(function(){ return false; }).then(function(){ return tok; });
   }).then(function(tok){
-    if(tok){ sbStatus.state = 'ok'; sbStatus.err = ''; sbStatus.at = Date.now(); }
+    sbStatus.state = 'ok'; sbStatus.err = ''; sbStatus.at = Date.now();
     return tok;
   }).catch(function(e){
     sbStatus.state = 'error'; sbStatus.err = sbErrText(e); sbStatus.at = Date.now();
@@ -3295,65 +3280,262 @@ function resetProfile(data){
 function stashProfile(){ if(S.account && S.account.id){ S.vault[S.account.id] = profileSnapshot(); } }
 function needsWelcome(){ return !S.onboarded && !(S.accounts||[]).length && !Object.keys(S.vault||{}).length; }
 
+/* ===== v14: حسابات حقيقية — إيميل وباسورد على Supabase Auth ===== */
+var sbAuthBusy = false, sbAuthErr = '', acctNote = '';
+var pendingAttach = null, recoveryMode = false, recoveryTok = '', legacyPick = '';
+var forgotStep = 'email';
+
+function sbAuthMsg(e){
+  var d = (e && e.data) || {};
+  var m = String(d.error_description || d.msg || d.message || (e && e.message) || '');
+  if(/invalid login credentials/i.test(m)) return 'الإيميل أو كلمة السر مش مظبوط.';
+  if(/email not confirmed/i.test(m)) return 'لازم تأكد إيميلك الأول — افتح الرسالة اللي وصلك.';
+  if(/user already registered/i.test(m)) return 'الإيميل ده معمول بيه حساب — ادخل بيه.';
+  if(/password should be at least/i.test(m)) return 'كلمة السر قصيرة — ٦ حروف على الأقل.';
+  if(/unable to validate email|invalid format|invalid email/i.test(m)) return 'اكتب إيميل صح.';
+  if(/for security purposes|rate limit|too many|only request this after/i.test(m) || (e && e.status === 429)) return 'محاولات كتير — استنى دقيقة وجرب تاني.';
+  if(/signups? not allowed|signup is disabled/i.test(m)) return 'التسجيل مقفول دلوقتي في إعدادات Supabase.';
+  if(/email address not authorized/i.test(m)) return 'الإيميل ده مش مسموح في إعدادات Supabase.';
+  if(/failed to fetch|networkerror|load failed|fetch failed/i.test(m)) return 'مش قادر أوصل للسيرفر — اتأكد من النت وجرب تاني.';
+  if(!navigator.onLine) return 'مفيش نت دلوقتي.';
+  return m || 'حصلت مشكلة — جرب تاني.';
+}
+function sbAuthCall(path, body, tok, method){
+  var headers = { 'Content-Type':'application/json' };
+  if(tok) headers['Authorization'] = 'Bearer ' + tok;
+  return sbFetch(path, { method: method || 'POST', headers: headers, body: body });
+}
+function sbAuthSess(d){
+  if(d && d.access_token) return d;
+  if(d && d.session && d.session.access_token) return d.session;
+  return null;
+}
+function sbAuthUser(d){ return (d && d.user) ? d.user : ((d && d.id) ? d : null); }
+function sbAccById(id){
+  var arr = S.accounts || [];
+  for(var i=0;i<arr.length;i++){ if(String(arr[i].id) === String(id)) return arr[i]; }
+  return null;
+}
+function sbIsSb(acc){ return !!(acc && acc.sb); }
+function sbAccUpsert(user, extra){
+  var id = String(user.id), acc = sbAccById(id);
+  var meta = user.user_metadata || {};
+  var nm = normName((extra && extra.name) || meta.name || (acc && acc.name) || '');
+  if(!acc){
+    acc = { id:id, name:nm, email:(user.email||''), phone:(meta.phone||(extra&&extra.phone)||''),
+            at:Date.now(), joinedAt:Date.now(), sb:true };
+    S.accounts = (S.accounts || []).concat([acc]);
+  } else {
+    if(nm) acc.name = nm;
+    if(user.email) acc.email = user.email;
+    if(meta.phone || (extra && extra.phone)) acc.phone = meta.phone || extra.phone;
+    acc.sb = true;
+  }
+  return acc;
+}
+function sbLocalData(){
+  return !!(S.onboarded || (S.subjects||[]).length || (S.lessons||[]).length ||
+            (S.tasks||[]).length || (S.homework||[]).length);
+}
+function sbLegacyKeys(){
+  var out = [];
+  Object.keys(S.vault || {}).forEach(function(k){
+    var a = sbAccById(k);
+    if(!a || !a.sb) out.push(k);
+  });
+  return out;
+}
+function sbAttachSource(){
+  if(sbLocalData()) return { live:true };
+  var keys = sbLegacyKeys();
+  if(!keys.length) return null;
+  var best = null, at = -1;
+  keys.forEach(function(k){
+    var a = sbAccById(k);
+    var t = (a && (a.at || a.joinedAt)) || 0;
+    if(t >= at){ at = t; best = k; }
+  });
+  return best ? { live:false, key:best } : null;
+}
+function sbProfileRestore(accId){
+  var acc = sbAccById(accId);
+  if(!acc || !acc.sb) return Promise.resolve(false);
+  return sbSession(accId).then(function(tok){
+    if(!tok || !tok.at) return false;
+    return sbFetch('/rest/v1/profiles?user_id=eq.' + encodeURIComponent(tok.uid) + '&select=name,track,subjects',
+      { headers:{ 'Authorization':'Bearer ' + tok.at } }).then(function(rows){
+        var p = (rows && rows[0]) || null;
+        if(!p) return false;
+        var ch = false;
+        if(!normName(S.track || '') && p.track){ S.track = String(p.track); ch = true; }
+        if(!(S.subjects || []).length && p.subjects){
+          var names = String(p.subjects).split(',').map(function(x){ return normName(x); })
+            .filter(function(x){ return x; });
+          if(names.length){
+            S.subjects = names.map(function(n){ return { id:uid(), name:n }; });
+            ch = true;
+          }
+        }
+        if(ch){ save(); render(); }
+        return ch;
+      });
+  }).catch(function(){ return false; });
+}
+function sbEnter(acc){
+  var id = String(acc.id);
+  S.justOut = false;
+  sbAuthBusy = false; sbAuthErr = ''; acctNote = ''; forgotMode = false; legacyPick = '';
+  accountMode = false; acctMode = '';
+  var v = (S.vault || {})[id];
+  if(v){
+    S.account = acc;
+    resetProfile(v);
+    ensureGroup(); logAdd(acc.name, 'دخل للحساب'); save();
+    if(!S.onboarded) setupMode = true;
+    render(); window.scrollTo(0,0);
+    toast('أهلاً ' + String(acc.name || '').split(' ')[0]);
+    sbProvision(id);
+    return;
+  }
+  var src = sbAttachSource();
+  if(src){ pendingAttach = acc; save(); render(); window.scrollTo(0,0); return; }
+  S.account = acc;
+  resetProfile(null);
+  ensureGroup(); logAdd(acc.name, 'دخل للحساب'); save();
+  setupMode = true;
+  render(); window.scrollTo(0,0);
+  toast('أهلاً ' + String(acc.name || '').split(' ')[0]);
+  sbProvision(id);
+  sbProfileRestore(id);
+}
+
 /* ---------- account screen ---------- */
 var accountMode = false;
 var acctMode = '';
 var forgotMode = false;
 function acctTab(){ return acctMode || ((S.accounts && S.accounts.length) ? 'in' : 'up'); }
+function legacyBlock(list){
+  var rows = list.map(function(a){
+    var open = legacyPick === a.id;
+    return '<div style="margin-top:8px">'+
+      '<button class="btn btn-ghost btn-block" style="min-height:44px" data-act="legacyopen" data-id="'+esc(a.id)+'">'+esc(a.name)+'</button>'+
+      (open ? '<input class="fin" id="inOldPass" type="password" placeholder="كلمة السر القديمة" autocomplete="current-password"/>'+
+        '<button class="btn btn-primary btn-block" style="margin-top:8px" data-act="legacyin" data-id="'+esc(a.id)+'">افتح الحساب</button>' : '')+
+    '</div>';
+  }).join('');
+  return '<div class="card" style="margin-top:12px">'+
+    '<div class="fl" style="margin-top:0">حسابات قديمة على التليفون ده</div>'+
+    '<div class="foot-note" style="text-align:right">اتعملت قبل ما نربط بالإيميل. بياناتها لسه موجودة، وتفتحها بكلمة السر القديمة.</div>'+
+    rows+'</div>';
+}
 function accountView(){
   if(S.account) return signedInView();
   var isIn = acctTab() === 'in';
+  var legacy = (S.accounts || []).filter(function(a){ return a && !a.sb && a.hash; });
+  var codeStep = !!(forgotMode && forgotStep === 'code');
+  var head = forgotMode
+    ? '<h2>' + (codeStep ? 'كلمة سر جديدة' : 'نسيت كلمة السر') + '</h2>'
+    : '<h2>' + (isIn ? 'ادخل لحسابك' : 'اعمل حسابك') + '</h2>';
+  var lead = forgotMode
+    ? '<p>' + (codeStep ? 'بعتنا كود ٦ أرقام على إيميلك. اكتبه هنا، وحدّد كلمة السر الجديدة.'
+                        : 'اكتب إيميلك، وهنبعتلك كود ٦ أرقام تغيّر بيه كلمة السر.') + '</p>'
+    : '<p>' + (isIn ? 'إيميلك وكلمة السر. حسابك على السيرفر — تدخل بيه من أي تليفون.'
+                    : 'اسمك وإيميلك وكلمة سر من اختيارك. الحساب بيبقى على السيرفر، فيرجع لك على أي تليفون.') + '<br/>' +
+      '<span class="small">متكتبش كلمة سر بتستخدمها في حاجة تانية.</span></p>';
+  var fields;
+  if(codeStep){
+    fields =
+      '<label class="fl" style="margin-top:0">كود التحقق</label>'+
+      '<input class="fin" id="recCode" type="text" inputmode="numeric" maxlength="6" dir="ltr" style="text-align:center;letter-spacing:.35em;font-size:20px;font-weight:700" placeholder="000000" autocomplete="one-time-code"/>'+
+      '<label class="fl">كلمة السر الجديدة</label>'+
+      '<input class="fin" id="recP1" type="password" placeholder="٦ حروف على الأقل" autocomplete="new-password"/>'+
+      '<label class="fl">اكتبها تاني</label>'+
+      '<input class="fin" id="recP2" type="password" placeholder="اكتبها تاني" autocomplete="new-password"/>';
+  } else {
+    fields =
+      (!isIn ? '<label class="fl" style="margin-top:0">اسمك</label>'+
+        '<input class="fin" id="inName" value="'+esc(S.lastName || '')+'" placeholder="مثال: معاذ محمد سيد" autocomplete="name"/>' : '')+
+      '<label class="fl"'+(isIn?' style="margin-top:0"':'')+'>الإيميل</label>'+
+      '<input class="fin" id="inEmail" type="email" inputmode="email" dir="ltr" style="text-align:left" placeholder="name@example.com" autocomplete="email"/>'+
+      (!isIn ? '<label class="fl">رقم الموبايل <span class="small">(اختياري)</span></label>'+
+        '<input class="fin" id="inPhone" type="tel" inputmode="tel" dir="ltr" style="text-align:left" placeholder="01xxxxxxxxx" autocomplete="tel"/>' : '')+
+      (forgotMode ? '' :
+        '<label class="fl">كلمة السر</label>'+
+        '<input class="fin" id="inPass" type="password" placeholder="٦ حروف على الأقل" autocomplete="'+(isIn?'current-password':'new-password')+'"/>')+
+      (!isIn && !forgotMode ? '<label class="fl">تأكيد كلمة السر</label>'+
+        '<input class="fin" id="inPass2" type="password" placeholder="اكتبها تاني" autocomplete="new-password"/>' : '');
+  }
+  var act2 = forgotMode ? (codeStep ? 'recsave' : 'forgot') : (isIn ? 'signin' : 'signup');
+  var label = sbAuthBusy ? 'لحظة…'
+    : (forgotMode ? (codeStep ? 'غيّر كلمة السر' : 'ابعتلي الكود') : (isIn ? 'ادخل' : 'اعمل حسابي'));
   return '<div class="wrap">'+
     '<div class="hero-w" style="padding-top:24px"><div class="logo">خ</div>'+
-      '<h2>'+(isIn?'ادخل لحسابك':'اعمل حسابك')+'</h2>'+
-      '<p>'+(isIn?'نفس الاسم ونفس كلمة السر اللي اخترتها.':'اسمك — عربي أو إنجليزي — وكلمة سر من اختيارك. مفيش أكواد.' )+'<br/>'+
-      '<span class="small">حسابك بيتعمل على السيرفر، ويومك بيتحفظ على تليفونك. متكتبش كلمة سر بتستخدمها في حاجة تانية.</span></p>'+
+      head + lead +
     '</div>'+
-    '<div class="segbar" style="margin-bottom:12px">'+
-      '<button class="seg'+(isIn?' on':'')+'" data-act="acctmode" data-k="in">دخول</button>'+
-      '<button class="seg'+(!isIn?' on':'')+'" data-act="acctmode" data-k="up">حساب جديد</button>'+
-    '</div>'+
+    (forgotMode ? '' :
+      '<div class="segbar" style="margin-bottom:12px">'+
+        '<button class="seg'+(isIn?' on':'')+'" data-act="acctmode" data-k="in">دخول</button>'+
+        '<button class="seg'+(!isIn?' on':'')+'" data-act="acctmode" data-k="up">حساب جديد</button>'+
+      '</div>')+
     '<div class="card">'+
-      '<label class="fl" style="margin-top:0">اسمك</label>'+
-      '<input class="fin" id="inName" value="'+esc(S.lastName || '')+'" placeholder="مثال: معاذ محمد سيد" autocomplete="name"/>'+
-      '<label class="fl">كلمة السر</label>'+
-      '<input class="fin" id="inPass" type="password" placeholder="٤ حروف على الأقل" autocomplete="'+(isIn?'current-password':'new-password')+'"/>'+
-      (isIn ? '' :
-        '<label class="fl">تأكيد كلمة السر</label>'+
-        '<input class="fin" id="inPass2" type="password" placeholder="اكتبها تاني" autocomplete="new-password"/>')+
-      '<button class="btn btn-primary btn-block" style="margin-top:16px" data-act="'+(isIn?'signin':'signup')+'">'+(isIn?'ادخل':'اعمل حسابي')+'</button>'+
-      (isIn && !forgotMode ? '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="forgot">نسيت كلمة السر</button>' : '')+
-      (isIn && forgotMode ? '<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">'+
-        '<label class="fl" style="margin-top:0">كلمة سر جديدة</label>'+
-        '<input class="fin" id="inNew1" type="password" placeholder="٤ حروف على الأقل" autocomplete="new-password"/>'+
-        '<label class="fl">اكتبها تاني</label>'+
-        '<input class="fin" id="inNew2" type="password" placeholder="اكتبها تاني" autocomplete="new-password"/>'+
-        '<button class="btn btn-primary btn-block" style="margin-top:12px" data-act="setpass">غيّر كلمة السر</button>'+
-        '<div class="foot-note" style="text-align:right">بياناتك هتفضل زي ما هي.</div>'+
-      '</div>' : '')+
+      fields +
+      '<button class="btn btn-primary btn-block" style="margin-top:16px" data-act="'+act2+'"'+(sbAuthBusy?' disabled':'')+'>'+label+'</button>'+
+      (isIn && !forgotMode ? '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="forgotmode">نسيت كلمة السر</button>' : '')+
+      (forgotMode ? '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="forgotback">'+(codeStep?'ابعتلي كود تاني':'رجوع للدخول')+'</button>' : '')+
+      (acctNote ? '<div class="foot-note" style="text-align:right;margin-top:10px">'+esc(acctNote)+'</div>' : '')+
+      (sbAuthErr ? '<div class="foot-note" style="text-align:right;color:var(--warn)">'+esc(sbAuthErr)+'</div>' : '')+
     '</div>'+
-    (isIn && S.justOut ? '<div class="note" style="margin-top:12px"><span class="grow">خرجت من حسابك. بياناتك زي ما هي — ادخل بنفس الاسم وكلمة السر وترجع تلاقي كل حاجة.</span></div>' : '')+
-    '<div class="foot-note">'+(isIn?'الدخول بنفس الاسم ونفس كلمة السر، على نفس التليفون.':'من غير حساب، الشلة والمجموعة هيقفلوا لحد ما تعمل واحد.')+'</div>'+
+    (forgotMode && codeStep ? '<div class="note" style="margin-top:12px"><span class="grow">الكود بيوصل من Supabase على إيميلك. لو مفيش رسالة، بص في السبام، أو ابعت كود تاني.</span></div>' : '')+
+    (isIn && !forgotMode && S.justOut ? '<div class="note" style="margin-top:12px"><span class="grow">خرجت من حسابك. ادخل بنفس الإيميل وكلمة السر وترجع تلاقي كل حاجة.</span></div>' : '')+
+    (isIn && !forgotMode && legacy.length ? legacyBlock(legacy) : '')+
+    '<div class="foot-note">'+(isIn?'نفس الإيميل ونفس كلمة السر، من أي تليفون.':'من غير حساب، الشلة والمجموعة هيقفلوا لحد ما تعمل واحد.')+'</div>'+
   '</div>';
 }
 function signedInView(){
   return '<div class="wrap">'+
     '<div class="hero-w" style="padding-top:24px"><div class="logo">خ</div>'+
-      '<h2>إنت داخل</h2><p>حسابك محفوظ على التليفون ده.</p></div>'+
+      '<h2>إنت داخل</h2><p>حسابك على السيرفر — تدخل بيه من أي تليفون.</p></div>'+
     '<div class="card" style="display:flex;align-items:center;gap:12px">'+
-      '<span class="av me">'+esc(S.account.name.charAt(0))+'</span>'+
-      '<div style="flex:1;min-width:0"><div class="fname">'+esc(S.account.name)+' <span class="simtag">تجريبي</span></div>'+
-      '<div class="fst">بكلمة السر اللي اخترتها</div></div>'+
+      '<span class="av me">'+esc((S.account.name||'?').charAt(0))+'</span>'+
+      '<div style="flex:1;min-width:0"><div class="fname">'+esc(S.account.name)+'</div>'+
+      '<div class="fst" dir="ltr" style="text-align:right">'+esc(S.account.email || '')+'</div></div>'+
     '</div>'+
     (S.onboarded ? '' : '<button class="btn btn-primary btn-block" style="margin-top:14px" data-act="backapp">رجوع للتطبيق</button>')+
     '<button class="btn btn-block" data-act="signout" style="margin-top:10px;color:var(--muted);font-weight:600">تسجيل خروج</button>'+
-    '<div class="foot-note">لو خرجت، بياناتك بتفضل على التليفون، وبترجع بنفس الاسم وكلمة السر.</div>'+
+    '<div class="foot-note">لو خرجت، بياناتك بتفضل على التليفون، وبترجع بنفس الإيميل وكلمة السر.</div>'+
   '</div>';
 }
-
+function attachView(){
+  var a = pendingAttach || {};
+  return '<div class="wrap">'+
+    '<div class="hero-w" style="padding-top:24px"><div class="logo">خ</div>'+
+      '<h2>بيانات على التليفون ده</h2>'+
+      '<p>فيه بيانات محفوظة على التليفون ده (موادك ودروسك ويومك).<br/>تحب تفتحها جوه حسابك الجديد؟</p></div>'+
+    '<button class="btn btn-primary btn-block" data-act="attachyes">اربطها بالحساب</button>'+
+    '<button class="btn btn-ghost btn-block" style="margin-top:10px" data-act="attachno">لأ، ابدأ من الأول</button>'+
+    '<div class="foot-note">لو ربطتها، هتفضل على التليفون ده زي ما هي — الحساب بس هو اللي بيدخل عليها. لو ما ربطتهاش، البيانات القديمة بتفضل محفوظة على التليفون.</div>'+
+    '<div class="foot-note" dir="ltr" style="text-align:right">'+esc(a.email || '')+'</div>'+
+  '</div>';
+}
+function recoveryView(){
+  return '<div class="wrap">'+
+    '<div class="hero-w" style="padding-top:24px"><div class="logo">خ</div>'+
+      '<h2>كلمة سر جديدة</h2><p>اكتب كلمة السر الجديدة مرتين.</p></div>'+
+    '<div class="card">'+
+      '<label class="fl" style="margin-top:0">كلمة السر الجديدة</label>'+
+      '<input class="fin" id="recP1" type="password" placeholder="٦ حروف على الأقل" autocomplete="new-password"/>'+
+      '<label class="fl">اكتبها تاني</label>'+
+      '<input class="fin" id="recP2" type="password" placeholder="اكتبها تاني" autocomplete="new-password"/>'+
+      '<button class="btn btn-primary btn-block" style="margin-top:16px" data-act="recsave"'+(sbAuthBusy?' disabled':'')+'>'+
+        (sbAuthBusy?'بنحفظ…':'احفظ كلمة السر')+'</button>'+
+      (sbAuthErr ? '<div class="foot-note" style="text-align:right;color:var(--warn)">'+esc(sbAuthErr)+'</div>' : '')+
+    '</div>'+
+    '<div class="foot-note">بياناتك هتفضل زي ما هي.</div>'+
+  '</div>';
+}
 function acctHeader(){
   return '<header class="top"><div class="wrap top-in"><div class="logo">خ</div>'+
-    '<div style="flex:1"><h1>حسابك</h1><div class="hsub">اسمك وكلمة السر</div></div>'+
+    '<div style="flex:1"><h1>حسابك</h1><div class="hsub">إيميلك وكلمة السر</div></div>'+
     ((S.onboarded && S.account) ? '<button class="btn btn-ghost" style="min-height:38px;padding:0 14px" data-act="backapp">رجوع</button>' : '')+
   '</div></header>';
 }
@@ -3372,7 +3554,7 @@ function accountCard(){
     '<div style="display:flex;align-items:center;gap:12px">'+
       '<span class="av me">'+esc(S.account.name.charAt(0))+'</span>'+
       '<div style="flex:1;min-width:0"><div class="fname">'+esc(S.account.name)+' <span class="simtag">تجريبي</span></div>'+
-      '<div class="fst">حسابك على التليفون ده</div></div>'+
+      '<div class="fst" dir="ltr" style="text-align:right">'+esc(S.account.email || '')+'</div></div>'+
       '<button class="btn btn-ghost" style="min-height:40px;padding:0 14px" data-act="newaccount">حسابي</button>'+
     '</div>'+
     '<div class="invite">'+
@@ -3980,6 +4162,7 @@ document.addEventListener('click', function(e){
   if(act === 'signout'){
     var whoOut = S.account ? S.account.name : '';
     try{ khPushDisable(); }catch(e){}
+    try{ sbSignOutNet(); }catch(e){}
     try{ if(whoOut) logAdd(whoOut, 'خرج من الحساب'); }catch(e){}
     stashProfile();
     S.account = null;
@@ -3996,53 +4179,157 @@ document.addEventListener('click', function(e){
   if(act === 'skipaccount'){
     S.account = null; accountMode = false; setupMode = true; save(); render(); window.scrollTo(0,0); return;
   }
+  if(act === 'forgotmode'){ forgotMode = true; sbAuthErr = ''; acctNote = ''; render(); window.scrollTo(0,0); return; }
+  if(act === 'forgotback'){ forgotMode = false; sbAuthErr = ''; acctNote = ''; render(); window.scrollTo(0,0); return; }
   if(act === 'signup'){
+    if(sbAuthBusy) return;
     var nm = normName((document.getElementById('inName')||{}).value || '');
+    var em = normName((document.getElementById('inEmail')||{}).value || '').toLowerCase();
+    var ph = normName((document.getElementById('inPhone')||{}).value || '').replace(/[^0-9+]/g, '');
     var ps = (document.getElementById('inPass')||{}).value || '';
     var ps2 = (document.getElementById('inPass2')||{}).value || '';
     if(nameParts(nm) < 3){ toast('اكتب اسمك الثلاثي: الاسم الأول واسم الأب واسم الجد'); return; }
-    if(!nameIsReal(nm)){ toast('لازم تكتب اسمك الحقيقي الثلاثي — الأول واسم الأب واسم الجد، من غير أرقام ولا كلمات تجريبية'); return; }
-    if(ps.length < 4){ toast('كلمة السر ٤ حروف على الأقل'); return; }
+    if(!nameIsReal(nm)){ toast('لازم تكتب اسمك الحقيقي الثلاثي — من غير أرقام ولا كلمات تجريبية'); return; }
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){ toast('اكتب إيميل صح'); return; }
+    if(ph && !/^0?1\d{9}$/.test(ph)){ toast('رقم الموبايل مش مظبوط'); return; }
+    if(ps.length < 6){ toast('كلمة السر ٦ حروف على الأقل'); return; }
     if(ps !== ps2){ toast('كلمتين السر مش زي بعض'); return; }
-    if(findAccount(nm)){ toast('الاسم ده معمول بيه حساب — ادخل بكلمة السر'); return; }
-    if(el && !el.disabled){ el.disabled = true; el.textContent = 'بنعمل حسابك…'; }
-    setTimeout(function(){ doSignupNow(nm, ps); }, 140);
-    return;
-  }
-  if(act === 'forgot'){
-    var nmF = normName((document.getElementById('inName')||{}).value || '');
-    if(!nmF){ toast('اكتب اسمك فوق الأول'); return; }
-    if(!findAccount(nmF)){ toast('مفيش حساب بالاسم ده على التليفون'); return; }
-    forgotMode = true; render(); window.scrollTo(0,0); return;
-  }
-  if(act === 'setpass'){
-    var nmG = normName((document.getElementById('inName')||{}).value || '');
-    var p1 = (document.getElementById('inNew1')||{}).value || '';
-    var p2 = (document.getElementById('inNew2')||{}).value || '';
-    var fG = findAccount(nmG);
-    if(!fG){ toast('مفيش حساب بالاسم ده على التليفون'); return; }
-    if(String(p1).length < 4){ toast('٤ حروف على الأقل'); return; }
-    if(p1 !== p2){ toast('كلمتين السر مش زي بعض'); return; }
-    fG.hash = hashPass(p1); save();
-    forgotMode = false; render(); window.scrollTo(0,0);
-    toast('كلمة السر اتغيرت — ادخل بيها');
+    sbAuthBusy = true; sbAuthErr = ''; acctNote = ''; render();
+    sbAuthCall('/auth/v1/signup', { email:em, password:ps, data:{ app:'khitta', name:nm, phone:ph } })
+      .then(function(d){
+        var sess = sbAuthSess(d), user = sbAuthUser(d);
+        if(sess && user){
+          sbSaveTokens(String(user.id), sess);
+          var acc = sbAccUpsert(user, { name:nm, phone:ph });
+          sbAuthBusy = false;
+          S.lastName = nm; save();
+          sbEnter(acc);
+          return;
+        }
+        sbAuthBusy = false; acctMode = 'in'; forgotMode = false;
+        acctNote = 'الحساب اتعمل. بعتنالك إيميل تأكيد على ' + em + ' — افتحه واضغط اللينك، وبعدها ادخل بكلمة السر.';
+        render(); window.scrollTo(0,0);
+      })
+      .catch(function(e){ sbAuthBusy = false; sbAuthErr = sbAuthMsg(e); render(); });
     return;
   }
   if(act === 'signin'){
-    var nm2 = normName((document.getElementById('inName')||{}).value || '');
+    if(sbAuthBusy) return;
+    var em2 = normName((document.getElementById('inEmail')||{}).value || '').toLowerCase();
     var ps3 = (document.getElementById('inPass')||{}).value || '';
-    var found = findAccount(nm2);
-    if(!found){ toast('مفيش حساب بالاسم ده على التليفون'); return; }
-    if(found.hash !== hashPass(ps3)){ toast('كلمة السر مش مظبوطة'); return; }
-    found.at = Date.now();
-    S.justOut = false;
-    S.account = found;
-    resetProfile(S.vault[found.id] || null);
-    ensureGroup(); logAdd(found.name, 'دخل للحساب'); save();
-    accountMode = false; acctMode = '';
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em2)){ toast('اكتب إيميلك'); return; }
+    if(!ps3){ toast('اكتب كلمة السر'); return; }
+    sbAuthBusy = true; sbAuthErr = ''; acctNote = ''; render();
+    sbAuthCall('/auth/v1/token?grant_type=password', { email:em2, password:ps3 })
+      .then(function(d){
+        var user = sbAuthUser(d);
+        if(!user || !d.access_token) throw new Error('مش قادر أدخل دلوقتي — جرب تاني.');
+        sbSaveTokens(String(user.id), d);
+        var acc = sbAccUpsert(user, {});
+        sbAuthBusy = false;
+        sbEnter(acc);
+      })
+      .catch(function(e){ sbAuthBusy = false; sbAuthErr = sbAuthMsg(e); render(); });
+    return;
+  }
+  if(act === 'forgotmode'){ forgotMode = true; forgotStep = 'email'; sbAuthErr = ''; acctNote = ''; render(); window.scrollTo(0,0); return; }
+  if(act === 'forgotback'){
+    sbAuthErr = ''; acctNote = '';
+    if(forgotMode && forgotStep === 'code'){ forgotStep = 'email'; }
+    else { forgotMode = false; }
+    render(); window.scrollTo(0,0); return;
+  }
+  if(act === 'forgot'){
+    if(sbAuthBusy) return;
+    var em3 = normName((document.getElementById('inEmail')||{}).value || '').toLowerCase();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em3)){ toast('اكتب إيميلك فوق الأول'); return; }
+    sbAuthBusy = true; sbAuthErr = ''; acctNote = ''; render();
+    sbAuthCall('/auth/v1/recover', { email: em3 })
+      .then(function(){
+        sbAuthBusy = false; forgotStep = 'code';
+        acctNote = 'بعتنالك كود على ' + em3 + '. اكتبه تحت في ٦ أرقام.';
+        render(); window.scrollTo(0,0);
+      })
+      .catch(function(e){ sbAuthBusy = false; sbAuthErr = sbAuthMsg(e); render(); });
+    return;
+  }
+  if(act === 'recsave'){
+    if(sbAuthBusy) return;
+    var em4 = normName((document.getElementById('inEmail')||{}).value || '').toLowerCase();
+    var code = String((document.getElementById('recCode')||{}).value || '').replace(/[^0-9]/g, '');
+    var r1 = (document.getElementById('recP1')||{}).value || '';
+    var r2 = (document.getElementById('recP2')||{}).value || '';
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em4)){ toast('اكتب إيميلك فوق'); return; }
+    if(code.length !== 6){ toast('الكود ٦ أرقام'); return; }
+    if(r1.length < 6){ toast('كلمة السر ٦ حروف على الأقل'); return; }
+    if(r1 !== r2){ toast('كلمتين السر مش زي بعض'); return; }
+    sbAuthBusy = true; sbAuthErr = ''; render();
+    sbAuthCall('/auth/v1/verify', { type:'recovery', email:em4, token:code })
+      .then(function(d){
+        var tok = (d && d.access_token) || (d && d.session && d.session.access_token) || '';
+        if(!tok) throw new Error('الكود مش مظبوط أو انتهت مدته.');
+        return sbAuthCall('/auth/v1/user', { password:r1 }, tok, 'PUT');
+      })
+      .then(function(){
+        sbAuthBusy = false; forgotMode = false; forgotStep = 'email';
+        accountMode = true; acctMode = 'in';
+        acctNote = 'كلمة السر اتغيرت — ادخل بيها.';
+        render(); window.scrollTo(0,0);
+      })
+      .catch(function(e){
+        sbAuthBusy = false;
+        sbAuthErr = /invalid|expired|token/i.test(String((e && e.message) || '')) ? 'الكود مش مظبوط أو انتهت مدته — ابعت كود تاني.' : sbAuthMsg(e);
+        render();
+      });
+    return;
+  }
+  if(act === 'legacyopen'){
+    var lid = el.getAttribute('data-id');
+    legacyPick = (legacyPick === lid ? '' : lid);
+    render(); return;
+  }
+  if(act === 'legacyin'){
+    var lid2 = el.getAttribute('data-id');
+    var la = sbAccById(lid2);
+    var lp = (document.getElementById('inOldPass')||{}).value || '';
+    if(!la){ toast('الحساب مش موجود'); return; }
+    if(String(la.hash) !== hashPass(lp)){ toast('كلمة السر مش مظبوطة'); return; }
+    la.at = Date.now(); S.justOut = false; S.account = la; legacyPick = '';
+    resetProfile(S.vault[la.id] || null);
+    ensureGroup(); logAdd(la.name, 'دخل للحساب'); save();
+    accountMode = false; acctMode = ''; forgotMode = false;
     if(!S.onboarded){ setupMode = true; }
     render(); window.scrollTo(0,0);
-    toast('أهلاً ' + nm2.split(' ')[0]);
+    toast('أهلاً ' + String(la.name || '').split(' ')[0]);
+    return;
+  }
+  if(act === 'attachyes'){
+    var pa = pendingAttach; pendingAttach = null;
+    if(!pa){ render(); return; }
+    var src = sbAttachSource();
+    if(src && !src.live && src.key && S.vault[src.key]){
+      S.vault[pa.id] = JSON.parse(JSON.stringify(S.vault[src.key]));
+    } else {
+      S.vault[pa.id] = profileSnapshot();
+    }
+    S.account = pa;
+    resetProfile(S.vault[pa.id] || null);
+    ensureGroup(); logAdd(pa.name, 'ربط بيانات التليفون بحسابه'); save();
+    accountMode = false; acctMode = '';
+    if(!S.onboarded) setupMode = true;
+    render(); window.scrollTo(0,0);
+    toast('تمام — البيانات بقت جوه حسابك');
+    sbProvision(pa.id);
+    return;
+  }
+  if(act === 'attachno'){
+    var pn = pendingAttach; pendingAttach = null;
+    S.account = pn || null;
+    resetProfile(null);
+    ensureGroup(); save();
+    accountMode = false; acctMode = ''; setupMode = true;
+    render(); window.scrollTo(0,0);
+    if(pn) sbProvision(pn.id);
     return;
   }
   if(act === 'copyinvite'){ copyText(inviteLink()); return; }
@@ -5923,6 +6210,7 @@ function moreView(){
 /* ---------- 8) الراوتر ---------- */
 function renderMain(){
   var app = document.getElementById('app');
+  if(pendingAttach){ app.innerHTML = attachView(); return; }
   if(!S.account && !needsWelcome()){ app.innerHTML = accountView(); window.scrollTo(0,0); return; }
   if(accountMode){ app.innerHTML = (S.onboarded ? acctHeader() : '') + accountView(); return; }
   if(sessionMode){ app.innerHTML = sessionHeader() + sessionView(); renderFocus(); return; }
@@ -6015,19 +6303,7 @@ document.addEventListener('click', function(e){
 })();
 
 /* ---------- 0b) تعمل الحساب بعد ما الزرار يبين إنه شغال ---------- */
-function doSignupNow(nm, ps){
-  var acc = { id:uid(), name:nm, hash:hashPass(ps), at:Date.now(), joinedAt:Date.now() };
-  S.justOut = false;
-  var hadLive = !!(S.onboarded || (S.subjects || []).length || (S.lessons || []).length || (S.tasks || []).length);
-  S.accounts = (S.accounts || []).concat([acc]);
-  S.account = acc;
-  if(!hadLive) resetProfile(null);
-  ensureGroup(); logAdd(nm, 'عمل حساب'); save();
-  accountMode = false; acctMode = '';
-  if(!S.onboarded){ setupMode = true; }
-  render(); window.scrollTo(0, 0);
-  toast('أهلاً ' + String(nm).split(' ')[0]);
-}
+/* doSignupNow اتشالت — الحساب بقى على Supabase Auth */
 
 /* ---------- 0) قفل الزووم (iOS بيحترم gesture*) ---------- */
 ['gesturestart','gesturechange','gestureend'].forEach(function(ev){
@@ -7303,8 +7579,35 @@ document.addEventListener('click', function(e){
 });
 /* KH-PUSH-END */
 
+/* ---------- استرجاع كلمة السر من لينك الإيميل ---------- */
+function sbRecoveryCheck(){
+  var h = String(location.hash || '').replace(/^#/, '');
+  if(!h) return false;
+  var p = {};
+  h.split('&').forEach(function(kv){
+    var i = kv.indexOf('=');
+    if(i > 0) p[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' '));
+  });
+  if(p.error && p.error_description){
+    acctNote = 'اللينك مش صالح أو انتهت مدته — اطلب لينك جديد من «نسيت كلمة السر».';
+    accountMode = true; acctMode = 'in'; forgotMode = true;
+  }
+  return recoveryMode;
+}
+function sbSignOutNet(){
+  var acc = S.account;
+  if(!acc || !acc.sb) return;
+  var id = String(acc.id), t = sbTokens(id);
+  var at = (t && t.at) || '';
+  setTimeout(function(){
+    if(at){ try{ sbAuthCall('/auth/v1/logout', {}, at).catch(function(){}); }catch(e){} }
+    try{ localStorage.removeItem(SB_STORE + id); }catch(e){}
+  }, 4000);
+}
+
 /* ---------------- boot ---------------- */
 if(S.account && S.account.id && !S.vault[S.account.id]){ S.vault[S.account.id] = profileSnapshot(); save(); }
+sbRecoveryCheck();
 catchInit();
 render();
 if(S.account) sbProvision(S.account.id);
