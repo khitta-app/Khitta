@@ -3955,10 +3955,15 @@ document.addEventListener('click', function(e){
     ownerTapCount++;
     if(ownerTapCount >= 7){
       ownerTapCount = 0;
-      var onNow = !ownerShownNow();
-      try{ localStorage.setItem('khOwner', onNow ? '1' : '0'); }catch(e){}
+      var accNow = (S.account && S.account.id) ? String(S.account.id) : '';
+      try{
+        localStorage.removeItem('khOwner');
+        if(!accNow) localStorage.removeItem('khOwnerAcc');
+        else if(localStorage.getItem('khOwnerAcc') === accNow) localStorage.removeItem('khOwnerAcc');
+        else localStorage.setItem('khOwnerAcc', accNow);
+      }catch(e){}
       render(); window.scrollTo(0,0);
-      toast(onNow ? 'لوحة المالك ظهرت' : 'لوحة المالك اتخفت');
+      toast(ownerShownNow() ? 'لوحة المالك ظهرت على حسابك' : 'لوحة المالك اتخفت');
     }
     return;
   }
@@ -4887,7 +4892,13 @@ function ownerUsersBlock(){
   return '<div class="ownlist">' + rows + '</div>' + more;
 }
 var ownerTapCount = 0;
-function ownerShownNow(){ try{ return localStorage.getItem('khOwner') === '1'; }catch(e){ return false; } }
+function ownerShownNow(){
+  try{
+    var want = localStorage.getItem('khOwnerAcc') || '';
+    if(!want) return false;
+    return !!(S.account && S.account.id && String(S.account.id) === want);
+  }catch(e){ return false; }
+}
 function ownerPanel(){
   if(!ownerUI.open){
     return '<div class="fl" style="margin-top:0">كلمة سر المالك</div>'+
