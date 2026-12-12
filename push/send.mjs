@@ -99,6 +99,47 @@ for (const it of items) {
 
 console.log('sent ' + sent + ', dead ' + gone.length + ', failed ' + failed);
 
+/* ---------- إشعارات الشلة (مؤقت المذاكرة الجماعي) ----------
+   طابور مستقل في khitta_pings. بيتاخد هنا وبيتبعت بنفس الطريقة،
+   والنص جاهز من السيرفر. لو الجدول لسه مش موجود، الدالة بترجع خطأ
+   والدرس/البلوك بيكملوا عادي. */
+let gsent = 0, gfailed = 0;
+try {
+  const gc = await rpc('khitta_group_claim', { p_secret: SECRET });
+  if (gc && gc.ok === true) {
+    const gitems = Array.isArray(gc.items) ? gc.items : [];
+    for (const it of gitems) {
+      try {
+        await webpush.sendNotification(
+          { endpoint: it.endpoint, keys: { p256dh: it.p256dh, auth: it.auth } },
+          JSON.stringify({
+            title: it.title || 'خطة',
+            body: it.body || '',
+            tag: it.tag || 'khitta-group',
+            url: it.url || '/Khitta/'
+          }),
+          { TTL: 1800, urgency: 'high' }
+        );
+        gsent++;
+      } catch (e) {
+        const code = e && e.statusCode;
+        if ((code === 404 || code === 410) && it.sub_id) {
+          gone.push(it.sub_id);
+        } else {
+          gfailed++;
+          const detail = (e && e.body) ? String(e.body).slice(0, 200) : ((e && e.message) || String(e));
+          console.error('group send failed [' + (code || '?') + '] ' + detail);
+        }
+      }
+    }
+  } else {
+    console.error('group claim refused: ' + JSON.stringify(gc));
+  }
+} catch (e) {
+  console.error('group claim failed: ' + String((e && e.message) || e));
+}
+console.log('group sent ' + gsent + ', failed ' + gfailed);
+
 if (gone.length) {
   const drop = await rpc('khitta_push_drop', { p_secret: SECRET, p_ids: gone });
   console.log('dropped: ' + JSON.stringify(drop));
