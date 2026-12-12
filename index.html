@@ -3284,6 +3284,7 @@ function needsWelcome(){ return !S.onboarded && !(S.accounts||[]).length && !Obj
 var sbAuthBusy = false, sbAuthErr = '', acctNote = '';
 var pendingAttach = null, recoveryMode = false, recoveryTok = '', legacyPick = '';
 var forgotStep = 'email';
+var recoveryRt = '', recoveryExp = 3600;
 
 function sbAuthMsg(e){
   var d = (e && e.data) || {};
@@ -3433,16 +3434,18 @@ function accountView(){
   var isIn = acctTab() === 'in';
   var legacy = (S.accounts || []).filter(function(a){ return a && !a.sb && a.hash; });
   var codeStep = !!(forgotMode && forgotStep === 'code');
+  var sentStep = !!(forgotMode && forgotStep === 'sent');
   var head = forgotMode
-    ? '<h2>' + (codeStep ? 'كلمة سر جديدة' : 'نسيت كلمة السر') + '</h2>'
+    ? '<h2>' + (codeStep ? 'كلمة سر جديدة' : (sentStep ? 'بص على إيميلك' : 'نسيت كلمة السر')) + '</h2>'
     : '<h2>' + (isIn ? 'ادخل لحسابك' : 'اعمل حسابك') + '</h2>';
   var lead = forgotMode
-    ? '<p>' + (codeStep ? 'بعتنا كود ٦ أرقام على إيميلك. اكتبه هنا، وحدّد كلمة السر الجديدة.'
-                        : 'اكتب إيميلك، وهنبعتلك كود ٦ أرقام تغيّر بيه كلمة السر.') + '</p>'
+    ? (codeStep ? '<p>لو وصلك كود ٦ أرقام على إيميلك، اكتبه هنا وحدّد كلمة السر الجديدة.</p>'
+      : (sentStep ? '<p>بعتنالك لينك على إيميلك. افتح اللينك وهتلاقي شاشة تكتب فيها كلمة السر الجديدة.</p>'
+                  : '<p>اكتب إيميلك، وهنبعتلك لينك تغيّر منه كلمة السر.</p>'))
     : '<p>' + (isIn ? 'إيميلك وكلمة السر. حسابك على السيرفر — تدخل بيه من أي تليفون.'
                     : 'اسمك وإيميلك وكلمة سر من اختيارك. الحساب بيبقى على السيرفر، فيرجع لك على أي تليفون.') + '<br/>' +
       '<span class="small">متكتبش كلمة سر بتستخدمها في حاجة تانية.</span></p>';
-  var fields;
+  var fields = '';
   if(codeStep){
     fields =
       '<label class="fl" style="margin-top:0">كود التحقق</label>'+
@@ -3451,7 +3454,7 @@ function accountView(){
       '<input class="fin" id="recP1" type="password" placeholder="٦ حروف على الأقل" autocomplete="new-password"/>'+
       '<label class="fl">اكتبها تاني</label>'+
       '<input class="fin" id="recP2" type="password" placeholder="اكتبها تاني" autocomplete="new-password"/>';
-  } else {
+  } else if(!sentStep){
     fields =
       (!isIn ? '<label class="fl" style="margin-top:0">اسمك</label>'+
         '<input class="fin" id="inName" value="'+esc(S.lastName || '')+'" placeholder="مثال: معاذ محمد سيد" autocomplete="name"/>' : '')+
@@ -3465,9 +3468,21 @@ function accountView(){
       (!isIn && !forgotMode ? '<label class="fl">تأكيد كلمة السر</label>'+
         '<input class="fin" id="inPass2" type="password" placeholder="اكتبها تاني" autocomplete="new-password"/>' : '');
   }
-  var act2 = forgotMode ? (codeStep ? 'recsave' : 'forgot') : (isIn ? 'signin' : 'signup');
+  var act2 = sentStep ? 'forgotcode' : (forgotMode ? (codeStep ? 'recsave' : 'forgot') : (isIn ? 'signin' : 'signup'));
   var label = sbAuthBusy ? 'لحظة…'
-    : (forgotMode ? (codeStep ? 'غيّر كلمة السر' : 'ابعتلي الكود') : (isIn ? 'ادخل' : 'اعمل حسابي'));
+    : (sentStep ? 'عندي كود ٦ أرقام'
+      : (forgotMode ? (codeStep ? 'غيّر كلمة السر' : 'ابعتلي لينك تغيير كلمة السر') : (isIn ? 'ادخل' : 'اعمل حسابي')));
+  var ghosts = '';
+  if(isIn && !forgotMode){
+    ghosts = '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="forgotmode">نسيت كلمة السر</button>';
+  } else if(sentStep){
+    ghosts = '<button class="btn btn-ghost btn-block" style="margin-top:0" data-act="forgotcode">عندي كود ٦ أرقام في الإيميل</button>'+
+      '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="forgot">ابعت لينك تاني</button>'+
+      '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="forgotback">رجوع للدخول</button>';
+  } else if(forgotMode){
+    ghosts = '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="forgot">ابعت لينك تاني</button>'+
+      '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="forgotback">رجوع للدخول</button>';
+  }
   return '<div class="wrap">'+
     '<div class="hero-w" style="padding-top:24px"><div class="logo">خ</div>'+
       head + lead +
@@ -3479,13 +3494,13 @@ function accountView(){
       '</div>')+
     '<div class="card">'+
       fields +
-      '<button class="btn btn-primary btn-block" style="margin-top:16px" data-act="'+act2+'"'+(sbAuthBusy?' disabled':'')+'>'+label+'</button>'+
-      (isIn && !forgotMode ? '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="forgotmode">نسيت كلمة السر</button>' : '')+
-      (forgotMode ? '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="forgotback">'+(codeStep?'ابعتلي كود تاني':'رجوع للدخول')+'</button>' : '')+
+      (sentStep ? '' : '<button class="btn btn-primary btn-block" style="margin-top:'+(fields?'16px':'0')+'" data-act="'+act2+'"'+(sbAuthBusy?' disabled':'')+'>'+label+'</button>')+
+      ghosts +
       (acctNote ? '<div class="foot-note" style="text-align:right;margin-top:10px">'+esc(acctNote)+'</div>' : '')+
       (sbAuthErr ? '<div class="foot-note" style="text-align:right;color:var(--warn)">'+esc(sbAuthErr)+'</div>' : '')+
     '</div>'+
-    (forgotMode && codeStep ? '<div class="note" style="margin-top:12px"><span class="grow">الكود بيوصل من Supabase على إيميلك. لو مفيش رسالة، بص في السبام، أو ابعت كود تاني.</span></div>' : '')+
+    (sentStep ? '<div class="note" style="margin-top:12px"><span class="grow">اللينك بيشتغل من نفس التليفون أو من أي تليفون تاني. لو مفيش رسالة، بص في السبام واستنى دقيقة قبل ما تبعت تاني.</span></div>' : '')+
+    (codeStep ? '<div class="note" style="margin-top:12px"><span class="grow">ده بديل لو الإيميل فيه كود ٦ أرقام. الكود بيبطل بعد ساعة.</span></div>' : '')+
     (isIn && !forgotMode && S.justOut ? '<div class="note" style="margin-top:12px"><span class="grow">خرجت من حسابك. ادخل بنفس الإيميل وكلمة السر وترجع تلاقي كل حاجة.</span></div>' : '')+
     (isIn && !forgotMode && legacy.length ? legacyBlock(legacy) : '')+
     '<div class="foot-note">'+(isIn?'نفس الإيميل ونفس كلمة السر، من أي تليفون.':'من غير حساب، الشلة والمجموعة هيقفلوا لحد ما تعمل واحد.')+'</div>'+
@@ -3520,17 +3535,18 @@ function attachView(){
 function recoveryView(){
   return '<div class="wrap">'+
     '<div class="hero-w" style="padding-top:24px"><div class="logo">خ</div>'+
-      '<h2>كلمة سر جديدة</h2><p>اكتب كلمة السر الجديدة مرتين.</p></div>'+
+      '<h2>كلمة سر جديدة</h2>'+
+      '<p>اللينك مفتوح. اكتب كلمة السر الجديدة مرتين وهتدخل على طول.</p></div>'+
     '<div class="card">'+
       '<label class="fl" style="margin-top:0">كلمة السر الجديدة</label>'+
       '<input class="fin" id="recP1" type="password" placeholder="٦ حروف على الأقل" autocomplete="new-password"/>'+
       '<label class="fl">اكتبها تاني</label>'+
       '<input class="fin" id="recP2" type="password" placeholder="اكتبها تاني" autocomplete="new-password"/>'+
       '<button class="btn btn-primary btn-block" style="margin-top:16px" data-act="recsave"'+(sbAuthBusy?' disabled':'')+'>'+
-        (sbAuthBusy?'بنحفظ…':'احفظ كلمة السر')+'</button>'+
+        (sbAuthBusy?'بنحفظ…':'احفظ كلمة السر وادخل')+'</button>'+
       (sbAuthErr ? '<div class="foot-note" style="text-align:right;color:var(--warn)">'+esc(sbAuthErr)+'</div>' : '')+
     '</div>'+
-    '<div class="foot-note">بياناتك هتفضل زي ما هي.</div>'+
+    '<div class="foot-note">اللينك بيشتغل من أي تليفون. بياناتك على تليفونك هتفضل زي ما هي.</div>'+
   '</div>';
 }
 function acctHeader(){
@@ -4239,15 +4255,17 @@ document.addEventListener('click', function(e){
     else { forgotMode = false; }
     render(); window.scrollTo(0,0); return;
   }
+  if(act === 'forgotcode'){ forgotStep = 'code'; sbAuthErr = ''; render(); window.scrollTo(0,0); return; }
   if(act === 'forgot'){
     if(sbAuthBusy) return;
     var em3 = normName((document.getElementById('inEmail')||{}).value || '').toLowerCase();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em3)){ toast('اكتب إيميلك فوق الأول'); return; }
     sbAuthBusy = true; sbAuthErr = ''; acctNote = ''; render();
-    sbAuthCall('/auth/v1/recover', { email: em3 })
+    var backUrl = location.origin + location.pathname;
+    sbAuthCall('/auth/v1/recover?redirect_to=' + encodeURIComponent(backUrl), { email: em3 })
       .then(function(){
-        sbAuthBusy = false; forgotStep = 'code';
-        acctNote = 'بعتنالك كود على ' + em3 + '. اكتبه تحت في ٦ أرقام.';
+        sbAuthBusy = false; forgotStep = 'sent';
+        acctNote = 'بعتنا لينك على ' + em3 + '. افتحه وهتلاقي شاشة كلمة سر جديدة.';
         render(); window.scrollTo(0,0);
       })
       .catch(function(e){ sbAuthBusy = false; sbAuthErr = sbAuthMsg(e); render(); });
@@ -4255,14 +4273,35 @@ document.addEventListener('click', function(e){
   }
   if(act === 'recsave'){
     if(sbAuthBusy) return;
-    var em4 = normName((document.getElementById('inEmail')||{}).value || '').toLowerCase();
-    var code = String((document.getElementById('recCode')||{}).value || '').replace(/[^0-9]/g, '');
     var r1 = (document.getElementById('recP1')||{}).value || '';
     var r2 = (document.getElementById('recP2')||{}).value || '';
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em4)){ toast('اكتب إيميلك فوق'); return; }
-    if(code.length !== 6){ toast('الكود ٦ أرقام'); return; }
     if(r1.length < 6){ toast('كلمة السر ٦ حروف على الأقل'); return; }
     if(r1 !== r2){ toast('كلمتين السر مش زي بعض'); return; }
+    if(recoveryMode && recoveryTok){
+      sbAuthBusy = true; sbAuthErr = ''; render();
+      sbAuthCall('/auth/v1/user', { password:r1 }, recoveryTok, 'PUT')
+        .then(function(){
+          return sbFetch('/auth/v1/user', { headers:{ 'Authorization':'Bearer ' + recoveryTok } });
+        })
+        .then(function(u){
+          if(!u || !u.id) throw new Error('مش قادر أكمّل — افتح اللينك تاني.');
+          sbSaveTokens(String(u.id), { access_token:recoveryTok, refresh_token:recoveryRt, expires_in:recoveryExp });
+          var acc = sbAccUpsert(u, {});
+          sbAuthBusy = false; recoveryMode = false; recoveryTok = ''; recoveryRt = '';
+          acctNote = ''; sbAuthErr = '';
+          sbEnter(acc);
+        })
+        .catch(function(e){
+          sbAuthBusy = false;
+          sbAuthErr = /expired|invalid|token/i.test(String((e && e.message) || '')) ? 'اللينك انتهت مدته — اطلب لينك جديد من «نسيت كلمة السر».' : sbAuthMsg(e);
+          render();
+        });
+      return;
+    }
+    var em4 = normName((document.getElementById('inEmail')||{}).value || '').toLowerCase();
+    var code = String((document.getElementById('recCode')||{}).value || '').replace(/[^0-9]/g, '');
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em4)){ toast('اكتب إيميلك فوق'); return; }
+    if(code.length !== 6){ toast('الكود ٦ أرقام'); return; }
     sbAuthBusy = true; sbAuthErr = ''; render();
     sbAuthCall('/auth/v1/verify', { type:'recovery', email:em4, token:code })
       .then(function(d){
@@ -4278,7 +4317,7 @@ document.addEventListener('click', function(e){
       })
       .catch(function(e){
         sbAuthBusy = false;
-        sbAuthErr = /invalid|expired|token/i.test(String((e && e.message) || '')) ? 'الكود مش مظبوط أو انتهت مدته — ابعت كود تاني.' : sbAuthMsg(e);
+        sbAuthErr = /invalid|expired|token/i.test(String((e && e.message) || '')) ? 'الكود مش مظبوط أو انتهت مدته — ابعت لينك جديد.' : sbAuthMsg(e);
         render();
       });
     return;
@@ -6210,6 +6249,7 @@ function moreView(){
 /* ---------- 8) الراوتر ---------- */
 function renderMain(){
   var app = document.getElementById('app');
+  if(recoveryMode){ app.innerHTML = recoveryView(); return; }
   if(pendingAttach){ app.innerHTML = attachView(); return; }
   if(!S.account && !needsWelcome()){ app.innerHTML = accountView(); window.scrollTo(0,0); return; }
   if(accountMode){ app.innerHTML = (S.onboarded ? acctHeader() : '') + accountView(); return; }
@@ -7588,9 +7628,18 @@ function sbRecoveryCheck(){
     var i = kv.indexOf('=');
     if(i > 0) p[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' '));
   });
+  if(p.access_token && (p.type === 'recovery' || p.type === 'invite')){
+    recoveryMode = true;
+    recoveryTok = p.access_token;
+    recoveryRt = p.refresh_token || '';
+    recoveryExp = +p.expires_in || 3600;
+    accountMode = true; forgotMode = false; sbAuthErr = ''; acctNote = '';
+    try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+    return true;
+  }
   if(p.error && p.error_description){
     acctNote = 'اللينك مش صالح أو انتهت مدته — اطلب لينك جديد من «نسيت كلمة السر».';
-    accountMode = true; acctMode = 'in'; forgotMode = true;
+    accountMode = true; acctMode = 'in'; forgotMode = true; forgotStep = 'email';
   }
   return recoveryMode;
 }
