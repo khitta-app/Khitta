@@ -3432,7 +3432,7 @@ function legacyBlock(list){
 function accountView(){
   if(S.account) return signedInView();
   var isIn = acctTab() === 'in';
-  var legacy = (S.accounts || []).filter(function(a){ return a && !a.sb && a.hash; });
+  var legacy = (S.accounts || []).filter(function(a){ return a && !a.sb && a.hash && !a.merged; });
   var codeStep = !!(forgotMode && forgotStep === 'code');
   var sentStep = !!(forgotMode && forgotStep === 'sent');
   var head = forgotMode
@@ -3506,6 +3506,41 @@ function accountView(){
     '<div class="foot-note">'+(isIn?'نفس الإيميل ونفس كلمة السر، من أي تليفون.':'من غير حساب، الشلة والمجموعة هيقفلوا لحد ما تعمل واحد.')+'</div>'+
   '</div>';
 }
+/* ---------- ربط إيميل بحساب قديم (على التليفون بس) ---------- */
+var bindMode = false;
+function accountEmailCard(){
+  if(!S.account) return '';
+  if(S.account.sb){
+    return '<div class="card">'+
+      '<div class="fl" style="margin-top:0">الإيميل</div>'+
+      '<div class="fst" dir="ltr" style="text-align:right">'+esc(S.account.email || '')+'</div>'+
+      '<div class="foot-note" style="text-align:right">مربوط — لو نسيت كلمة السر بيجيلك لينك على الإيميل ده.</div>'+
+    '</div>';
+  }
+  return '<div class="card">'+
+    '<div class="fl" style="margin-top:0">الإيميل مش مربوط</div>'+
+    '<div class="foot-note" style="text-align:right">حسابك لسه على التليفون بس. من غير إيميل، لو نسيت كلمة السر مش هتقدر ترجع حسابك.</div>'+
+    '<button class="btn btn-primary btn-block" style="margin-top:12px" data-act="bindopen">ضيف إيميلك</button>'+
+  '</div>';
+}
+function bindView(){
+  return '<div class="wrap">'+
+    '<div class="hero-w" style="padding-top:24px"><div class="logo">خ</div>'+
+      '<h2>ضيف إيميلك</h2>'+
+      '<p>من غير إيميل، لو نسيت كلمة السر مش هتقدر ترجع حسابك.<br/>الإيميل هو اللي بيبعتلك لينك تغيير كلمة السر.</p></div>'+
+    '<div class="card">'+
+      '<label class="fl" style="margin-top:0">الإيميل</label>'+
+      '<input class="fin" id="bEmail" type="email" inputmode="email" dir="ltr" style="text-align:left" placeholder="name@example.com" autocomplete="email"/>'+
+      '<label class="fl">كلمة السر الحالية</label>'+
+      '<input class="fin" id="bPass" type="password" placeholder="نفس كلمة السر اللي بتدخل بيها" autocomplete="current-password"/>'+
+      '<button class="btn btn-primary btn-block" style="margin-top:16px" data-act="bindemail"'+(sbAuthBusy?' disabled':'')+'>'+
+        (sbAuthBusy?'بنربط…':'اربط الإيميل')+'</button>'+
+      '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="bindskip">مش دلوقتي</button>'+
+      (sbAuthErr ? '<div class="foot-note" style="text-align:right;color:var(--warn)">'+esc(sbAuthErr)+'</div>' : '')+
+    '</div>'+
+    '<div class="foot-note">بياناتك على التليفون هتفضل زي ما هي. وبعد الربط تقدر تدخل من أي تليفون.</div>'+
+  '</div>';
+}
 function signedInView(){
   return '<div class="wrap">'+
     '<div class="hero-w" style="padding-top:24px"><div class="logo">خ</div>'+
@@ -3513,7 +3548,7 @@ function signedInView(){
     '<div class="card" style="display:flex;align-items:center;gap:12px">'+
       '<span class="av me">'+esc((S.account.name||'?').charAt(0))+'</span>'+
       '<div style="flex:1;min-width:0"><div class="fname">'+esc(S.account.name)+'</div>'+
-      '<div class="fst" dir="ltr" style="text-align:right">'+esc(S.account.email || '')+'</div></div>'+
+      '<div class="fst"'+(S.account.sb?' dir="ltr" style="text-align:right"':'')+'>'+esc(S.account.sb ? (S.account.email || '') : 'حساب على التليفون ده — من غير إيميل')+'</div></div>'+
     '</div>'+
     (S.onboarded ? '' : '<button class="btn btn-primary btn-block" style="margin-top:14px" data-act="backapp">رجوع للتطبيق</button>')+
     '<button class="btn btn-block" data-act="signout" style="margin-top:10px;color:var(--muted);font-weight:600">تسجيل خروج</button>'+
@@ -3570,7 +3605,7 @@ function accountCard(){
     '<div style="display:flex;align-items:center;gap:12px">'+
       '<span class="av me">'+esc(S.account.name.charAt(0))+'</span>'+
       '<div style="flex:1;min-width:0"><div class="fname">'+esc(S.account.name)+' <span class="simtag">تجريبي</span></div>'+
-      '<div class="fst" dir="ltr" style="text-align:right">'+esc(S.account.email || '')+'</div></div>'+
+      '<div class="fst"'+(S.account.sb?' dir="ltr" style="text-align:right"':'')+'>'+esc(S.account.sb ? (S.account.email || '') : 'حساب على التليفون ده — من غير إيميل')+'</div></div>'+
       '<button class="btn btn-ghost" style="min-height:40px;padding:0 14px" data-act="newaccount">حسابي</button>'+
     '</div>'+
     '<div class="invite">'+
@@ -4338,8 +4373,60 @@ document.addEventListener('click', function(e){
     ensureGroup(); logAdd(la.name, 'دخل للحساب'); save();
     accountMode = false; acctMode = ''; forgotMode = false;
     if(!S.onboarded){ setupMode = true; }
+    if(!la.sb && !la.email && !la.bindSkip){ bindMode = true; }
     render(); window.scrollTo(0,0);
     toast('أهلاً ' + String(la.name || '').split(' ')[0]);
+    return;
+  }
+  if(act === 'bindopen'){ bindMode = true; sbAuthErr = ''; render(); window.scrollTo(0,0); return; }
+  if(act === 'bindskip'){
+    bindMode = false;
+    if(S.account){ S.account.bindSkip = true; save(); }
+    render(); window.scrollTo(0,0);
+    toast('تمام — تقدر تضيفه في أي وقت من إعداداتك');
+    return;
+  }
+  if(act === 'bindemail'){
+    if(sbAuthBusy) return;
+    var la2 = S.account;
+    if(!la2){ render(); return; }
+    var be = normName((document.getElementById('bEmail')||{}).value || '').toLowerCase();
+    var bp = (document.getElementById('bPass')||{}).value || '';
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(be)){ toast('اكتب إيميل صح'); return; }
+    if(!bp){ toast('اكتب كلمة السر اللي بتدخل بيها'); return; }
+    if(String(la2.hash || '') !== hashPass(bp)){ toast('كلمة السر مش مظبوطة'); return; }
+    sbAuthBusy = true; sbAuthErr = ''; render();
+    sbAuthCall('/auth/v1/signup', { email:be, password:bp, data:{ app:'khitta', name:la2.name, phone:la2.phone || '' } })
+      .then(function(d){
+        var sess = sbAuthSess(d), user = sbAuthUser(d);
+        if(sess && user){
+          sbSaveTokens(String(user.id), sess);
+          var oldId = String(la2.id);
+          var na = sbAccUpsert(user, { name:la2.name, phone:la2.phone || '' });
+          var snap = sbLocalData() ? profileSnapshot() : (S.vault[oldId] || null);
+          if(snap){ S.vault[na.id] = JSON.parse(JSON.stringify(snap)); S.vault[oldId] = JSON.parse(JSON.stringify(snap)); }
+          la2.merged = na.id;
+          S.account = na;
+          resetProfile(S.vault[na.id] || null);
+          ensureGroup(); logAdd(na.name, 'ربط إيميل بحسابه'); save();
+          bindMode = false; sbAuthBusy = false; sbAuthErr = '';
+          render(); window.scrollTo(0,0);
+          toast('الإيميل اتربط — تقدر ترجع حسابك في أي وقت');
+          sbProvision(na.id);
+          return;
+        }
+        sbAuthBusy = false;
+        sbAuthErr = 'الحساب اتعمل. افتح رسالة التأكيد على ' + be + ' وبعدين ادخل بيه — بياناتك هتتربط بيه.';
+        render();
+      })
+      .catch(function(e){
+        sbAuthBusy = false;
+        var m = String((e && (e.message || (e.data && (e.data.msg || e.data.message)))) || '');
+        sbAuthErr = /already registered|already been registered/i.test(m)
+          ? 'الإيميل ده معمول بيه حساب تاني — جرّب إيميل تاني.'
+          : sbAuthMsg(e);
+        render();
+      });
     return;
   }
   if(act === 'attachyes'){
@@ -5324,7 +5411,8 @@ function settingsView(){
       '<button class="btn btn-block" data-act="reset" style="color:var(--warn);margin-top:10px">امسح كل حاجة وابدأ من الأول</button>'+
       (storageOK?'':'<div class="foot-note">المتصفح مش بيسمح بالحفظ.</div>')+
     '</div>'+
-(ownerShownNow() ? '<div class="mgroup">لوحة المالك</div>'+
+'<div class="mgroup">حسابك</div>'+accountEmailCard()+
+    (ownerShownNow() ? '<div class="mgroup">لوحة المالك</div>'+
     '<div class="card">'+ownerPanel()+'</div>' : '')+
     '<div class="mgroup">نسخة احتياطية</div>'+
     '<div class="card">'+backupPanel()+'</div>'+
@@ -6250,6 +6338,7 @@ function moreView(){
 function renderMain(){
   var app = document.getElementById('app');
   if(recoveryMode){ app.innerHTML = recoveryView(); return; }
+  if(bindMode && S.account){ app.innerHTML = bindView(); return; }
   if(pendingAttach){ app.innerHTML = attachView(); return; }
   if(!S.account && !needsWelcome()){ app.innerHTML = accountView(); window.scrollTo(0,0); return; }
   if(accountMode){ app.innerHTML = (S.onboarded ? acctHeader() : '') + accountView(); return; }
