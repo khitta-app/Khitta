@@ -767,6 +767,25 @@ html,body{touch-action:pan-x pan-y}
 #grRoot .rmq-btn{margin-top:10px;min-height:44px}
 #grRoot .rmsolved{color:var(--accent-ink);font-weight:800}
 #grRoot .rmq.is-solved .rmq-body{color:var(--ink-2)}
+/* ---------- v16: صورة مع السؤال ---------- */
+#grRoot .rmq-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
+#grRoot .rmq-shots{display:flex;gap:8px;margin-top:10px}
+#grRoot .rmq-shotb{flex:1;min-height:46px;font-size:13.5px;padding:0 10px}
+#grRoot .rmq-shotb svg{width:18px;height:18px;flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#grRoot .rmq-shot{position:relative;margin-top:10px;border-radius:14px;overflow:hidden;background:var(--surface-2)}
+#grRoot .rmq-shot img{display:block;width:100%;max-height:260px;object-fit:cover}
+#grRoot .rmq-shot-x{position:absolute;top:8px;inset-inline-start:8px;width:38px;height:38px;border-radius:99px;
+  background:rgba(11,13,12,.72);color:#fff;font-size:19px;line-height:1;display:flex;align-items:center;justify-content:center}
+#grRoot .rmq-ph{display:block;width:100%;padding:0;border:0;margin-top:10px;border-radius:14px;
+  overflow:hidden;background:var(--surface-2)}
+#grRoot .rmq-ph img{display:block;width:100%;height:auto;max-height:420px;object-fit:cover}
+#grRoot .rmq-ph-wait{display:flex;align-items:center;justify-content:center;height:84px;
+  font-size:12px;font-weight:700;color:var(--muted)}
+.rm-photo{position:fixed;inset:0;z-index:95;background:#080b0a;display:flex;align-items:center;
+  justify-content:center;padding:10px}
+.rm-photo img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+.rm-photo-x{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  background:rgba(255,255,255,.15);color:#fff;font-size:13px;font-weight:700;padding:10px 22px;border-radius:99px}
 #grRoot textarea.fin{min-height:96px;padding:12px 14px;line-height:1.8;resize:none;font-family:inherit}
 </style>
 </head>
@@ -1694,7 +1713,9 @@ var ICON = {
   clock:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>',
   target:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg>',
   lock:'<svg viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="3"/><path d="M8 10.5V7.5a4 4 0 018 0v3"/></svg>',
-  chev:'<svg viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg>'
+  chev:'<svg viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg>',
+  cam:'<svg viewBox="0 0 24 24"><path d="M4 8.5h3L8.4 6.3h7.2L17 8.5h3A1.5 1.5 0 0121.5 10v8A1.5 1.5 0 0120 19.5H4A1.5 1.5 0 012.5 18v-8A1.5 1.5 0 014 8.5z"/><circle cx="12" cy="13.5" r="3.4"/></svg>',
+  gal:'<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.7"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg>'
 };
 
 /* =====================================================================
@@ -6755,6 +6776,7 @@ function grPaint(force){
     var n = document.getElementById(k);
     if(n && !n.value){ n.value = keep[k]; }
   });
+  try{ rmQPhotos(); }catch(e){}
 }
 function grAgo(iso){
   if(!iso) return null;
@@ -7096,8 +7118,12 @@ function grAct(a, el){
   if(a === 'tstart'){ rmTimerStart(); return; }
   if(a === 'tdone'){ rmTimerDone(); return; }
   if(a === 'tstop'){ rmTimerStop(); return; }
-  if(a === 'qopen'){ RM.qOpen = true; GR.note = ''; grPaint(true); return; }
-  if(a === 'qclose'){ RM.qOpen = false; GR.note = ''; grPaint(true); return; }
+  if(a === 'qopen'){ RM.qOpen = true; RM.qPhoto = ''; GR.note = ''; grPaint(true); return; }
+  if(a === 'qclose'){ RM.qOpen = false; RM.qPhoto = ''; GR.note = ''; grPaint(true); return; }
+  if(a === 'qcam'){ rmPickCam(); return; }
+  if(a === 'qgal'){ rmPickGal(); return; }
+  if(a === 'qshotrm'){ RM.qPhoto = ''; GR.note = ''; grPaint(true); return; }
+  if(a === 'qshow'){ rmPhotoOpen(el.getAttribute('data-id')); return; }
   if(a === 'qadd'){ rmQAdd(); return; }
   if(a === 'qdel'){ rmQDel(el.getAttribute('data-id')); return; }
   if(a === 'qsolve'){ rmQSolve(el.getAttribute('data-id'), el.getAttribute('data-on') === '1'); return; }
@@ -7106,6 +7132,16 @@ document.addEventListener('click', function(e){
   var el = (e.target && e.target.closest) ? e.target.closest('[data-gr]') : null;
   if(!el) return;
   grAct(el.getAttribute('data-gr'), el);
+});
+document.addEventListener('change', function(e){
+  var t = e.target;
+  if(!t || (t.id !== 'rmQCam' && t.id !== 'rmQGal')) return;
+  var f = (t.files && t.files[0]) || null;
+  try{ t.value = ''; }catch(err){}
+  if(f) rmShot(f);
+});
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape') rmPhotoClose();
 });
 setInterval(function(){ try{ grPoll(); }catch(e){} }, GR_POLL);
 window.addEventListener('online', function(){
@@ -7810,13 +7846,15 @@ if(S.onboarded){
    الإشعار بيوصل جوه التطبيق على طول (أول ما التطبيق يسأل، كل ٣٠ ثانية).
    وبره التطبيق بيتسجل في طابور على السيرفر، لحد ما بوت الإشعارات ياخده.
    ===================================================================== */
-var RM = { data:null, at:0, busy:'', qOpen:false };
+var RM = { data:null, at:0, busy:'', qOpen:false, qPhoto:'', qShotBusy:false, qp:{}, qpBusy:{} };
 var RM_ERR = {
   noauth:'الشلة محتاجة حساب.',
   nogroup:'إنت مش في شلة.',
   notimer:'مفيش مؤقت شغال دلوقتي.',
   notowner:'اللي بدأ المؤقت أو صاحب الشلة بس يقدر يقفله.',
-  empty:'اكتب السؤال الأول.',
+  empty:'اكتب السؤال أو صوّره.',
+  badphoto:'الصورة دي مش مقبولة، جرب صورة تانية.',
+  bigphoto:'الصورة كبيرة أوي، جرب صورة أصغر.',
   long:'السؤال طويل — اختصره شوية.',
   notyours:'ده مش سؤالك، فمش هتقدر تمسحه.',
   notfound:'الحاجة دي اتمسحت خلاص.'
@@ -7922,13 +7960,105 @@ function rmTimerCard(g, me){
 }
 
 /* ---------- الأسئلة ---------- */
+/* الصورة مش بتتبعت مع حالة الشلة كلها — بتتجاب مرة واحدة لكل سؤال وبتتخزن هنا */
+function rmQPhoto(q){
+  if(!q || !q.has_photo) return '';
+  var src = RM.qp[q.id];
+  return '<button class="rmq-ph" data-gr="qshow" data-id="' + esc(q.id) + '" aria-label="افتح الصورة">'+
+    (src ? '<img src="' + esc(src) + '" alt="صورة السؤال"/>'
+         : '<span class="rmq-ph-wait">' + (RM.qpBusy[q.id] ? 'بنحمّل الصورة…' : 'صورة') + '</span>')+
+  '</button>';
+}
+function rmQPhotoFill(id, src){
+  var el = document.querySelector('[data-gr="qshow"][data-id="' + id + '"]');
+  if(!el) return;
+  el.innerHTML = src ? '<img src="' + esc(src) + '" alt="صورة السؤال"/>'
+                     : '<span class="rmq-ph-wait">' + (RM.qpBusy[id] ? 'بنحمّل الصورة…' : 'الصورة مش ظاهرة') + '</span>';
+}
+function rmQPhotos(){
+  if(!S.account || (S.tab || 'today') !== 'room') return;
+  var d = RM.data; if(!d) return;
+  (d.questions || []).forEach(function(q){
+    if(!q.has_photo || RM.qp[q.id] || RM.qpBusy[q.id]) return;
+    RM.qpBusy[q.id] = true;
+    rmQPhotoFill(q.id, '');
+    rmCall('khitta_q_photo', { p_id: q.id }).then(function(r){
+      RM.qpBusy[q.id] = false;
+      if(r && r.ok && r.photo){ RM.qp[q.id] = r.photo; rmQPhotoFill(q.id, r.photo); }
+      else rmQPhotoFill(q.id, '');
+    }).catch(function(){
+      RM.qpBusy[q.id] = false; rmQPhotoFill(q.id, '');
+    });
+  });
+}
+function rmPhotoOpen(id){
+  var src = RM.qp[id];
+  if(!src) return;
+  rmPhotoClose();
+  var d = document.createElement('div');
+  d.className = 'rm-photo'; d.id = 'rmPhoto';
+  d.innerHTML = '<img src="' + esc(src) + '" alt="صورة السؤال"/><div class="rm-photo-x">اقفل</div>';
+  d.addEventListener('click', rmPhotoClose);
+  document.body.appendChild(d);
+}
+function rmPhotoClose(){
+  var d = document.getElementById('rmPhoto');
+  if(d && d.parentNode) d.parentNode.removeChild(d);
+}
+/* بتصغّر الصورة على التليفون قبل ما تتبعت — ١٠٠٠ بكسل وأعلى جودة مقبولة */
+function rmShrink(file, cb){
+  var url;
+  try{ url = URL.createObjectURL(file); }catch(e){ return cb(''); }
+  var img = new Image();
+  img.onload = function(){
+    var w = img.naturalWidth || 0, h = img.naturalHeight || 0;
+    if(!w || !h){ try{ URL.revokeObjectURL(url); }catch(e){} return cb(''); }
+    var tries = [[1000, 0.7], [820, 0.6], [680, 0.5]];
+    var out = '';
+    for(var i = 0; i < tries.length; i++){
+      var k = Math.min(1, tries[i][0] / Math.max(w, h));
+      var cw = Math.max(1, Math.round(w * k)), chh = Math.max(1, Math.round(h * k));
+      var c = document.createElement('canvas');
+      c.width = cw; c.height = chh;
+      var x = c.getContext('2d');
+      if(!x) break;
+      x.fillStyle = '#ffffff'; x.fillRect(0, 0, cw, chh);
+      x.drawImage(img, 0, 0, cw, chh);
+      try{ out = c.toDataURL('image/jpeg', tries[i][1]); }catch(e){ out = ''; }
+      if(out && out.length <= 620000) break;
+    }
+    try{ URL.revokeObjectURL(url); }catch(e){}
+    cb(out && out.indexOf('data:image/') === 0 ? out : '');
+  };
+  img.onerror = function(){ try{ URL.revokeObjectURL(url); }catch(e){} cb(''); };
+  img.src = url;
+}
+function rmShot(file){
+  if(!file) return;
+  if(file.type && file.type.indexOf('image/') !== 0){ GR.note = 'اختار صورة.'; grPaint(true); return; }
+  GR.note = ''; RM.qShotBusy = true; grPaint(true);
+  rmShrink(file, function(src){
+    RM.qShotBusy = false;
+    if(!src){ GR.note = 'مش عارف أقرا الصورة دي، جرب تاني.'; grPaint(true); return; }
+    RM.qPhoto = src; grPaint(true);
+  });
+}
+function rmPickCam(){
+  var el = document.getElementById('rmQCam');
+  if(el) el.click();
+}
+function rmPickGal(){
+  var el = document.getElementById('rmQGal');
+  if(el) el.click();
+}
 function rmQCard(q){
   var mins = grAgo(q.created_at);
   var when = (mins === null) ? '' : (mins < 2 ? 'دلوقتي' : (mins < 60 ? 'من ' + ar(mins) + ' دقيقة' : 'من ' + ar(Math.round(mins / 60)) + ' ساعة'));
   return '<div class="card rmq' + (q.solved ? ' is-solved' : '') + '">'+
     '<div class="ec-top"><span class="ec-tag">' + esc(q.subject || 'سؤال') + '</span>'+
       (q.solved ? '<span class="ec-days rmsolved">اتحلت ✓</span>' : '<span class="ec-days">' + esc(when) + '</span>') + '</div>'+
-    '<div class="rmq-body">' + esc(q.body) + '</div>'+
+    (q.body ? '<div class="rmq-body">' + esc(q.body) + '</div>' : '')+
+    rmQPhoto(q)+
     '<div class="rmq-foot">'+
       '<span class="rmq-who">من ' + esc(q.name || 'زميل') +
         (q.solved && q.solved_name ? ' · الحل من ' + esc(q.solved_name) : '') + '</span>'+
@@ -7948,12 +8078,23 @@ function rmQuestions(g, me){
       '<label class="fl" style="margin-top:0">المادة</label>'+
       '<input class="fin" id="rmQSubj" list="grSubOpts" placeholder="مثال: فيزياء" autocomplete="off"/>'+
       '<label class="fl">السؤال</label>'+
-      '<textarea class="fin rm-ta" id="rmQBody" rows="4" maxlength="500" placeholder="اكتب السؤال اللي وقف معاك"></textarea>'+
+      '<textarea class="fin rm-ta" id="rmQBody" rows="4" maxlength="500" placeholder="اكتب السؤال اللي وقف معاك، أو صوّره"></textarea>'+
+      (RM.qPhoto
+        ? '<div class="rmq-shot"><img src="' + esc(RM.qPhoto) + '" alt="صورة السؤال"/>'+
+            '<button class="rmq-shot-x" data-gr="qshotrm" aria-label="شيل الصورة">×</button></div>'
+        : '')+
+      '<div class="rmq-shots">'+
+        '<button class="btn btn-ghost rmq-shotb" data-gr="qcam">' + ICON.cam + (RM.qShotBusy ? 'بنجهز…' : 'صوّر') + '</button>'+
+        '<button class="btn btn-ghost rmq-shotb" data-gr="qgal">' + ICON.gal + 'من المعرض</button>'+
+      '</div>'+
+      '<input type="file" class="rmq-file" id="rmQCam" accept="image/*" capture="environment"/>'+
+      '<input type="file" class="rmq-file" id="rmQGal" accept="image/*"/>'+
       '<div style="display:flex;gap:8px;margin-top:14px">'+
         '<button class="btn btn-primary" style="flex:1" data-gr="qadd">' + (RM.busy === 'qadd' ? 'بنضيف…' : 'ضيف السؤال') + '</button>'+
         '<button class="btn btn-ghost" style="flex:1" data-gr="qclose">إلغاء</button>'+
       '</div>'+
-      '<div class="foot-note" style="text-align:right">أصحابك هيشوفوه، وأي حد يعرف يحله يعلّم عليه.</div>'+
+      '<div class="foot-note" style="text-align:right">' +
+        (RM.qPhoto ? 'ممكن تسيب النص فاضي لو الصورة واضحة.' : 'أصحابك هيشوفوه، وأي حد يعرف يحله يعلّم عليه.') + '</div>'+
     '</div>';
   }else{
     out += '<div class="card">'+
@@ -8011,12 +8152,13 @@ function rmQAdd(){
   var sEl = document.getElementById('rmQSubj'), bEl = document.getElementById('rmQBody');
   var subj = sEl ? String(sEl.value || '').trim() : '';
   var body = bEl ? String(bEl.value || '').trim() : '';
-  if(body.length < 3){ GR.note = 'اكتب السؤال الأول.'; grPaint(true); return; }
+  var photo = RM.qPhoto || '';
+  if(!photo && body.length < 3){ GR.note = 'اكتب السؤال أو صوّره.'; grPaint(true); return; }
   RM.busy = 'qadd'; GR.note = '';
   grPaint(true);
-  rmCall('khitta_q_add', { p_subject: subj, p_body: body }).then(function(d){
+  rmCall('khitta_q_add', { p_subject: subj, p_body: body, p_photo: photo }).then(function(d){
     RM.busy = '';
-    if(d && d.ok){ RM.qOpen = false; GR.note = 'السؤال اتحط، وأصحابك هيشوفوه.'; return grRefresh(true); }
+    if(d && d.ok){ RM.qOpen = false; RM.qPhoto = ''; GR.note = 'السؤال اتحط، وأصحابك هيشوفوه.'; return grRefresh(true); }
     GR.note = rmMsg(d && d.err); grPaint(true);
   }).catch(function(e){
     RM.busy = ''; grFail(e); grPaint(true);
