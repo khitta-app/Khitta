@@ -848,6 +848,13 @@ html,body{touch-action:pan-x pan-y}
 .stk-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .stk.hot{background:var(--accent-soft);color:var(--accent-ink)}
 .stk.hot .stk-n{color:var(--accent-ink)}
+
+/* ---------- v18: سطر الدعوة على تبويب النهاردة ---------- */
+.invline{display:flex;align-items:center;gap:6px;margin:10px 2px 0}
+.invmain{flex:1;min-width:0;display:flex;align-items:center;min-height:44px;padding:0 12px;
+  border-radius:14px;background:var(--accent-soft);color:var(--accent-ink);font-size:13px;font-weight:700}
+.invtx{flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.invx{flex:0 0 auto;width:34px;height:44px;display:grid;place-items:center;color:var(--muted);font-size:20px}
 </style>
 </head>
 <body>
@@ -861,6 +868,7 @@ html,body{touch-action:pan-x pan-y}
    خطة — يومك مبني على صلاتك ونومك
    ملف واحد، من غير إنترنت، كل حاجة بتتحفظ على التليفون
    v17 — ستريك الأيام ورا بعض، وكرت أسبوع بيتشارك على واتساب
+   v18 — دعوة أصحابك: زرار واتساب جوه التطبيق، وكود QR على الكارت
    ===================================================================== */
 
 var KEY = 'khitta.v2';
@@ -933,6 +941,7 @@ function blank(){
 
     pwaHint:null, vault:{}, lastName:null, justOut:false,
     streak:{ n:0, last:'' },
+    invite:{ tick:false, off:false },
     emerg:null, summaries:null, quiz:null, draftSummary:null,
     backlog:[],
     adhkar:null,
@@ -990,6 +999,8 @@ function load(){
       o.streak.n = Math.max(0, Math.floor(+o.streak.n || 0));
       if(typeof o.streak.last !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(o.streak.last)) o.streak.last = '';
     }
+    if(!o.invite || typeof o.invite !== 'object'){ o.invite = { tick:false, off:false }; }
+    else { o.invite.tick = !!o.invite.tick; o.invite.off = !!o.invite.off; }
     return Object.assign(b, o);
   }catch(e){ return blank(); }
 }
@@ -4832,6 +4843,7 @@ document.addEventListener('click', function(e){
     var key = el.getAttribute('data-key');
     var was = !!S.done[key];
     if(was) unmarkDone(key); else markDone(key);
+    if(!was) inviteTick();
     buzz(was ? 6 : 14); save();
     var row = el.closest('.blk') || el.closest('.mini-b') || el;
     row.classList.toggle('is-done', !was);
@@ -5702,6 +5714,7 @@ document.addEventListener('click', function(e){
     if(td){
       td.done = !td.done; buzz(td.done ? 14 : 6);
       if(td.done) streakTouch();
+      if(td.done) inviteTick();
       save();
       var trow = el.closest('.blk') || el;
       trow.classList.toggle('is-done', td.done);
@@ -5938,8 +5951,9 @@ function weekView(){
     '</div>'+
     '<div class="wkacts">'+
       '<button class="btn btn-primary" style="flex:1;min-height:44px" data-act="shareweek">شارك أسبوعك</button>'+
-      (hasPlan ? '<button class="btn btn-ghost" style="flex:1;min-height:44px" data-act="printtbl">اطبع الجدول</button>' : '')+
+      '<button class="btn btn-ghost" style="flex:1;min-height:44px" data-act="invitewa">ابعت لأصحابك</button>'+
     '</div>'+
+    (hasPlan ? '<div class="wkacts"><button class="btn btn-ghost btn-block" style="min-height:44px" data-act="printtbl">اطبع الجدول</button></div>' : '')+
     '<button class="wkrebuild" data-act="rebuild">ابني الخطة من جديد</button>'+
     (hasPlan ? '' : '<div class="foot-note">لسه مفيش دروس ولا خطة. ضيف دروسك من تبويب الدروس، والجدول يتبني لوحده.</div>')+
     '<section class="sect"><div class="sect-h"><h2>الأيام</h2><span class="muted small">علّم على اللي خلص</span></div>'+
@@ -6383,6 +6397,7 @@ function todayView(){
     prayerCard()+
     eodCard()+
     adhLine('top')+
+    invitePrompt()+
     '<section class="sect" style="margin-top:16px">'+
       '<div class="sect-h"><h2>يومك</h2><span class="muted small">'+(c.total ? (c.done + ' من ' + c.total) : '')+'</span></div>'+
       '<div class="tl">'+dayList()+'</div>'+
@@ -8815,6 +8830,249 @@ function streakRow(){
   '</div>';
 }
 
+
+/* =====================================================================
+   v18 — كود QR على الكارت، ودعوة أصحابك على واتساب
+   الكود بيتولّد جوه الملف ده: بايت مود، نسخة ٣ (٢٩×٢٩)، تصحيح أخطاء M.
+   مفيش مكتبة برة ولا نداء شبكة، والرابط نفسه هو اللي بيتحوّل لمربعات.
+   ===================================================================== */
+var QR_LINK = 'https://khitta-app.github.io/Khitta/';
+var QR_N = 29, QR_DATA_CW = 44, QR_EC_CW = 26;
+var QR_EXP = [], QR_LOG = [];
+(function(){
+  var x = 1, i, j;
+  for(i = 0; i < 255; i++){ QR_EXP[i] = x; QR_LOG[x] = i; x <<= 1; if(x & 0x100) x ^= 0x11d; }
+  for(j = 255; j < 512; j++) QR_EXP[j] = QR_EXP[j - 255];
+})();
+function qrMul(a, b){ return (a && b) ? QR_EXP[QR_LOG[a] + QR_LOG[b]] : 0; }
+function qrPolyMul(p, q){
+  var out = [], i, j;
+  for(i = 0; i < p.length + q.length - 1; i++) out.push(0);
+  for(i = 0; i < p.length; i++) for(j = 0; j < q.length; j++) out[i + j] ^= qrMul(p[i], q[j]);
+  return out;
+}
+function qrEc(data, n){
+  var g = [1], buf = data.slice(), i, j;
+  for(i = 0; i < n; i++) g = qrPolyMul(g, [1, QR_EXP[i]]);
+  for(i = 0; i < n; i++) buf.push(0);
+  for(i = 0; i < data.length; i++){
+    var c = buf[i];
+    if(!c) continue;
+    for(j = 0; j < g.length; j++) buf[i + j] ^= qrMul(g[j], c);
+  }
+  return buf.slice(data.length);
+}
+function qrCw(txt){
+  var bytes = [], bits = [], cw = [], i, j, c;
+  for(i = 0; i < txt.length; i++){
+    c = txt.charCodeAt(i);
+    if(c < 0x80) bytes.push(c);
+    else if(c < 0x800){ bytes.push(0xc0 | (c >> 6), 0x80 | (c & 63)); }
+    else { bytes.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63)); }
+  }
+  if(bytes.length > QR_DATA_CW - 2) throw new Error('qr too long');
+  function put(v, n){ for(var k = n - 1; k >= 0; k--) bits.push((v >> k) & 1); }
+  put(4, 4);                 /* بايت مود */
+  put(bytes.length, 8);      /* النسخة ٣: الطول ٨ بت */
+  for(i = 0; i < bytes.length; i++) put(bytes[i], 8);
+  var cap = QR_DATA_CW * 8, term = Math.min(4, cap - bits.length);
+  for(i = 0; i < term; i++) bits.push(0);
+  while(bits.length % 8) bits.push(0);
+  for(i = 0; i < bits.length; i += 8){
+    var v = 0;
+    for(j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+    cw.push(v);
+  }
+  var pad = [0xec, 0x11], pi = 0;
+  while(cw.length < QR_DATA_CW) cw.push(pad[pi++ % 2]);
+  return cw;
+}
+function qrMaskOn(k, r, c){
+  switch(k){
+    case 0: return (r + c) % 2 === 0;
+    case 1: return r % 2 === 0;
+    case 2: return c % 3 === 0;
+    case 3: return (r + c) % 3 === 0;
+    case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+    case 5: return ((r * c) % 2) + ((r * c) % 3) === 0;
+    case 6: return (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
+    default: return (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
+  }
+}
+function qrFmt(mask){
+  var data = mask, d = data << 10;      /* ٠ = مستوى تصحيح M */
+  function nbits(v){ var n = 0; while(v){ n++; v >>>= 1; } return n; }
+  while(nbits(d) - 11 >= 0) d ^= 0x537 << (nbits(d) - 11);
+  return ((data << 10) | d) ^ 0x5412;
+}
+function qrBuild(txt, mask){
+  var N = QR_N, m = [], fn = [], i, j, a, b, v, bit, row, col, k, s, cc, b2, up, q;
+  for(i = 0; i < N; i++){ m.push([]); fn.push([]); for(j = 0; j < N; j++){ m[i].push(0); fn[i].push(false); } }
+  function set(r, c, val){
+    if(r < 0 || c < 0 || r >= N || c >= N) return;
+    m[r][c] = val ? 1 : 0; fn[r][c] = true;
+  }
+  var corners = [[0,0],[0,N-7],[N-7,0]];
+  for(q = 0; q < 3; q++){
+    for(a = -1; a <= 7; a++) for(b = -1; b <= 7; b++){
+      var ring = (a >= 0 && a <= 6 && (b === 0 || b === 6)) || (b >= 0 && b <= 6 && (a === 0 || a === 6));
+      var core = (a >= 2 && a <= 4 && b >= 2 && b <= 4);
+      set(corners[q][0] + a, corners[q][1] + b, ring || core);
+    }
+  }
+  for(i = 8; i < N - 8; i++){ set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+  for(a = -2; a <= 2; a++) for(b = -2; b <= 2; b++){
+    set(22 + a, 22 + b, Math.max(Math.abs(a), Math.abs(b)) !== 1);
+  }
+  set(N - 8, 8, 1);
+  var f = qrFmt(mask);
+  for(i = 0; i < 15; i++){
+    v = (f >> i) & 1;
+    if(i < 6) set(i, 8, v);
+    else if(i < 8) set(i + 1, 8, v);
+    else set(N - 15 + i, 8, v);
+    if(i < 8) set(8, N - i - 1, v);
+    else if(i < 9) set(8, 15 - i, v);
+    else set(8, 15 - i - 1, v);
+  }
+  var cw = qrCw(txt), all = cw.concat(qrEc(cw, QR_EC_CW));
+  var total = all.length * 8;
+  bit = 0; up = true;
+  function nextBit(){
+    if(bit >= total) return 0;
+    var r2 = (all[bit >> 3] >> (7 - (bit & 7))) & 1;
+    bit++;
+    return r2;
+  }
+  for(col = N - 1; col > 0; col -= 2){
+    if(col === 6) col--;
+    for(k = 0; k < N; k++){
+      row = up ? (N - 1 - k) : k;
+      for(s = 0; s < 2; s++){
+        cc = col - s;
+        if(fn[row][cc]) continue;
+        b2 = nextBit();
+        if(qrMaskOn(mask, row, cc)) b2 ^= 1;
+        m[row][cc] = b2;
+      }
+    }
+    up = !up;
+  }
+  return m;
+}
+function qrPenalty(m){
+  var N = m.length, score = 0, i, j, k, run, arr;
+  for(i = 0; i < N; i++){
+    for(j = 0; j < N; j++){
+      var v = m[i][j];
+      if(j + 4 < N && v === m[i][j+1] && v === m[i][j+2] && v === m[i][j+3] && v === m[i][j+4]){
+        run = 5;
+        while(j + run < N && m[i][j + run] === v) run++;
+        score += run - 2;
+        j += run - 5;
+      }
+    }
+  }
+  for(j = 0; j < N; j++){
+    for(i = 0; i < N; i++){
+      var w = m[i][j];
+      if(i + 4 < N && w === m[i+1][j] && w === m[i+2][j] && w === m[i+3][j] && w === m[i+4][j]){
+        run = 5;
+        while(i + run < N && m[i + run][j] === w) run++;
+        score += run - 2;
+        i += run - 5;
+      }
+    }
+  }
+  for(i = 0; i < N - 1; i++) for(j = 0; j < N - 1; j++){
+    var a2 = m[i][j];
+    if(a2 === m[i][j+1] && a2 === m[i+1][j] && a2 === m[i+1][j+1]) score += 3;
+  }
+  var pat = [1,0,1,1,1,0,1];
+  function hit(line, at){
+    for(var t = 0; t < 7; t++) if(line[at + t] !== pat[t]) return false;
+    return true;
+  }
+  for(i = 0; i < N; i++){
+    var rowArr = m[i], colArr = [];
+    for(j = 0; j < N; j++) colArr.push(m[j][i]);
+    for(j = 0; j + 7 <= N; j++){
+      if(hit(rowArr, j)){
+        var before = true, after = true;
+        for(k = 1; k <= 4; k++){ if(j - k >= 0 && rowArr[j-k]) before = false; if(j + 6 + k < N && rowArr[j+6+k]) after = false; }
+        if(before || after) score += 40;
+      }
+      if(hit(colArr, j)){
+        var up2 = true, dn2 = true;
+        for(k = 1; k <= 4; k++){ if(j - k >= 0 && colArr[j-k]) up2 = false; if(j + 6 + k < N && colArr[j+6+k]) dn2 = false; }
+        if(up2 || dn2) score += 40;
+      }
+    }
+  }
+  var dark = 0;
+  for(i = 0; i < N; i++) for(j = 0; j < N; j++) dark += m[i][j];
+  score += Math.floor(Math.abs(dark * 100 / (N * N) - 50) / 5) * 10;
+  return score;
+}
+function qrMatrix(txt){
+  var best = null, bestScore = Infinity, mask, m, sc;
+  for(mask = 0; mask < 8; mask++){
+    m = qrBuild(txt, mask); sc = qrPenalty(m);
+    if(sc < bestScore){ bestScore = sc; best = m; }
+  }
+  return best;
+}
+var qrCardCache = null;
+function qrCardMatrix(){
+  if(!qrCardCache) qrCardCache = qrMatrix(QR_LINK);
+  return qrCardCache;
+}
+/* بيرسم الكود على الكارت: موديول ٥ بكسل، فالمربعات تطلع حادة */
+function qrDrawCard(g, x, y, size){
+  var m = qrCardMatrix(), N = m.length;
+  var u = Math.max(1, Math.floor(size / N));
+  var off = Math.round((size - u * N) / 2);
+  g.fillStyle = '#0b1210';
+  for(var r = 0; r < N; r++){
+    for(var c = 0; c < N; c++){
+      if(m[r][c]) g.fillRect(x + off + c * u, y + off + r * u, u, u);
+    }
+  }
+}
+
+/* ---------- دعوة أصحابك على واتساب ---------- */
+var INVITE_TEXT = 'أنا بذاكر بخطة، بيظبطلي يومي وحصصي.\nجرّبه: ' + QR_LINK;
+function inviteWhatsApp(){
+  var url = 'https://wa.me/?text=' + encodeURIComponent(INVITE_TEXT);
+  try{
+    var w = window.open(url, '_blank', 'noopener');
+    if(!w) location.href = url;
+  }catch(err){
+    try{ location.href = url; }catch(e2){ toast('افتح واتساب وجرب تاني'); }
+  }
+}
+/* أول مرة يعلّم على حاجة خلصها — بنفتكر إننا عرضنا السطر، ومش بنكرره */
+function inviteTick(){
+  if(!S.invite || typeof S.invite !== 'object') S.invite = { tick:false, off:false };
+  if(S.invite.tick || S.invite.off) return;
+  S.invite.tick = true;
+}
+function inviteDismiss(){
+  if(!S.invite || typeof S.invite !== 'object') S.invite = { tick:false, off:false };
+  S.invite.off = true;
+  save(); render();
+}
+function invitePrompt(){
+  var iv = S.invite || {};
+  if(!iv.tick || iv.off) return '';
+  return '<div class="invline">'+
+    '<button class="invmain" data-act="invitewa">'+
+      '<span class="invtx">ابعت خطة لأصحابك على واتساب</span>'+
+    '</button>'+
+    '<button class="invx" data-act="invitedismiss" aria-label="اقفل السطر">×</button>'+
+  '</div>';
+}
+
 /* ---------- كرت الأسبوع: صورة ١٠٨٠×١٣٥٠ تنزل زي صورة الجدول ---------- */
 var CARD_W = 1080, CARD_H = 1350;
 var CARD_FONT = '"Noto Sans Arabic","SF Arabic","Segoe UI",Tahoma,Arial,sans-serif';
@@ -8930,17 +9188,29 @@ function shareCardCanvas(){
     g.fillText('واحد ورا التاني، والفرق بيبان', W / 2, cy + 11);
   }
 
-  /* الفوتر */
+  /* الفوتر: كود QR على الشمال، والاسم وسطر الدعوة على اليمين */
   g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2;
-  g.beginPath(); g.moveTo(P, H - 220); g.lineTo(W - P, H - 220); g.stroke();
+  g.beginPath(); g.moveTo(P, H - 346); g.lineTo(W - P, H - 346); g.stroke();
+
+  var tile = 200, tX = P, tY = H - 304;
+  g.fillStyle = '#ffffff';
+  cardRound(g, tX, tY, tile, tile, 26); g.fill();
+  qrDrawCard(g, tX + 27, tY + 28, 145);
+
   g.textAlign = 'right'; g.fillStyle = '#ffffff';
-  cardFont(g, 800, 40); g.fillText('خطة', W - P, H - 140);
-  cardFont(g, 500, 26); g.fillStyle = 'rgba(255,255,255,.62)';
-  g.fillText('دليلك في الثانوية العامة', W - P, H - 92);
+  cardFont(g, 800, 42); g.fillText('خطة', W - P, H - 254);
+  cardFont(g, 500, 26); g.fillStyle = 'rgba(255,255,255,.66)';
+  g.fillText('دليلك في الثانوية العامة', W - P, H - 212);
+
+  var inviteLine = 'امسح الكود، وابني خطة أسبوعك في دقيقة';
+  cardFont(g, 600, cardFit(g, inviteLine, W - P * 2 - tile - 44, 600, 30));
+  g.fillStyle = 'rgba(255,255,255,.94)';
+  g.fillText(inviteLine, W - P, H - 152);
+
   g.save();
   g.direction = 'ltr'; g.textAlign = 'left';
-  cardFont(g, 500, 26); g.fillStyle = 'rgba(255,255,255,.62)';
-  g.fillText('khitta-app.github.io/Khitta', P, H - 140);
+  cardFont(g, 500, 23); g.fillStyle = 'rgba(255,255,255,.55)';
+  g.fillText('khitta-app.github.io/Khitta', P, H - 66);
   g.restore();
 
   return cv;
@@ -8959,7 +9229,10 @@ function shareWeekCard(){
 document.addEventListener('click', function(e){
   var el = e.target.closest('[data-act]');
   if(!el) return;
-  if(el.getAttribute('data-act') === 'shareweek') shareWeekCard();
+  var act = el.getAttribute('data-act');
+  if(act === 'shareweek') shareWeekCard();
+  else if(act === 'invitewa') inviteWhatsApp();
+  else if(act === 'invitedismiss') inviteDismiss();
 });
 
 </script>
