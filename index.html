@@ -750,6 +750,24 @@ html,body{touch-action:pan-x pan-y}
 .rvtag{display:inline-block;margin-inline-start:8px;font-size:10.5px;font-weight:700;color:var(--accent-ink);
   background:var(--accent-soft);padding:1px 7px;border-radius:99px;vertical-align:middle}
 .blk.task.rvtask .chkwrap{border-color:var(--accent)}
+/* ---------- v15: الشلة — مؤقت وأسئلة ---------- */
+#grRoot .rm-count{font-size:46px;font-weight:800;line-height:1.05;margin-top:12px;text-align:center;
+  font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;letter-spacing:1px;color:var(--accent-ink)}
+#grRoot .rm-done-big{font-size:34px;font-weight:800;line-height:1.25;margin-top:12px;text-align:center;color:var(--accent-ink)}
+#grRoot .rm-by{font-size:12px;color:var(--muted);text-align:center;margin-top:8px;line-height:1.6}
+#grRoot .rm-prog{margin-top:12px;background:var(--accent-soft);color:var(--accent-ink);border-radius:12px;
+  padding:10px 12px;font-size:12.5px;font-weight:800;text-align:center;line-height:1.6}
+#grRoot .rm-prog-n{display:block;font-weight:600;color:var(--muted);margin-top:3px;font-size:11.5px}
+#grRoot .rm-ok{margin-top:12px;text-align:center;font-size:13px;font-weight:700;color:var(--accent-ink)}
+#grRoot .rmq{margin-top:12px}
+#grRoot .rmq-body{font-size:14.5px;line-height:1.8;margin-top:9px;white-space:pre-wrap;overflow-wrap:anywhere}
+#grRoot .rmq-foot{display:flex;align-items:center;gap:8px;margin-top:10px}
+#grRoot .rmq-who{flex:1;min-width:0;font-size:11.5px;color:var(--muted);line-height:1.5}
+#grRoot .rmq-del{width:44px;height:44px;flex:0 0 auto}
+#grRoot .rmq-btn{margin-top:10px;min-height:44px}
+#grRoot .rmsolved{color:var(--accent-ink);font-weight:800}
+#grRoot .rmq.is-solved .rmq-body{color:var(--ink-2)}
+#grRoot textarea.fin{min-height:96px;padding:12px 14px;line-height:1.8;resize:none;font-family:inherit}
 </style>
 </head>
 <body>
@@ -6695,8 +6713,8 @@ function grRefresh(quiet){
     if(d && d.ok === false){ GR.state = 'error'; GR.err = grMsg(d.err); }
     else { GR.state = 'ok'; GR.err = ''; GR.data = d; }
     GR.at = Date.now();
-    grPaint();
-    return GR.data;
+    return rmRefresh().then(function(){ grPaint(); return GR.data; },
+      function(){ grPaint(); return GR.data; });
   }).catch(function(e){
     grFail(e);
     grPaint();
@@ -6728,7 +6746,15 @@ function grPaint(force){
   var a = document.activeElement;
   if(!force && a && a.closest && a.closest('#grRoot') &&
      (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA')) return;
+  var keep = {};
+  Array.prototype.forEach.call(el.querySelectorAll('input,textarea,select'), function(n){
+    if(n.id && n.value) keep[n.id] = n.value;
+  });
   el.innerHTML = grBody();
+  Object.keys(keep).forEach(function(k){
+    var n = document.getElementById(k);
+    if(n && !n.value){ n.value = keep[k]; }
+  });
 }
 function grAgo(iso){
   if(!iso) return null;
@@ -6892,6 +6918,8 @@ function grGroup(g){
         : '<div class="foot-note" style="text-align:right">الكود مع صاحب الشلة.</div>')+
     '</div>';
 
+  out += rmTimerCard(g, me);
+
   out += '<section class="sect"><div class="sect-h"><h2>أعضاء الشلة</h2>'+
       '<span class="muted small">' + ar(n) + ' من ' + ar(GR_MAX) + '</span></div>'+
     '<div class="card" style="padding:6px 14px">' +
@@ -6903,6 +6931,8 @@ function grGroup(g){
     var on = !!(me && me.studying === s.name);
     return '<button class="grchip' + (on ? ' on' : '') + '" data-gr="study" data-sub="' + esc(s.name) + '">' + esc(s.name) + '</button>';
   }).join('');
+  out += rmQuestions(g, me);
+
   out += '<section class="sect"><div class="sect-h"><h2>بتذاكر إيه دلوقتي؟</h2></div><div class="card">'+
     '<div class="grsub">' + (me && me.studying ? 'أصحابك شايفينك: ' + esc(grStudyLine(me).txt) : 'اختار مادة، وأصحابك هيشوفوا إنك بذاكرها.') + '</div>'+
     '<div class="grchips">' + (chips || '<span class="grsub">لسه مفيش مواد — زوّد موادك الأول.</span>') + '</div>'+
@@ -7063,6 +7093,14 @@ function grAct(a, el){
   if(a === 'sesscancel'){ GR.sessOpen = false; GR.note = ''; grPaint(true); return; }
   if(a === 'sesssave'){ grSessSave(); return; }
   if(a === 'sessclear'){ grSessClear(); return; }
+  if(a === 'tstart'){ rmTimerStart(); return; }
+  if(a === 'tdone'){ rmTimerDone(); return; }
+  if(a === 'tstop'){ rmTimerStop(); return; }
+  if(a === 'qopen'){ RM.qOpen = true; GR.note = ''; grPaint(true); return; }
+  if(a === 'qclose'){ RM.qOpen = false; GR.note = ''; grPaint(true); return; }
+  if(a === 'qadd'){ rmQAdd(); return; }
+  if(a === 'qdel'){ rmQDel(el.getAttribute('data-id')); return; }
+  if(a === 'qsolve'){ rmQSolve(el.getAttribute('data-id'), el.getAttribute('data-on') === '1'); return; }
 }
 document.addEventListener('click', function(e){
   var el = (e.target && e.target.closest) ? e.target.closest('[data-gr]') : null;
@@ -7750,6 +7788,7 @@ catchInit();
 render();
 if(S.account) sbProvision(S.account.id);
 khPushBoot();
+rmBoot();
 window.addEventListener('online', function(){ if(S.account) sbProvision(S.account.id); });
 if(S.onboarded){
   if(!S.prayers[todayYmd()]) fetchPrayers();
@@ -7765,6 +7804,327 @@ if(S.onboarded){
     if(!S.focus && S.tab === 'today' && !adhRead.open && !studyPick.open && !document.hidden){ render(); }
   }, 60000);
 }
+/* =====================================================================
+   v15 — الشلة: مؤقت مذاكرة جماعي، أسئلة صعبة مشتركة، وإشعار البدء
+   المؤقت والأسئلة على السيرفر، فبتتشاف عند كل الأعضاء في نفس اللحظة.
+   الإشعار بيوصل جوه التطبيق على طول (أول ما التطبيق يسأل، كل ٣٠ ثانية).
+   وبره التطبيق بيتسجل في طابور على السيرفر، لحد ما بوت الإشعارات ياخده.
+   ===================================================================== */
+var RM = { data:null, at:0, busy:'', qOpen:false };
+var RM_ERR = {
+  noauth:'الشلة محتاجة حساب.',
+  nogroup:'إنت مش في شلة.',
+  notimer:'مفيش مؤقت شغال دلوقتي.',
+  notowner:'اللي بدأ المؤقت أو صاحب الشلة بس يقدر يقفله.',
+  empty:'اكتب السؤال الأول.',
+  long:'السؤال طويل — اختصره شوية.',
+  notyours:'ده مش سؤالك، فمش هتقدر تمسحه.',
+  notfound:'الحاجة دي اتمسحت خلاص.'
+};
+function rmMsg(c){ return RM_ERR[c] || 'حصلت مشكلة. جرب تاني.'; }
+function rmCall(fn, body){
+  return grToken().then(function(tok){
+    if(!tok) throw { offline:true };
+    return sbFetch('/rest/v1/rpc/' + fn, {
+      method:'POST',
+      headers:{ 'Authorization':'Bearer ' + tok.at },
+      body: body || {}
+    });
+  });
+}
+function rmRefresh(){
+  if(!S.account) return Promise.resolve(null);
+  var g = GR.data && GR.data.group;
+  if(!g){ RM.data = null; return Promise.resolve(null); }
+  return rmCall('khitta_room_state', {}).then(function(d){
+    if(d && d.ok === false){ RM.data = null; return null; }
+    RM.data = d || null; RM.at = Date.now();
+    return RM.data;
+  }).catch(function(){ return null; });
+}
+
+/* ---------- المؤقت ---------- */
+/* السيرفر هو المرجع في الوقت، عشان لو ساعة التليفون مش مظبوطة */
+function rmSkew(){
+  var n = (RM.data && RM.data.now) ? new Date(RM.data.now).getTime() : 0;
+  return n ? (n - Date.now()) : 0;
+}
+function rmNow(){ return Date.now() + rmSkew(); }
+function rmLeft(t){
+  if(!t) return 0;
+  var end = new Date(t.ends_at).getTime();
+  if(isNaN(end)) return 0;
+  return Math.max(0, Math.round((end - rmNow()) / 1000));
+}
+/* العد بأرقام لاتينية: الصفر العربي بيتكتب نقطة، وده مش مقروء في حجم كبير */
+function rmMMSS(sec){
+  sec = Math.max(0, Math.round(sec));
+  return pad(Math.floor(sec / 60)) + ':' + pad(sec % 60);
+}
+/* المؤقت بيفضل ظاهر لحد نص ساعة بعد ما يخلص، وبعدها «خلصنا» بتختفي */
+function rmTimerLive(t){
+  if(!t || t.closed_at) return null;
+  var end = new Date(t.ends_at).getTime();
+  if(isNaN(end)) return null;
+  if(rmNow() - end > 30 * 60000) return null;
+  return t;
+}
+function rmTimerCard(g, me){
+  var t = rmTimerLive(RM.data && RM.data.timer);
+  var head = '<div class="sect-h"><h2>مؤقت مذاكرة جماعي</h2></div>';
+  if(!t){
+    return '<section class="sect">' + head + '<div class="card">'+
+      '<div class="grsub">اختار مادة ومدة، والمؤقت هيبدأ عند كل الشلة في نفس اللحظة.</div>'+
+      '<label class="fl">المادة</label>'+
+      '<input class="fin" id="rmSubj" list="grSubOpts" placeholder="مثال: أحياء" autocomplete="off"/>'+
+      '<label class="fl">المدة</label>'+
+      '<select class="fin" id="rmMins">' + [15, 25, 50, 90].map(function(x){
+        return '<option value="' + x + '"' + (x === 25 ? ' selected' : '') + '>' + ar(x) + ' دقيقة</option>';
+      }).join('') + '</select>'+
+      '<button class="btn btn-primary btn-block" style="margin-top:14px" data-gr="tstart">' +
+        (RM.busy === 'tstart' ? 'بنبدأ…' : 'ابدأ المؤقت') + '</button>'+
+      '<div class="foot-note" style="text-align:right">أي حد في الشلة يقدر يبدأه، والباقي بيشوفوا نفس العد.</div>'+
+    '</div></section>';
+  }
+  var left = rmLeft(t);
+  var ended = left <= 0;
+  if(!ended) head = '<div class="sect-h"><h2>مؤقت مذاكرة جماعي</h2><span class="muted small">شغال عند الكل</span></div>';
+  var done = (RM.data && RM.data.done) || [];
+  var meDone = !!(RM.data && RM.data.me_done);
+  var mem = (GR.data && GR.data.members) || [];
+  var canStop = !!(t.by_me || (g && g.is_owner));
+  var out = '<section class="sect">' + head + '<div class="card rmcard">'+
+    '<div class="ec-top"><span class="ec-tag">' + esc(t.subject || 'مذاكرة') + '</span>'+
+      '<span class="ec-days">' + ar(t.mins) + ' دقيقة</span></div>';
+  if(ended){
+    out += '<div class="rm-done-big">خلصنا</div>'+
+      '<div class="rm-by">المؤقت خلص' + (t.by_name ? ' · من ' + esc(t.by_name) : '') + '</div>';
+  }else{
+    out += '<div class="rm-count" id="rmCount">' + rmMMSS(left) + '</div>'+
+      '<div class="rm-by">شغال دلوقتي' + (t.by_name ? ' · من ' + esc(t.by_name) : '') + '</div>';
+  }
+  if(done.length){
+    out += '<div class="rm-prog">' + ar(done.length) + ' من ' + ar(mem.length || done.length) + ' خلصوا'+
+      '<span class="rm-prog-n">' + esc(done.map(function(x){ return x.name; }).join('، ')) + '</span></div>';
+  }
+  if(meDone){
+    out += '<div class="rm-ok">اتسجل إنك خلصت ✓</div>';
+  }else{
+    out += '<button class="btn btn-primary btn-block" style="margin-top:12px" data-gr="tdone">' +
+      (RM.busy === 'tdone' ? 'بنسجل…' : 'خلصت') + '</button>';
+  }
+  if(canStop){
+    out += '<button class="btn btn-ghost btn-block" style="margin-top:6px" data-gr="tstop">' +
+      (RM.busy === 'tstop' ? 'بنقفل…' : 'اقفل المؤقت') + '</button>';
+  }
+  out += '</div></section>';
+  return out;
+}
+
+/* ---------- الأسئلة ---------- */
+function rmQCard(q){
+  var mins = grAgo(q.created_at);
+  var when = (mins === null) ? '' : (mins < 2 ? 'دلوقتي' : (mins < 60 ? 'من ' + ar(mins) + ' دقيقة' : 'من ' + ar(Math.round(mins / 60)) + ' ساعة'));
+  return '<div class="card rmq' + (q.solved ? ' is-solved' : '') + '">'+
+    '<div class="ec-top"><span class="ec-tag">' + esc(q.subject || 'سؤال') + '</span>'+
+      (q.solved ? '<span class="ec-days rmsolved">اتحلت ✓</span>' : '<span class="ec-days">' + esc(when) + '</span>') + '</div>'+
+    '<div class="rmq-body">' + esc(q.body) + '</div>'+
+    '<div class="rmq-foot">'+
+      '<span class="rmq-who">من ' + esc(q.name || 'زميل') +
+        (q.solved && q.solved_name ? ' · الحل من ' + esc(q.solved_name) : '') + '</span>'+
+      (q.mine ? '<button class="del rmq-del" data-gr="qdel" data-id="' + esc(q.id) + '" aria-label="امسح السؤال">' + ICON.trash + '</button>' : '')+
+    '</div>'+
+    '<button class="btn ' + (q.solved ? 'btn-ghost' : 'btn-primary') + ' btn-block rmq-btn" data-gr="qsolve" data-id="' + esc(q.id) + '" data-on="' + (q.solved ? '0' : '1') + '">' +
+      (q.solved ? 'لسه مش محلولة' : 'عرفت أحلها') + '</button>'+
+  '</div>';
+}
+function rmQuestions(g, me){
+  var d = RM.data || {};
+  var qs = d.questions || [];
+  var out = '<section class="sect"><div class="sect-h"><h2>أسئلة صعبة</h2>'+
+    '<span class="muted small">' + (qs.length ? ar(qs.length) + ' سؤال' : '') + '</span></div>';
+  if(RM.qOpen){
+    out += '<div class="card">'+
+      '<label class="fl" style="margin-top:0">المادة</label>'+
+      '<input class="fin" id="rmQSubj" list="grSubOpts" placeholder="مثال: فيزياء" autocomplete="off"/>'+
+      '<label class="fl">السؤال</label>'+
+      '<textarea class="fin rm-ta" id="rmQBody" rows="4" maxlength="500" placeholder="اكتب السؤال اللي وقف معاك"></textarea>'+
+      '<div style="display:flex;gap:8px;margin-top:14px">'+
+        '<button class="btn btn-primary" style="flex:1" data-gr="qadd">' + (RM.busy === 'qadd' ? 'بنضيف…' : 'ضيف السؤال') + '</button>'+
+        '<button class="btn btn-ghost" style="flex:1" data-gr="qclose">إلغاء</button>'+
+      '</div>'+
+      '<div class="foot-note" style="text-align:right">أصحابك هيشوفوه، وأي حد يعرف يحله يعلّم عليه.</div>'+
+    '</div>';
+  }else{
+    out += '<div class="card">'+
+      '<div class="grsub">' + (qs.length ? 'اللي وقف معاك حطه هنا، وأصحابك يشوفوه.' : 'لسه مفيش أسئلة. حط أول سؤال، والباقي يشوفه.') + '</div>'+
+      '<button class="btn ' + (qs.length ? 'btn-ghost' : 'btn-primary') + ' btn-block" style="margin-top:12px" data-gr="qopen">ضيف سؤال</button>'+
+    '</div>';
+  }
+  qs.forEach(function(q){ out += rmQCard(q); });
+  return out + '</section>';
+}
+
+/* ---------- الأفعال ---------- */
+function rmTimerStart(){
+  if(RM.busy) return;
+  var sEl = document.getElementById('rmSubj'), mEl = document.getElementById('rmMins');
+  var subj = sEl ? String(sEl.value || '').trim() : '';
+  var mins = mEl ? (+mEl.value || 25) : 25;
+  if(!subj){ GR.note = 'اكتب المادة الأول.'; grPaint(true); return; }
+  RM.busy = 'tstart'; GR.note = '';
+  grPaint(true);
+  rmCall('khitta_timer_start', { p_subject: subj, p_mins: mins }).then(function(d){
+    RM.busy = '';
+    if(d && d.ok){ toast('المؤقت بدأ عند الشلة كلها'); buzz(20); return grRefresh(true); }
+    GR.note = rmMsg(d && d.err); grPaint(true);
+  }).catch(function(e){
+    RM.busy = ''; grFail(e); grPaint(true);
+  });
+}
+function rmTimerDone(){
+  if(RM.busy) return;
+  RM.busy = 'tdone'; GR.note = '';
+  grPaint(true);
+  rmCall('khitta_timer_done', {}).then(function(d){
+    RM.busy = '';
+    if(d && d.ok){ toast('تمام، الشلة شافت إنك خلصت'); buzz(20); return grRefresh(true); }
+    GR.note = rmMsg(d && d.err); grPaint(true);
+  }).catch(function(e){
+    RM.busy = ''; grFail(e); grPaint(true);
+  });
+}
+function rmTimerStop(){
+  if(RM.busy) return;
+  RM.busy = 'tstop'; GR.note = '';
+  grPaint(true);
+  rmCall('khitta_timer_stop', {}).then(function(d){
+    RM.busy = '';
+    if(d && d.ok){ GR.note = 'اتقفل المؤقت.'; return grRefresh(true); }
+    GR.note = rmMsg(d && d.err); grPaint(true);
+  }).catch(function(e){
+    RM.busy = ''; grFail(e); grPaint(true);
+  });
+}
+function rmQAdd(){
+  if(RM.busy) return;
+  var sEl = document.getElementById('rmQSubj'), bEl = document.getElementById('rmQBody');
+  var subj = sEl ? String(sEl.value || '').trim() : '';
+  var body = bEl ? String(bEl.value || '').trim() : '';
+  if(body.length < 3){ GR.note = 'اكتب السؤال الأول.'; grPaint(true); return; }
+  RM.busy = 'qadd'; GR.note = '';
+  grPaint(true);
+  rmCall('khitta_q_add', { p_subject: subj, p_body: body }).then(function(d){
+    RM.busy = '';
+    if(d && d.ok){ RM.qOpen = false; GR.note = 'السؤال اتحط، وأصحابك هيشوفوه.'; return grRefresh(true); }
+    GR.note = rmMsg(d && d.err); grPaint(true);
+  }).catch(function(e){
+    RM.busy = ''; grFail(e); grPaint(true);
+  });
+}
+function rmQDel(id){
+  if(RM.busy || !id) return;
+  if(typeof confirm === 'function' && !confirm('هتمسح السؤال ده؟')) return;
+  RM.busy = 'qdel';
+  rmCall('khitta_q_del', { p_id: id }).then(function(d){
+    RM.busy = '';
+    if(d && d.ok){ GR.note = 'اتمسح السؤال.'; return grRefresh(true); }
+    GR.note = rmMsg(d && d.err); grPaint(true);
+  }).catch(function(e){
+    RM.busy = ''; grFail(e); grPaint(true);
+  });
+}
+function rmQSolve(id, on){
+  if(RM.busy || !id) return;
+  RM.busy = 'qsolve';
+  rmCall('khitta_q_solve', { p_id: id, p_on: !!on }).then(function(d){
+    RM.busy = '';
+    if(d && d.ok){ if(on) toast('تمام، اتعلّم إنها اتحلت'); return grRefresh(true); }
+    GR.note = rmMsg(d && d.err); grPaint(true);
+  }).catch(function(e){
+    RM.busy = ''; grFail(e); grPaint(true);
+  });
+}
+
+/* ---------- إشعار البدء ---------- */
+function rmSeenLoad(){
+  var g = GR.data && GR.data.group;
+  if(!g) return null;
+  try{ var raw = localStorage.getItem('khitta.rmseen.' + g.id); return raw ? JSON.parse(raw) : null; }catch(e){ return null; }
+}
+function rmSeenSave(o){
+  var g = GR.data && GR.data.group;
+  if(!g) return;
+  try{ localStorage.setItem('khitta.rmseen.' + g.id, JSON.stringify(o)); }catch(e){}
+}
+function rmLocalNote(title, body){
+  try{
+    if(!('Notification' in window) || Notification.permission !== 'granted') return;
+    if(!navigator.serviceWorker || !navigator.serviceWorker.ready) return;
+    navigator.serviceWorker.ready.then(function(reg){
+      if(!reg || !reg.showNotification) return;
+      reg.showNotification(title, { body:body, icon:'./icon-192.png', badge:'./icon-192.png',
+        tag:'khitta-room', renotify:true, dir:'rtl', lang:'ar', data:{ url:'./' } });
+    }).catch(function(){});
+  }catch(e){}
+}
+function rmNotice(d){
+  if(!d || !d.ok || !d.group) return false;
+  var prev = rmSeenLoad();
+  var seen = prev || { t:'', q:0 };
+  var changed = false, t = d.timer;
+  if(t && !t.closed_at && t.id && t.id !== seen.t){
+    var left = Math.round((new Date(t.ends_at).getTime() - rmNow()) / 60000);
+    if(seen.t && !t.by_me && left > 0){
+      var msg = (t.by_name || 'حد في الشلة') + ' بدأ مؤقت ' + (t.subject || 'مذاكرة') + ' · ' + ar(t.mins) + ' دقيقة';
+      toast(msg); buzz(30);
+      rmLocalNote('الشلة بتبدأ مذاكرة', msg);
+      changed = true;
+    }
+    seen.t = t.id;
+  }
+  var qn = +d.q_n || 0;
+  if(qn > (+seen.q || 0) && (+seen.q || 0) > 0 && d.q_last && !changed){
+    toast('سؤال جديد في الشلة');
+    rmLocalNote('سؤال جديد في الشلة', (d.q_last.name || 'زميل') + ' · ' + (d.q_last.subject || 'سؤال'));
+    changed = true;
+  }
+  seen.q = qn;
+  rmSeenSave(seen);
+  return changed;
+}
+var rmPingBusy = false;
+function rmPing(){
+  if(!S.onboarded || !S.account || document.hidden) return;
+  if(!GR.data || !GR.data.group) return;
+  if(rmPingBusy) return;
+  rmPingBusy = true;
+  rmCall('khitta_room_ping', {}).then(function(d){
+    rmPingBusy = false;
+    var ch = rmNotice(d);
+    if(ch && (S.tab || 'today') === 'room') grRefresh(true);
+  }).catch(function(){ rmPingBusy = false; });
+}
+/* العد التنازلي بيتحرك كل ثانية، من غير ما الصفحة كلها تترسم تاني */
+setInterval(function(){
+  var el = document.getElementById('rmCount');
+  if(!el) return;
+  var t = rmTimerLive(RM.data && RM.data.timer);
+  if(!t) return;
+  var left = rmLeft(t);
+  el.textContent = rmMMSS(left);
+  if(left <= 0){ buzz(40); grPaint(true); }
+}, 1000);
+function rmBoot(){
+  setInterval(function(){ try{ rmPing(); }catch(e){} }, 30000);
+  window.addEventListener('online', function(){
+    setTimeout(function(){ try{ rmPing(); }catch(e){} }, 1500);
+  });
+  window.addEventListener('visibilitychange', function(){
+    if(!document.hidden){ try{ rmPing(); }catch(e){} }
+  });
+}
+
 </script>
 </body>
 </html>
