@@ -3298,6 +3298,7 @@ function needsWelcome(){ return !S.onboarded && !(S.accounts||[]).length && !Obj
 /* ---------- account screen ---------- */
 var accountMode = false;
 var acctMode = '';
+var forgotMode = false;
 function acctTab(){ return acctMode || ((S.accounts && S.accounts.length) ? 'in' : 'up'); }
 function accountView(){
   if(S.account) return signedInView();
@@ -3321,6 +3322,15 @@ function accountView(){
         '<label class="fl">تأكيد كلمة السر</label>'+
         '<input class="fin" id="inPass2" type="password" placeholder="اكتبها تاني" autocomplete="new-password"/>')+
       '<button class="btn btn-primary btn-block" style="margin-top:16px" data-act="'+(isIn?'signin':'signup')+'">'+(isIn?'ادخل':'اعمل حسابي')+'</button>'+
+      (isIn && !forgotMode ? '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="forgot">نسيت كلمة السر</button>' : '')+
+      (isIn && forgotMode ? '<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">'+
+        '<label class="fl" style="margin-top:0">كلمة سر جديدة</label>'+
+        '<input class="fin" id="inNew1" type="password" placeholder="٤ حروف على الأقل" autocomplete="new-password"/>'+
+        '<label class="fl">اكتبها تاني</label>'+
+        '<input class="fin" id="inNew2" type="password" placeholder="اكتبها تاني" autocomplete="new-password"/>'+
+        '<button class="btn btn-primary btn-block" style="margin-top:12px" data-act="setpass">غيّر كلمة السر</button>'+
+        '<div class="foot-note" style="text-align:right">بياناتك هتفضل زي ما هي.</div>'+
+      '</div>' : '')+
     '</div>'+
     (isIn && S.justOut ? '<div class="note" style="margin-top:12px"><span class="grow">خرجت من حسابك. بياناتك زي ما هي — ادخل بنفس الاسم وكلمة السر وترجع تلاقي كل حاجة.</span></div>' : '')+
     '<div class="foot-note">'+(isIn?'الدخول بنفس الاسم ونفس كلمة السر، على نفس التليفون.':'من غير حساب، الشلة والمجموعة هيقفلوا لحد ما تعمل واحد.')+'</div>'+
@@ -3950,7 +3960,7 @@ document.addEventListener('click', function(e){
     render(); window.scrollTo(0,0); return;
   }
   if(act === 'backapp'){ accountMode = false; sessionMode = false; S.justOut = false; save(); render(); return; }
-  if(act === 'acctmode'){ acctMode = el.getAttribute('data-k'); render(); window.scrollTo(0,0); return; }
+  if(act === 'acctmode'){ acctMode = el.getAttribute('data-k'); forgotMode = false; render(); window.scrollTo(0,0); return; }
   if(act === 'ownertap'){
     ownerTapCount++;
     if(ownerTapCount >= 7){
@@ -3997,6 +4007,25 @@ document.addEventListener('click', function(e){
     if(findAccount(nm)){ toast('الاسم ده معمول بيه حساب — ادخل بكلمة السر'); return; }
     if(el && !el.disabled){ el.disabled = true; el.textContent = 'بنعمل حسابك…'; }
     setTimeout(function(){ doSignupNow(nm, ps); }, 140);
+    return;
+  }
+  if(act === 'forgot'){
+    var nmF = normName((document.getElementById('inName')||{}).value || '');
+    if(!nmF){ toast('اكتب اسمك فوق الأول'); return; }
+    if(!findAccount(nmF)){ toast('مفيش حساب بالاسم ده على التليفون'); return; }
+    forgotMode = true; render(); window.scrollTo(0,0); return;
+  }
+  if(act === 'setpass'){
+    var nmG = normName((document.getElementById('inName')||{}).value || '');
+    var p1 = (document.getElementById('inNew1')||{}).value || '';
+    var p2 = (document.getElementById('inNew2')||{}).value || '';
+    var fG = findAccount(nmG);
+    if(!fG){ toast('مفيش حساب بالاسم ده على التليفون'); return; }
+    if(String(p1).length < 4){ toast('٤ حروف على الأقل'); return; }
+    if(p1 !== p2){ toast('كلمتين السر مش زي بعض'); return; }
+    fG.hash = hashPass(p1); save();
+    forgotMode = false; render(); window.scrollTo(0,0);
+    toast('كلمة السر اتغيرت — ادخل بيها');
     return;
   }
   if(act === 'signin'){
