@@ -787,6 +787,57 @@ html,body{touch-action:pan-x pan-y}
 .rm-photo-x{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
   background:rgba(255,255,255,.15);color:#fff;font-size:13px;font-weight:700;padding:10px 22px;border-radius:99px}
 #grRoot textarea.fin{min-height:96px;padding:12px 14px;line-height:1.8;resize:none;font-family:inherit}
+
+/* ---------- v16: سجل الأسئلة الصعبة — شخصي ---------- */
+.wqchip{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 13px;border-radius:12px;
+  background:var(--surface-2);color:var(--ink-2);font-size:13px;font-weight:700;max-width:100%}
+.wqchip:active{transform:scale(.985)}
+.wqchip svg{width:15px;height:15px;flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.wqchip-due{background:var(--warn-soft);color:var(--warn)}
+.wqbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.wqbar .btn{flex:1;min-height:46px;font-size:14px}
+.wqpick button{min-height:44px;padding:0 14px;font-size:13.5px}
+.wqbar .btn svg{width:18px;height:18px;flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.wqcard{margin-top:12px}
+.wqcard-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wqlesson{font-size:12px;font-weight:800;color:var(--accent-ink);background:var(--accent-soft);
+  padding:3px 9px;border-radius:99px;max-width:68%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wqwhen{font-size:12px;color:var(--muted);white-space:nowrap}
+.wqwhen-due{color:var(--warn);font-weight:800}
+.wqbody{font-size:15px;line-height:1.8;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.wqimg{display:block;width:100%;height:auto;max-height:320px;object-fit:cover;border-radius:14px;
+  margin-top:10px;background:var(--surface-2)}
+.wqacts{display:flex;align-items:center;gap:8px;margin-top:12px}
+.wqacts .btn{flex:1;min-height:46px;font-size:13.5px}
+.wqacts .del{width:44px;height:44px;flex:0 0 auto}
+.wqsolved-h{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+  min-height:44px;padding:0 2px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.wqsolved-h svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wqsolved .frow{border-top:0}
+.wqtoday{display:flex;align-items:center;gap:9px;margin-top:12px;padding:8px 8px 8px 12px;
+  border-radius:16px;background:var(--warn-soft);color:var(--warn)}
+.wqtoday-txt{flex:1;min-width:0;font-size:13.5px;font-weight:700;line-height:1.5}
+.wqtoday-b{flex:0 0 auto;min-height:44px;padding:0 16px;font-size:13.5px;font-weight:800;
+  border-radius:12px;background:var(--warn);color:#fff}
+.wqtoday-x{flex:0 0 auto;width:44px;height:44px;display:grid;place-items:center;font-size:19px;
+  line-height:1;color:var(--warn);opacity:.75}
+.wqrev{margin-top:16px}
+.wqrev-prog{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;
+  font-weight:800;color:var(--muted)}
+.wqrev-body{font-size:20px;line-height:1.75;font-weight:600;margin-top:14px;
+  white-space:pre-wrap;overflow-wrap:anywhere}
+.wqrev-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.wqrev-acts .btn{min-height:58px;font-size:15px;font-weight:800;padding:0 8px}
+.wqdone{text-align:center;padding:26px 16px}
+.wqdone-t{font-size:20px;font-weight:800}
+.wqfile{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
+.wqshot{position:relative;margin-top:10px;border-radius:14px;overflow:hidden;background:var(--surface-2)}
+.wqshot img{display:block;width:100%;max-height:260px;object-fit:cover}
+.wqshot-x{position:absolute;top:8px;inset-inline-start:8px;width:44px;height:44px;border-radius:99px;
+  background:rgba(11,13,12,.72);color:#fff;font-size:19px;line-height:1;display:flex;align-items:center;justify-content:center}
+.wqta{width:100%;min-height:120px;border-radius:12px;border:0;background:var(--surface-2);
+  padding:12px 14px;line-height:1.8;resize:none;font-family:inherit;font-size:15px;color:var(--ink)}
+.wqta:focus{box-shadow:inset 0 0 0 1.5px var(--accent);background:var(--surface)}
 </style>
 </head>
 <body>
@@ -873,7 +924,8 @@ function blank(){
     emerg:null, summaries:null, quiz:null, draftSummary:null,
     backlog:[],
     adhkar:null,
-    quran:{ on:true, at:'20:30', pages:1 }
+    quran:{ on:true, at:'20:30', pages:1 },
+    wrong:[], wrongDismiss:''
   };
 }
 function load(){
@@ -919,6 +971,8 @@ function load(){
       else { if(!o.account.id) o.account.id = uid(); o.accounts.push(o.account); }
     }
     if(!Array.isArray(o.summaries)) o.summaries = [];
+    if(!Array.isArray(o.wrong)) o.wrong = [];
+    if(typeof o.wrongDismiss !== 'string') o.wrongDismiss = '';
     return Object.assign(b, o);
   }catch(e){ return blank(); }
 }
@@ -1802,6 +1856,7 @@ function subjectRows(){
         '<input class="in-name" data-act="name" data-id="'+s.id+'" value="'+esc(s.name)+'" placeholder="اسم المادة" autocomplete="off"/>'+
         '<button class="del" data-act="del" data-id="'+s.id+'" aria-label="حذف المادة">'+ICON.trash+'</button>'+
       '</div>'+
+      wqChip(s)+
     '</div>';
   }).join('');
 }
@@ -5464,6 +5519,7 @@ function subjectsView(){
     '<div class="slead"><h2>موادك</h2><p>المواد اللي بتذاكرها. الخطة بتوزّع البلوكات عليها.</p></div>'+
     '<div class="sub-list">'+(subjectRows() || '<div class="card" style="text-align:center;color:var(--muted);font-size:14px">لسه مفيش مواد.</div>')+'</div>'+
     '<button class="addbtn" data-act="addsub">+ زوّد مادة</button>'+
+    '<button class="addbtn" style="margin-top:10px" data-wq="new">+ سؤال صعب</button>'+
   '</div>';
 }
 
@@ -6299,6 +6355,7 @@ function todayView(){
   return '<div class="wrap">'+
     lessonReminder()+
     '<div class="dayhead">'+esc(daySentence())+'</div>'+
+    wqTodayCard()+
     installHint()+
     '<button class="addtask" data-act="addtask">+ مهمة</button>'+
     prayerCard()+
@@ -6383,6 +6440,9 @@ function renderMain(){
   if(accountMode){ app.innerHTML = (S.onboarded ? acctHeader() : '') + accountView(); return; }
   if(sessionMode){ app.innerHTML = sessionHeader() + sessionView(); renderFocus(); return; }
   if(backlogMode){ app.innerHTML = backlogHeader() + backlogView(); return; }
+  if(wqRev.on){ app.innerHTML = wqHead(wqRev.sub ? nameOf(wqRev.sub) : 'أسئلة صعبة', 'مراجعة السؤال اللي وقف معاك', 'revback') + wqRevView(); return; }
+  if(wqAddMode){ app.innerHTML = wqAddHeader() + wqAddView(); return; }
+  if(wqMode){ app.innerHTML = wqHead(nameOf(wqSub), 'أسئلة صعبة', 'back') + wqView(); return; }
   if(emergencyMode){ app.innerHTML = emergHeader() + emergView(); return; }
   if(summaryMode){ app.innerHTML = summaryHeader() + summaryView(); return; }
   if(quizMode){ app.innerHTML = quizHeader() + quizView(); return; }
@@ -6656,7 +6716,8 @@ function viewSig(){
   return [S.tab || 'today', S.onboarded ? 1 : 0, setupMode ? 1 : 0, setupStep,
     accountMode ? 1 : 0, sessionMode ? 1 : 0, backlogMode ? 1 : 0, emergencyMode ? 1 : 0,
     summaryMode ? 1 : 0, quizMode ? 1 : 0, recMode ? 1 : 0, printMode ? 1 : 0,
-    adhRead.open ? 1 : 0, studyPick.open ? 1 : 0, S.roomTab || '', S.focus ? 1 : 0].join('|');
+    adhRead.open ? 1 : 0, studyPick.open ? 1 : 0, S.roomTab || '', S.focus ? 1 : 0,
+    wqMode ? 1 : 0, wqAddMode ? 1 : 0, wqRev.on ? 1 : 0].join('|');
 }
 function restoreScroll(y){
   try{
@@ -7816,6 +7877,416 @@ function sbSignOutNet(){
     try{ localStorage.removeItem(SB_STORE + id); }catch(e){}
   }, 4000);
 }
+
+/* =====================================================================
+   v16 — سجل الأسئلة الصعبة (شخصي)
+   الطالب بيحط السؤال اللي غلط فيه بنفسه، ويتعلّم بمادة ودرس، ويرجعله
+   في المراجعة على فترات: ١، ٣، ٧، ١٦، ٣٥ يوم. كله على التليفون، من
+   غير سيرفر ومن غير شلة.
+   ===================================================================== */
+var WQ_GAPS = [1, 3, 7, 16, 35];
+var wqMode = false, wqSub = '', wqAddMode = false, wqSolvedOpen = false;
+var wqForm = { sub:'', lesson:'', body:'', photo:'' };
+var wqRev = { on:false, sub:'', ids:[], i:0, done:false };
+
+function wqList(){
+  if(!Array.isArray(S.wrong)) S.wrong = [];
+  return S.wrong;
+}
+function wqById(id){
+  var a = wqList();
+  for(var i = 0; i < a.length; i++){ if(a[i] && a[i].id === id) return a[i]; }
+  return null;
+}
+function wqId(){ return 'w' + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100); }
+function wqIsDue(q){ return !!q && !q.solved && !!q.due && String(q.due) <= todayYmd(); }
+function wqOpenOf(sub){
+  return wqList().filter(function(q){
+    return q && !q.solved && (!sub || q.sub === sub);
+  }).sort(function(a, b){ return (+b.ts || 0) - (+a.ts || 0); });
+}
+function wqDueOf(sub){ return wqOpenOf(sub).filter(wqIsDue); }
+function wqSolvedOf(sub){
+  return wqList().filter(function(q){
+    return q && q.solved && (!sub || q.sub === sub);
+  }).sort(function(a, b){ return (+b.solvedTs || 0) - (+a.solvedTs || 0); });
+}
+/* الحفظ بيتحقق لوحده: لو المساحة خلصت، بنشيل الصورة ونحفظ النص */
+function wqSave(){
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; return true; }
+  catch(e){ storageOK = false; return false; }
+}
+function wqWhen(q){
+  if(!q) return '';
+  if(q.solved) return 'اتحلت';
+  if(wqIsDue(q)) return 'مستنية المراجعة';
+  return 'المراجعة ' + fmtDayShort(q.due || todayYmd());
+}
+
+/* ---------- الشريحة في تبويب المواد ---------- */
+function wqChip(s){
+  if(!s) return '';
+  var open = wqOpenOf(s.id);
+  if(!open.length) return '';
+  var due = open.filter(wqIsDue).length;
+  var txt = due ? (due + ' مستنية المراجعة') : ('أسئلة صعبة · ' + open.length);
+  return '<div class="subcard-meta">' +
+    '<button class="wqchip' + (due ? ' wqchip-due' : '') + '" data-wq="open" data-sub="' + esc(s.id) + '">' +
+      ICON.target + '<span>' + esc(txt) + '</span>' +
+    '</button></div>';
+}
+
+/* ---------- كارت النهاردة ---------- */
+function wqTodayCard(){
+  var due = wqDueOf('');
+  if(!due.length) return '';
+  if(S.wrongDismiss === todayYmd()) return '';
+  return '<div class="wqtoday">' +
+    '<div class="wqtoday-txt">عندك ' + due.length + ' أسئلة صعبة مستنية المراجعة</div>' +
+    '<button class="wqtoday-b" data-wq="revall">راجع</button>' +
+    '<button class="wqtoday-x" data-wq="dismiss" aria-label="شيل الكارت النهاردة">×</button>' +
+  '</div>';
+}
+
+/* ---------- الهيدر ---------- */
+function wqHead(title, sub, act, label){
+  return '<header class="top"><div class="wrap top-in"><div class="logo">خ</div>' +
+    '<div style="flex:1;min-width:0"><h1>' + esc(title) + '</h1><div class="hsub">' + esc(sub) + '</div></div>' +
+    '<button class="btn btn-ghost" style="min-height:44px;padding:0 14px;font-size:13px" data-wq="' + act + '">' +
+      esc(label || 'رجوع') + '</button>' +
+  '</div></header>';
+}
+
+/* ---------- كارت سؤال ---------- */
+function wqCard(q, isDue){
+  return '<div class="card wqcard">' +
+    '<div class="wqcard-top">' +
+      '<span class="wqlesson">' + esc(q.lesson || nameOf(q.sub)) + '</span>' +
+      '<span class="wqwhen' + (isDue ? ' wqwhen-due' : '') + '">' + esc(wqWhen(q)) + '</span>' +
+    '</div>' +
+    (q.body ? '<div class="wqbody">' + esc(q.body) + '</div>' : '') +
+    (q.photo ? '<img class="wqimg" src="' + esc(q.photo) + '" alt="صورة السؤال"/>' : '') +
+    '<div class="wqacts">' +
+      '<button class="btn btn-primary" data-wq="know" data-id="' + esc(q.id) + '">عرفت أحلها</button>' +
+      '<button class="del" data-wq="del" data-id="' + esc(q.id) + '" aria-label="امسح السؤال">' + ICON.trash + '</button>' +
+    '</div>' +
+  '</div>';
+}
+
+/* ---------- شاشة المادة ---------- */
+function wqView(){
+  var s = byId(wqSub);
+  if(!s){
+    return '<div class="wrap"><div class="card" style="margin-top:16px;text-align:center;padding:24px 16px">' +
+      '<div class="fname" style="font-size:16px">المادة دي مش موجودة</div>' +
+      '<div class="fst" style="margin-top:6px;white-space:normal">ارجع لموادك وجرب تاني.</div></div></div>';
+  }
+  var open = wqOpenOf(s.id), due = open.filter(wqIsDue), solved = wqSolvedOf(s.id);
+  var out = '<div class="wrap">';
+  if(due.length){
+    out += '<button class="btn btn-primary btn-block" style="margin-top:14px;background:var(--warn)" data-wq="revsub">' +
+      'راجع المستني · ' + due.length + '</button>';
+  }
+  out += '<button class="addbtn" style="margin-top:' + (due.length ? '10' : '16') + 'px" data-wq="new">+ سؤال</button>';
+  open.forEach(function(q){ out += wqCard(q, wqIsDue(q)); });
+  if(!open.length){
+    out += '<div class="card" style="margin-top:12px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.7">' +
+      'مفيش أسئلة مستنية في ' + esc(s.name) + '. أول ما يوقف معاك سؤال، ضيفه هنا.</div>';
+  }
+  if(solved.length){
+    out += '<section class="sect"><button class="wqsolved-h" data-wq="solvedtoggle" aria-expanded="' +
+      (wqSolvedOpen ? 'true' : 'false') + '"><span>اتحلت · ' + solved.length + '</span>' + ICON.chev + '</button>';
+    if(wqSolvedOpen){
+      out += '<div class="wqsolved">' + solved.map(function(q){
+        var lab = q.body ? q.body : (q.lesson || nameOf(q.sub));
+        return '<div class="frow">' +
+          '<span class="fmeta2"><span class="fname">' + esc(lab) + '</span>' +
+            '<span class="fst on">اتحلت</span></span>' +
+          '<button class="del" data-wq="del" data-id="' + esc(q.id) + '" aria-label="امسح السؤال">' + ICON.trash + '</button>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
+    out += '</section>';
+  }
+  out += '<div class="foot-note">السؤال بيرجعلك بعد يوم، وبعدها ٣ أيام، وبعدها ٧ و١٦ و٣٥. اللي بتعرف تحله بيبعد، واللي لسه صعب بيرجع بكرة.</div>';
+  return out + '</div>';
+}
+
+/* ---------- المراجعة ---------- */
+function wqStartReview(subId){
+  var qs = wqDueOf(subId || '').slice().sort(function(a, b){
+    var x = String(a.due || ''), y = String(b.due || '');
+    return x < y ? -1 : (x > y ? 1 : 0);
+  });
+  if(!qs.length){ toast('مفيش أسئلة مستنية دلوقتي'); return; }
+  wqRev = { on:true, sub:subId || '', ids:qs.map(function(q){ return q.id; }), i:0, done:false };
+  wqMode = false; wqAddMode = false;
+  render(); window.scrollTo(0, 0);
+}
+function wqRevView(){
+  if(wqRev.done || wqRev.i >= wqRev.ids.length){
+    return '<div class="wrap"><div class="card wqrev wqdone">' +
+      '<div class="wqdone-t">خلصت المراجعة</div>' +
+      '<div class="muted" style="margin-top:8px;font-size:13.5px;line-height:1.8">' +
+        wqRev.ids.length + ' سؤال عدّيت عليهم. اللي عرفته هيرجعلك بعدين، واللي لسه صعب هيرجعلك بكرة.</div>' +
+      '<button class="btn btn-primary btn-block" style="margin-top:16px" data-wq="revend">تمام</button>' +
+    '</div></div>';
+  }
+  var q = wqById(wqRev.ids[wqRev.i]);
+  if(!q){ wqRev.i++; return wqRevView(); }
+  return '<div class="wrap"><div class="card wqrev">' +
+    '<div class="wqrev-prog"><span>' + (wqRev.i + 1) + ' من ' + wqRev.ids.length + '</span>' +
+      '<span class="wqlesson">' + esc(q.lesson || nameOf(q.sub)) + '</span></div>' +
+    (q.body ? '<div class="wqrev-body">' + esc(q.body) + '</div>' : '') +
+    (q.photo ? '<img class="wqimg" src="' + esc(q.photo) + '" alt="صورة السؤال"/>' : '') +
+    '<div class="wqrev-acts">' +
+      '<button class="btn btn-primary" data-wq="revknow">عرفت أحلها</button>' +
+      '<button class="btn btn-ghost" data-wq="revhard">لسه صعبة</button>' +
+    '</div>' +
+  '</div></div>';
+}
+function wqAnswer(id, knew){
+  var q = wqById(id);
+  if(!q) return;
+  if(knew){
+    q.box = Math.min(WQ_GAPS.length, (+q.box || 0) + 1);
+    if(q.box >= WQ_GAPS.length){ q.solved = true; q.solvedTs = Date.now(); }
+    else q.due = addDays(todayYmd(), WQ_GAPS[q.box]);
+  }else{
+    q.box = 0; q.due = addDays(todayYmd(), WQ_GAPS[0]);
+  }
+  wqSave();
+}
+
+/* ---------- إضافة سؤال ---------- */
+function wqLessons(subId){
+  var s = byId(subId), out = [], seen = {};
+  function push(v){
+    v = String(v || '').trim();
+    if(!v || seen[v]) return;
+    seen[v] = 1; out.push(v);
+  }
+  (S.lessons || []).forEach(function(l){
+    if(!l) return;
+    if(l.sub && l.sub === subId) return push(l.name);
+    if(s && l.name && normName(l.name) === normName(s.name)) push(l.name);
+  });
+  wqList().forEach(function(q){
+    if(q && q.sub === subId) push(q.lesson);
+  });
+  return out.slice(0, 12);
+}
+function wqSync(){
+  var a = document.getElementById('wqLesson'), b = document.getElementById('wqBody');
+  if(a) wqForm.lesson = String(a.value || '');
+  if(b) wqForm.body = String(b.value || '');
+}
+function wqAddHeader(){
+  return wqHead('سؤال صعب', byId(wqForm.sub) ? nameOf(wqForm.sub) : 'سجّله هنا وارجعله في المراجعة', 'addback');
+}
+function wqAddView(){
+  var subs = subjectsList();
+  if(!subs.length){
+    return '<div class="wrap"><div class="card" style="margin-top:16px;text-align:center;padding:24px 16px">' +
+      '<div class="fname" style="font-size:16px">محتاج مادة الأول</div>' +
+      '<div class="fst" style="margin-top:6px;white-space:normal">زوّد موادك، وبعدها اكتب السؤال اللي وقف معاك.</div>' +
+      '<button class="btn btn-primary btn-block" style="margin-top:16px" data-wq="addback">تمام</button></div></div>';
+  }
+  var sid = byId(wqForm.sub) ? wqForm.sub : subs[0].id;
+  var chips = subs.map(function(s){
+    return '<button data-wq="pick" data-sub="' + esc(s.id) + '" class="' + (sid === s.id ? 'on' : '') + '">' +
+      esc(s.name) + '</button>';
+  }).join('');
+  var les = wqLessons(sid);
+  var list = les.length ? '<datalist id="wqLessons">' + les.map(function(v){
+      return '<option value="' + esc(v) + '"></option>';
+    }).join('') + '</datalist>' : '';
+  return '<div class="wrap">' + list +
+    '<div class="slead"><p>اكتب السؤال اللي غلطت فيه أو وقف معاك. هيرجعلك في المراجعة لوحده، ومش هيتبعت لحد.</p></div>' +
+    '<div class="card">' +
+      '<label class="fl" style="margin-top:0">المادة</label>' +
+      '<div class="pick wqpick">' + chips + '</div>' +
+      '<label class="fl">الدرس أو الموضوع</label>' +
+      '<input class="fin" id="wqLesson" ' + (les.length ? 'list="wqLessons" ' : '') +
+        'value="' + esc(wqForm.lesson || '') + '" placeholder="مثال: الباب التالت — الوراثة" autocomplete="off"/>' +
+      '<label class="fl">السؤال</label>' +
+      '<textarea class="wqta" id="wqBody" rows="5" maxlength="600" placeholder="اكتب السؤال، أو صوّره لو أسهل">' +
+        esc(wqForm.body || '') + '</textarea>' +
+      (wqForm.photo
+        ? '<div class="wqshot"><img src="' + esc(wqForm.photo) + '" alt="صورة السؤال"/>' +
+            '<button class="wqshot-x" data-wq="shotrm" aria-label="شيل الصورة">×</button></div>'
+        : '') +
+      '<div class="wqbar">' +
+        '<button class="btn btn-ghost" data-wq="cam">' + ICON.cam + 'صوّر</button>' +
+      '</div>' +
+      '<input type="file" class="wqfile" id="wqCam" accept="image/*" capture="environment"/>' +
+      '<button class="btn btn-primary btn-block" style="margin-top:16px" data-wq="save">احفظ</button>' +
+      '<div class="foot-note" style="text-align:right">ممكن تسيب النص فاضي لو الصورة واضحة.</div>' +
+    '</div>' +
+    '<div class="foot-note">الصورة بتتصغّر على تليفونك، وبتفضل على الجهاز. مفيش حاجة بتطلع على النت.</div>' +
+  '</div>';
+}
+
+/* بتصغّر الصورة أكتر من صور الشلة: ٧٠٠ بكسل وأقل جودة، عشان المساحة */
+function wqShrink(file, cb){
+  var url;
+  try{ url = URL.createObjectURL(file); }catch(e){ return cb(''); }
+  var img = new Image();
+  img.onload = function(){
+    var w = img.naturalWidth || 0, h = img.naturalHeight || 0;
+    if(!w || !h){ try{ URL.revokeObjectURL(url); }catch(e){} return cb(''); }
+    var tries = [[700, 0.6], [560, 0.52], [440, 0.45], [340, 0.4]];
+    var out = '';
+    for(var i = 0; i < tries.length; i++){
+      var k = Math.min(1, tries[i][0] / Math.max(w, h));
+      var cw = Math.max(1, Math.round(w * k)), chh = Math.max(1, Math.round(h * k));
+      var c = document.createElement('canvas');
+      c.width = cw; c.height = chh;
+      var x = c.getContext('2d');
+      if(!x) break;
+      x.fillStyle = '#ffffff'; x.fillRect(0, 0, cw, chh);
+      x.drawImage(img, 0, 0, cw, chh);
+      try{ out = c.toDataURL('image/jpeg', tries[i][1]); }catch(e){ out = ''; }
+      if(out && out.length <= 170000) break;
+    }
+    try{ URL.revokeObjectURL(url); }catch(e){}
+    cb(out && out.indexOf('data:image/') === 0 ? out : '');
+  };
+  img.onerror = function(){ try{ URL.revokeObjectURL(url); }catch(e){} cb(''); };
+  img.src = url;
+}
+function wqShot(file){
+  if(!file) return;
+  if(file.type && file.type.indexOf('image/') !== 0){ toast('اختار صورة'); return; }
+  toast('بنجهز الصورة…');
+  wqShrink(file, function(src){
+    if(!src){ toast('مش عارف أقرا الصورة دي، جرب تاني'); return; }
+    wqSync();
+    wqForm.photo = src;
+    render();
+  });
+}
+function wqAddEntry(){
+  wqSync();
+  var subs = subjectsList();
+  if(!subs.length){ toast('محتاج مادة الأول'); return; }
+  var sid = byId(wqForm.sub) ? wqForm.sub : subs[0].id;
+  var body = String(wqForm.body || '').trim();
+  var photo = wqForm.photo || '';
+  if(!body && !photo){ toast('اكتب السؤال أو صوّره'); return; }
+  var q = { id:wqId(), sub:sid, lesson:String(wqForm.lesson || '').trim(), body:body,
+            photo:photo, ts:Date.now(), due:addDays(todayYmd(), WQ_GAPS[0]), box:0,
+            solved:false, solvedTs:0 };
+  wqList().push(q);
+  if(!wqSave()){
+    q.photo = '';
+    if(!wqSave()){
+      S.wrong = S.wrong.filter(function(x){ return x.id !== q.id; });
+      toast('مساحة التليفون مليانة — امسح حاجة وجرب تاني');
+      return;
+    }
+    toast('المساحة ضاقت، سيبت السؤال من غير صورة');
+  }else{
+    toast('اتحفظ، وهيرجعلك بكرة');
+  }
+  wqForm = { sub:sid, lesson:'', body:'', photo:'' };
+  wqAddMode = false; wqSub = sid; wqMode = true;
+  render(); window.scrollTo(0, 0);
+}
+
+/* ---------- الأزرار ---------- */
+function wqGo(act, el){
+  var id = el.getAttribute('data-id') || '', sub = el.getAttribute('data-sub') || '';
+  if(act === 'open'){
+    wqSub = sub; wqMode = true; wqAddMode = false; wqRev.on = false; wqSolvedOpen = false;
+    render(); window.scrollTo(0, 0); return;
+  }
+  if(act === 'back'){
+    wqMode = false; wqSub = ''; wqSolvedOpen = false;
+    render(); window.scrollTo(0, 0); return;
+  }
+  if(act === 'revback'){
+    wqRev.on = false;
+    if(wqRev.sub && byId(wqRev.sub)){ wqSub = wqRev.sub; wqMode = true; }
+    render(); window.scrollTo(0, 0); return;
+  }
+  if(act === 'new'){
+    wqSync();
+    wqForm.sub = wqSub || (subjectsList()[0] || {}).id || '';
+    wqForm.lesson = ''; wqForm.body = ''; wqForm.photo = '';
+    wqAddMode = true; wqMode = false;
+    render(); window.scrollTo(0, 0); return;
+  }
+  if(act === 'addback'){
+    wqAddMode = false; wqMode = !!byId(wqSub);
+    render(); window.scrollTo(0, 0); return;
+  }
+  if(act === 'pick'){
+    wqSync();
+    wqForm.sub = sub;
+    wqForm.lesson = '';
+    render(); return;
+  }
+  if(act === 'cam'){
+    var f = document.getElementById('wqCam');
+    if(f) f.click();
+    return;
+  }
+  if(act === 'shotrm'){ wqSync(); wqForm.photo = ''; render(); return; }
+  if(act === 'save'){ wqAddEntry(); return; }
+  if(act === 'know'){
+    wqAnswer(id, true);
+    render(); toast('تمام، هيرجعلك بعدين'); return;
+  }
+  if(act === 'del'){
+    var q = wqById(id);
+    if(!q) return;
+    if(typeof confirm === 'function' && !confirm('هتمسح السؤال ده؟')) return;
+    S.wrong = wqList().filter(function(x){ return x.id !== id; });
+    wqSave(); render(); toast('اتمسح'); return;
+  }
+  if(act === 'solvedtoggle'){ wqSolvedOpen = !wqSolvedOpen; render(); return; }
+  if(act === 'revsub'){ wqStartReview(wqSub); return; }
+  if(act === 'revall'){ wqStartReview(''); return; }
+  if(act === 'revknow'){
+    var cur = wqRev.ids[wqRev.i];
+    wqAnswer(cur, true);
+    wqRev.i++;
+    render(); return;
+  }
+  if(act === 'revhard'){
+    var cur2 = wqRev.ids[wqRev.i];
+    wqAnswer(cur2, false);
+    wqRev.i++;
+    render(); return;
+  }
+  if(act === 'revend'){
+    wqRev.on = false;
+    if(wqRev.sub && byId(wqRev.sub)){ wqSub = wqRev.sub; wqMode = true; }
+    else { wqMode = false; wqSub = ''; }
+    render(); window.scrollTo(0, 0); return;
+  }
+  if(act === 'dismiss'){
+    S.wrongDismiss = todayYmd();
+    wqSave(); render(); return;
+  }
+}
+document.addEventListener('click', function(e){
+  var el = (e.target && e.target.closest) ? e.target.closest('[data-wq]') : null;
+  if(!el) return;
+  wqGo(el.getAttribute('data-wq'), el);
+});
+document.addEventListener('change', function(e){
+  var t = e.target;
+  if(!t || t.id !== 'wqCam') return;
+  var f = (t.files && t.files[0]) || null;
+  try{ t.value = ''; }catch(err){}
+  if(f) wqShot(f);
+});
+document.addEventListener('keydown', function(e){
+  if(e.key !== 'Escape') return;
+  if(wqAddMode || wqMode || wqRev.on){ wqRev.on = false; wqAddMode = false; wqMode = false; render(); }
+});
 
 /* ---------------- boot ---------------- */
 if(S.account && S.account.id && !S.vault[S.account.id]){ S.vault[S.account.id] = profileSnapshot(); save(); }
