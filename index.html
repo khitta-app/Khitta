@@ -4636,7 +4636,8 @@ function itemName(b){
     return 'متراكم · ' + (s ? s.name : ((kx && kx.text) ? kx.text : 'حاجة وراك'));
   }
   if(b.kind === 'h') return 'واجب · ' + (b.lname || (s ? s.name : ''));
-  return s ? s.name : 'مذاكرة';
+  if(!s) return 'مذاكرة';
+  return 'مذاكرة · ' + s.name;
 }
 function checkRow(b, isNext){
   var done = !!S.done[b.id];
