@@ -5821,16 +5821,8 @@ function checklistTasks(){
   return tasksList().filter(function(x){ return (x.day || t) === t && !x.canceled; });
 }
 function lessonTasksFor(day){
-  var out = [], e = (day === todayYmd()) ? eodState() : null;
-  lessonsFor(day).forEach(function(l){
-    var k = 'lt|'+l.id+'|'+day;
-    if(!(e && e.gone[k])) out.push({ id:k, min:l.start, name:l.name });
-  });
-  onlineFor(day).forEach(function(l){
-    var k = 'lt|'+l.id+'|'+day;
-    if(!(e && e.gone[k])) out.push({ id:k, min:l.rel, name:l.name, online:true });
-  });
-  return out;
+  /* مهام الدرس اتشالت — الواجب بقى هو المهمة الوحيدة بعد كل درس */
+  return [];
 }
 function checkRow(b, isNext){
   var done = !!S.done[b.id];
