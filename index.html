@@ -615,76 +615,74 @@ h1{font-size:17px;font-weight:700;line-height:1.3}
 .eodb button[data-act="eodcancel"]{color:var(--warn);background:var(--warn-soft)}
 .eodlater{display:block;margin-top:12px;font-size:12px;font-weight:700;color:var(--muted)}
 
-/* ====== v28: ورقة الطباعة — بوستر أسبوعي ====== */
+/* ====== v29: ورقة الطباعة — جدول أسبوعي بالشبكة ====== */
 .ptoolbar{display:flex;gap:8px;max-width:520px;margin:14px auto 0;padding:0 18px}
-.sheet{background:#fff;color:#10211c;padding:0;max-width:880px;margin:14px auto 30px;border-radius:16px;overflow:hidden;
+.sheet{background:#fff;color:#10211c;padding:0;max-width:1100px;margin:14px auto 30px;border-radius:16px;overflow:hidden;
   box-shadow:0 8px 26px rgba(10,60,50,.12);color-scheme:light;
   -webkit-print-color-adjust:exact;print-color-adjust:exact}
 
-/* الرأس: باند غامق فيه اسم التطبيق والأسبوع */
-.sh-band{background:linear-gradient(135deg,#0e7c66 0%,#0a5c4c 100%);color:#fff;padding:16px 20px 14px;
+/* الرأس */
+.sh-band{background:linear-gradient(135deg,#0e7c66 0%,#0a5c4c 100%);color:#fff;padding:14px 18px 12px;
   display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
-.sh-brand{display:flex;flex-direction:column;gap:3px}
-.sh-logo{font-size:32px;font-weight:800;letter-spacing:-.8px;line-height:1.08}
+.sh-brand{display:flex;flex-direction:column;gap:2px}
+.sh-logo{font-size:30px;font-weight:800;letter-spacing:-.8px;line-height:1.08}
 .sh-tag{font-size:11px;font-weight:700;color:rgba(255,255,255,.78)}
 .sh-week{text-align:left;margin-inline-start:auto}
 .sh-wk{display:block;font-size:9.5px;font-weight:800;color:rgba(255,255,255,.6);letter-spacing:.6px}
-.sh-range{display:block;font-size:12.5px;font-weight:800;color:#fff;line-height:1.45;margin-top:2px}
-.sh-who{flex:0 0 100%;margin-top:8px;font-size:11.5px;font-weight:700;color:rgba(255,255,255,.9)}
+.sh-range{display:block;font-size:12px;font-weight:800;color:#fff;line-height:1.45;margin-top:2px}
+.sh-who{flex:0 0 100%;margin-top:6px;font-size:11px;font-weight:700;color:rgba(255,255,255,.9)}
 .sh-who b{font-weight:800;color:#fff}
 
-/* الهيرو: الأسبوع بخط كبير + جملة تحفيز */
-.sh-hero{padding:14px 20px 4px;background:#fff}
-.sh-hero-w{font-size:19px;font-weight:800;color:#10211c;line-height:1.3;letter-spacing:-.4px}
-.sh-hero-m{margin-top:7px;font-size:13px;font-weight:800;color:#0a5c4c;line-height:1.4}
-.sh-goal{display:flex;align-items:flex-end;gap:9px;padding:6px 20px 13px;background:#fff}
-.sh-goal b{font-size:12px;font-weight:800;color:#5b6f69;white-space:nowrap}
+/* الهيرو + الهدف */
+.sh-hero{padding:10px 18px 2px;background:#fff;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sh-hero-w{font-size:17px;font-weight:800;color:#10211c;line-height:1.3;letter-spacing:-.4px}
+.sh-hero-m{font-size:12px;font-weight:800;color:#0a5c4c;line-height:1.4;padding-inline-start:11px;border-inline-start:1.5px solid #cfe0d9}
+.sh-goal{display:flex;align-items:flex-end;gap:9px;padding:4px 18px 9px;background:#fff}
+.sh-goal b{font-size:11px;font-weight:800;color:#5b6f69;white-space:nowrap}
 .sh-goal i{flex:1;height:0;border-bottom:2px solid #c6d1cb;transform:translateY(-4px)}
 
 /* شريط التقدم */
-.sh-prog{padding:9px 20px 11px;background:#f4f9f7;border-top:1px solid #e8efec;border-bottom:1px solid #e3ece8}
+.sh-prog{padding:7px 18px 8px;background:#f4f9f7;border-top:1px solid #e8efec;border-bottom:1px solid #e3ece8}
 .sh-prog-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 .sh-prog-l{display:flex;align-items:baseline;gap:9px}
-.sh-prog-l b{font-size:11px;font-weight:800;color:#0a5c4c;letter-spacing:.3px}
-.sh-prog-l span{font-size:11px;font-weight:700;color:#5b6f69;font-variant-numeric:tabular-nums}
-.sh-pct{display:flex;align-items:baseline;gap:2px;font-size:22px;font-weight:800;color:#0e7c66;
+.sh-prog-l b{font-size:10.5px;font-weight:800;color:#0a5c4c;letter-spacing:.3px}
+.sh-prog-l span{font-size:10.5px;font-weight:700;color:#5b6f69;font-variant-numeric:tabular-nums}
+.sh-pct{display:flex;align-items:baseline;gap:2px;font-size:20px;font-weight:800;color:#0e7c66;
   line-height:1;font-variant-numeric:tabular-nums}
 .sh-pct .pc{font-size:.58em;font-weight:800}
-.sh-bar{margin-top:7px;height:7px;border-radius:99px;background:#dbe7e1;overflow:hidden;position:relative}
+.sh-bar{margin-top:6px;height:6px;border-radius:99px;background:#cfdcd6;overflow:hidden;position:relative}
 .sh-bar i{position:absolute;top:0;bottom:0;right:0;border-radius:99px;
   background:linear-gradient(90deg,#16a37f,#0e7c66)}
 
-/* الجدول */
-table.tbl{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
-@media screen{ table.tbl{min-width:560px} }
-table.tbl th{padding:8px 12px;text-align:right;font-size:10px;font-weight:800;color:#fff;
-  background:#0e7c66;letter-spacing:.2px}
-table.tbl td{padding:10px 12px;text-align:right;vertical-align:top;line-height:1.55;border-bottom:1px solid #e8eeeb}
-table.tbl tbody tr:nth-child(even){background:#f8fbfa}
-table.tbl tbody tr.is-today{background:#eef8f3}
-table.tbl td + td{border-inline-start:1px solid #edf1ef}
-table.tbl td.dn{white-space:nowrap;background:rgba(0,0,0,.012)}
-table.tbl .dname{display:block;font-size:16px;font-weight:800;line-height:1.2}
-table.tbl td.dn .mut{display:block;font-size:10px;font-weight:700;color:#8a938e;margin-top:3px}
-table.tbl .tod{display:inline-block;font-size:9px;font-weight:800;color:#fff;
-  padding:1px 7px;border-radius:99px;margin-top:5px}
-
-/* بند كل حاجة: مربع يتعلّم عليه + نقطة المادة + النص */
-table.tbl .li{display:block;position:relative;padding-inline-start:27px;margin-bottom:9px}
-table.tbl .li:last-child{margin-bottom:0}
-table.tbl .tick{position:absolute;inset-inline-start:0;top:2px;width:11px;height:11px;
-  border:1.4px solid #8a938e;border-radius:3px}
-table.tbl .dot{position:absolute;inset-inline-start:16px;top:5px;width:6px;height:6px;border-radius:50%}
-table.tbl .li b{font-weight:700}
-table.tbl .li .ti{display:block;font-size:10px;color:#8a938e;font-variant-numeric:tabular-nums;margin-top:1px}
-table.tbl .mut{color:#b3bab6}
+/* الشبكة */
+table.grid{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px}
+table.grid th,table.grid td{border:1px solid #b6c1bc;padding:3px 5px;vertical-align:top;text-align:right}
+table.grid thead th{background:#0e7c66;color:#fff;font-size:9.5px;font-weight:800;padding:5px 4px;border-color:#0a5c4c}
+table.grid thead th.hr{background:#0a5c4c;font-size:9px}
+table.grid thead th .ddate{display:block;font-size:8px;font-weight:700;color:rgba(255,255,255,.72);margin-top:2px}
+table.grid thead th.today{background:#16a37f}
+table.grid tbody th{background:#f4f7f6;font-size:9.5px;font-weight:800;color:#3a423e;
+  width:7.5%;white-space:nowrap;font-variant-numeric:tabular-nums;padding:3px 4px}
+table.grid td{height:30px}
+table.grid td.today{background:#f2faf6}
+table.grid .ev{display:block;font-size:9px;font-weight:700;line-height:1.35;margin-bottom:2px;color:#10211c}
+table.grid .ev:last-child{margin-bottom:0}
+table.grid .ev i{display:inline-block;width:5px;height:5px;border-radius:50%;margin-inline-end:4px;
+  vertical-align:middle;transform:translateY(-1px)}
+table.grid .ev.done{color:#8a938e;text-decoration:line-through}
+/* عمود الساعات يفضل ثابت وانت بتسحب الجدول على الموبايل */
+@media screen{
+  .gridwrap{overflow-x:auto}
+  table.grid thead th.hr{position:sticky;right:0;z-index:3}
+  table.grid tbody th{position:sticky;right:0;z-index:2}
+}
 
 /* التذييل */
-.sh-foot{padding:10px 20px 13px;border-top:1px solid #e3ece8;border-bottom:4px solid #0e7c66;background:#fcfefd}
-.sh-rem{display:flex;align-items:baseline;gap:8px;font-size:12.5px;font-weight:800;color:#10211c;line-height:1.6}
+.sh-foot{padding:8px 18px 11px;border-top:1px solid #e3ece8;border-bottom:4px solid #0e7c66;background:#fcfefd}
+.sh-rem{display:flex;align-items:baseline;gap:8px;font-size:12px;font-weight:800;color:#10211c;line-height:1.6}
 .sh-rem .dot{width:7px;height:7px;border-radius:50%;background:#0e7c66;flex:0 0 auto;transform:translateY(-2px)}
-.sh-rem .sub{font-size:11px;font-weight:600;color:#5b6f69}
-.sh-foot-note{font-size:10.5px;color:#98a09b;margin-top:5px;line-height:1.7}
+.sh-rem .sub{font-size:10.5px;font-weight:600;color:#5b6f69}
+.sh-foot-note{font-size:10px;color:#98a09b;margin-top:4px;line-height:1.6}
 
 @media print{
   html{color-scheme:light}
@@ -692,72 +690,56 @@ table.tbl .mut{color:#b3bab6}
   main{padding:0 !important;min-height:0 !important}
   .ptoolbar,.toast,#focusRoot,.rb-head,.undobar{display:none !important}
   .sheet{box-shadow:none;border-radius:0;margin:0;max-width:none;overflow:visible}
-  .sh-band{padding:6px 12px 6px}
-  .sh-logo{font-size:23px}
-  .sh-tag{font-size:9.5px}
-  .sh-range{font-size:11px}
-  .sh-who{margin-top:5px;font-size:10px}
-  .sh-hero{padding:8px 12px 1px}
-  .sh-hero-w{font-size:16px}
-  .sh-hero-m{margin-top:4px;font-size:11.5px}
-  .sh-goal{padding:3px 12px 7px}
-  .sh-goal b{font-size:10.5px}
-  .sh-prog{padding:5px 12px 6px}
-  .sh-prog-l b{font-size:9.5px}
-  .sh-prog-l span{font-size:9.5px}
-  .sh-pct{font-size:18px}
-  .sh-bar{height:5px;margin-top:5px}
-  table.tbl{min-width:0;font-size:9.5px;page-break-inside:auto}
-  table.tbl thead{display:table-header-group}
-  table.tbl th{padding:5px 8px;font-size:9px}
-  table.tbl td{padding:5px 8px}
-  table.tbl .dname{font-size:14px}
-  table.tbl td.dn .mut{font-size:9px;margin-top:2px}
-  table.tbl .li{margin-bottom:4px;padding-inline-start:23px}
-  table.tbl .li .ti{font-size:8.5px}
-  table.tbl .tick{width:9px;height:9px;border-width:1.2px;top:1px}
-  table.tbl .dot{inset-inline-start:14px;width:5px;height:5px;top:4px}
-  .sh-foot{padding:4px 12px 5px;page-break-inside:avoid}
-  .sh-rem{font-size:11px}
-  .sh-foot-note{font-size:9px}
-  @page{size:A4 portrait;margin:10mm}
+  .sh-band{padding:6px 10px 5px}
+  .sh-logo{font-size:21px}
+  .sh-tag{font-size:9px}
+  .sh-range{font-size:10.5px}
+  .sh-who{margin-top:4px;font-size:9.5px}
+  .sh-hero{padding:6px 10px 1px}
+  .sh-hero-w{font-size:14px}
+  .sh-hero-m{font-size:10.5px}
+  .sh-goal{padding:3px 10px 5px;margin-top:2px}
+  .sh-goal b{font-size:9.5px}
+  .sh-prog{padding:4px 10px 5px}
+  .sh-prog-l b,.sh-prog-l span{font-size:9px}
+  .sh-pct{font-size:16px}
+  .sh-bar{height:4px;margin-top:4px}
+  table.grid{font-size:8.6px}
+  table.grid th,table.grid td{padding:1px 3px}
+  table.grid thead th{padding:3px;font-size:8.4px}
+  table.grid tbody th{font-size:8.4px}
+  table.grid tbody tr{height:var(--rh,24px)}
+  table.grid td{height:var(--rh,24px);overflow:hidden}
+  table.grid .ev{font-size:7.6px;margin-bottom:0;line-height:1.2}
+  .sh-foot{padding:5px 10px 6px;page-break-inside:avoid}
+  .sh-rem{font-size:10.5px}
+  .sh-foot-note{font-size:8.6px}
+  @page{size:A4 landscape;margin:8mm}
 }
 
 /* ============ v11: الجدول على الموبايل + تنزيل PDF/صورة ============ */
-@media screen and (max-width:620px){
+@media screen and (max-width:820px){
   .ptoolbar{max-width:none;padding:0 12px;gap:6px;margin-top:10px}
   .sheet{max-width:none;margin:10px 8px 26px;border-radius:14px}
-  .sh-band{padding:14px 14px 12px;gap:10px}
-  .sh-logo{font-size:26px}
+  .sh-band{padding:13px 14px 11px;gap:10px}
+  .sh-logo{font-size:25px}
   .sh-tag{font-size:10.5px}
   .sh-range{font-size:11.5px}
-  .sh-who{margin-top:6px;font-size:11px}
-  .sh-hero{padding:13px 14px 2px}
-  .sh-hero-w{font-size:17px}
-  .sh-hero-m{font-size:12px}
-  .sh-goal{padding:5px 14px 12px}
-  .sh-prog{padding:8px 14px 10px}
-  table.tbl{min-width:0;display:block;font-size:13px}
-  table.tbl thead{display:none}
-  table.tbl tbody{display:block}
-  table.tbl tr{display:block}
-  table.tbl tbody tr:nth-child(even){background:#fff}
-  table.tbl tbody tr.is-today{background:#f4fbf7}
-  table.tbl td{display:block;border:0;padding:7px 14px;line-height:1.7}
-  table.tbl td + td{border-inline-start:0;border-top:1px dashed #edf1ef}
-  table.tbl td.dn{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px;
-    padding:12px 14px 7px;white-space:normal;background:#eef7f3;border-top:0;border-bottom:0}
-  table.tbl tbody tr.is-today td.dn{background:#e3f3ec}
-  table.tbl .dname{font-size:16px}
-  table.tbl td.dn .mut{display:inline;margin-top:0;font-size:11.5px;font-weight:700}
-  table.tbl td[data-label]::before{content:attr(data-label);display:block;font-size:10px;
-    font-weight:800;color:#98a09b;margin-bottom:3px}
-  table.tbl .li{margin-bottom:9px;padding-inline-start:29px}
-  table.tbl .tick{width:13px;height:13px}
-  table.tbl .dot{inset-inline-start:19px;top:7px;width:6px;height:6px}
-  table.tbl .li .ti{font-size:11px}
-  .sh-foot{padding:11px 14px 13px}
-  .sh-rem{font-size:12px}
+  .sh-who{margin-top:6px;font-size:10.5px}
+  .sh-hero{padding:11px 14px 2px;gap:6px}
+  .sh-hero-w{font-size:16px}
+  .sh-hero-m{font-size:11.5px}
+  .sh-goal{padding:4px 14px 10px}
+  .sh-prog{padding:7px 14px 9px}
+  .gridwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:0 0 2px}
+  table.grid{min-width:640px;font-size:11px}
+  table.grid th,table.grid td{padding:5px 6px}
+  table.grid thead th{font-size:10.5px;padding:7px 5px}
+  table.grid tbody th{font-size:10.5px;width:56px}
+  table.grid td{height:44px}
+  table.grid .ev{font-size:10.5px;line-height:1.4;margin-bottom:3px}
+  .sh-foot{padding:10px 14px 12px}
+  .sh-rem{font-size:11.5px}
 }
 
 /* ============ v12: لمس أسهل — أهداف ٤٤ بكسل، تبويبات كاملة، وتراجع ============ */
@@ -1131,7 +1113,6 @@ html,body{touch-action:pan-x pan-y}
 .rb-play-ic{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
   border-radius:50%;background:#fff;color:#0e7c66;font-size:11px;flex:0 0 auto}
 .rb-play[data-on="1"] .rb-play-ic{font-size:10px}
-.rb-credit{margin:9px 2px 0;font-size:10.5px;line-height:1.7;color:rgba(255,255,255,.62)}
 </style>
 </head>
 <body>
@@ -6569,52 +6550,83 @@ function weekView(){
 /* ---------- 3) جدول الأسبوع للطباعة ---------- */
 var printMode = false;
 var SHEET_MOTTO = 'مش محتاج تبقى عبقري، محتاج تكمّل.';
+/* ترتيب أيام الجدول زي الصورة اللي بعتها معاذ: من الجمعة لـ السبت */
+var SHEET_WEEK = [5, 4, 3, 2, 1, 0, 6];
 var SHEET_DAYS = ['#0e7c66', '#2b6cb0', '#a8431c', '#7a3fa8', '#8a6d00', '#0f7b8a', '#a8325e'];
 function sheetDayColor(i){ return SHEET_DAYS[((i % SHEET_DAYS.length) + SHEET_DAYS.length) % SHEET_DAYS.length]; }
-function sheetLi(name, sub, color){
-  return '<span class="li">'+
-    '<i class="tick"></i>'+
-    '<i class="dot" style="background:'+(color || '#0e7c66')+'"></i>'+
-    '<b>'+name+'</b>'+(sub ? '<span class="ti">'+sub+'</span>' : '')+'</span>';
-}
 function sheetColorOfSub(subId){
   var s = byId(subId);
   return s ? colorOf(s) : '#0e7c66';
 }
-function sheetLessonLines(d){
-  var out = [];
-  lessonsFor(d).forEach(function(l){
-    var s = subByName(l.name);
-    out.push(sheetLi(esc(l.name)+(l.place ? ' · ' + esc(l.place) : ''), 'من '+clock(l.start)+' لـ '+clock(l.end),
-      s ? colorOf(s) : '#0e7c66'));
+/* بيانات الشبكة: كل حاجة في ميعادها، الساعات من بياناته هو */
+function sheetGridData(){
+  var days = weekDays(), dateOf = {}, items = [];
+  days.forEach(function(d){ dateOf[fromYmd(d).getDay()] = d; });
+  var cols = SHEET_WEEK.map(function(dow, ci){
+    return { dow:dow, d:dateOf[dow], ci:ci };
   });
-  onlineFor(d).forEach(function(l){
-    var s = subByName(l.name);
-    out.push(sheetLi('أونلاين · '+esc(l.name), 'نزلت '+clock(l.rel), s ? colorOf(s) : '#0e7c66'));
+  cols.forEach(function(col){
+    var d = col.d;
+    lessonsFor(d).forEach(function(l){
+      var s = subByName(l.name);
+      items.push({ ci:col.ci, min:l.start, t: sheetPlain(l.name) + (l.place ? ' · ' + sheetPlain(l.place) : ''),
+                   c: s ? colorOf(s) : '#0e7c66', done:false });
+    });
+    onlineFor(d).forEach(function(l){
+      var s = subByName(l.name);
+      items.push({ ci:col.ci, min:l.rel, t: 'أونلاين · ' + sheetPlain(l.name),
+                   c: s ? colorOf(s) : '#0e7c66', done:false });
+    });
+    dayBlocksOf(d).forEach(function(b){
+      items.push({ ci:col.ci, min:b.start, t: sheetPlain(itemName(b)), c: sheetColorOfSub(b.sub), done:!!S.done[b.id] });
+    });
+    carryOf(d).forEach(function(c){
+      if(c.kind === 'q') return;   /* الورد تنبيه واحد في التذييل */
+      items.push({ ci:col.ci, min:-1, t: 'من إمبارح · ' + sheetPlain(itemName(c)),
+                   c: sheetColorOfSub(c.sub), done:!!S.done[c.id], carry:true });
+    });
+    dayTasksOf(d).forEach(function(x){
+      if(!x.text) return;
+      var m = toMin(x.at);
+      if(isNaN(m)) return;
+      items.push({ ci:col.ci, min:m, t: sheetPlain(x.text), c:'#b3bab6', done:!!x.done });
+    });
   });
-  return out;
+
+  var lo = 24 * 60, hi = 0, any = false;
+  items.forEach(function(it){
+    if(it.carry) return;
+    any = true;
+    if(it.min < lo) lo = it.min;
+    if(it.min + 30 > hi) hi = it.min + 30;
+  });
+  var h0, h1;
+  if(!any){ h0 = 7; h1 = 15; }
+  else {
+    h0 = Math.max(0, Math.floor(lo / 60) - 1);
+    h1 = Math.min(24, Math.ceil(hi / 60) + 1);
+    if(h1 - h0 < 8) h1 = Math.min(24, h0 + 8);
+    if(h1 - h0 > 16) h1 = h0 + 16;
+  }
+  var hours = [];
+  for(var h = h0; h < h1; h++) hours.push(h * 60);
+
+  var cell = {};
+  items.forEach(function(it){
+    var hh = (it.min < 0) ? h0 : Math.floor(it.min / 60);
+    if(hh < h0) hh = h0;
+    if(hh > h1 - 1) hh = h1 - 1;
+    var k = it.ci + '|' + (hh * 60);
+    if(!cell[k]) cell[k] = [];
+    cell[k].push(it);
+  });
+  Object.keys(cell).forEach(function(k){
+    cell[k].sort(function(a, b){ return a.min - b.min; });
+  });
+
+  return { cols:cols, hours:hours, cell:cell, h0:h0, h1:h1, days:days, t:todayYmd() };
 }
-function sheetStudyLines(d){
-  var out = [];
-  dayBlocksOf(d).forEach(function(b){
-    out.push(sheetLi((S.done[b.id] ? '✓ ' : '')+esc(itemName(b)), clock(b.start), sheetColorOfSub(b.sub)));
-  });
-  carryOf(d).forEach(function(c){
-    if(c.kind === 'q') return;   /* الورد بقى تنبيه واحد في تذييل الورقة، مش في صفوف الأيام */
-    out.push(sheetLi((S.done[c.id] ? '✓ ' : '')+'من إمبارح · '+esc(itemName(c)), '', sheetColorOfSub(c.sub)));
-  });
-  return out;
-}
-function sheetTaskLines(d){
-  var out = [];
-  dayTasksOf(d).forEach(function(x){
-    if(!x.text) return;
-    var m = toMin(x.at);
-    out.push(sheetLi(esc(x.text), isNaN(m) ? '' : clock(m), '#b3bab6'));
-  });
-  return out;
-}
-/* تقدّم الأسبوع: نفس الحاجات اللي بتتعرض في الورقة بالظبط */
+/* تقدّم الأسبوع */
 function sheetProgress(){
   var days = weekDays(), done = 0, total = 0;
   days.forEach(function(d){
@@ -6628,22 +6640,27 @@ function sheetProgress(){
 }
 /* الورد: مصدر واحد للتذييل — بيرجع null لو الورد مقفول */
 function sheetQuranRem(){ return quranBlock(todayYmd()); }
+/* ارتفاع صف الشبكة في الطباعة: بنقسّم الورقة على عدد الساعات */
+function sheetRowPx(rows){
+  return Math.max(22, Math.floor((733 - 275) / Math.max(1, rows)));
+}
 function printView(){
-  var days = weekDays(), t = todayYmd(), pg = sheetProgress();
-  var colLabels = ['الدروس','المذاكرة','مهام'];
-  var rows = days.map(function(d, di){
-    var dd = fromYmd(d), isT = d === t, col = sheetDayColor(di);
-    var cells = [sheetLessonLines(d), sheetStudyLines(d), sheetTaskLines(d)];
-    return '<tr'+(isT ? ' class="is-today"' : '')+'>'+
-      '<td class="dn" style="box-shadow:inset -4px 0 0 '+col+'">'+
-        '<span class="dname" style="color:'+col+'">'+DAYS[dd.getDay()]+'</span>'+
-        '<span class="mut">'+fmtDayShort(d)+'</span>'+
-        (isT ? '<span class="tod" style="background:'+col+'">النهاردة</span>' : '')+'</td>'+
-      cells.map(function(lines, ci){
-        return '<td data-label="'+colLabels[ci]+'">'+
-          (lines.length ? lines.join('') : '<span class="mut">—</span>')+'</td>';
-      }).join('')+
-    '</tr>';
+  var days = weekDays(), t = todayYmd(), pg = sheetProgress(), G = sheetGridData();
+  var head = '<tr><th class="hr">الوقت</th>' + G.cols.map(function(col){
+    var isT = col.d === t;
+    return '<th class="' + (isT ? 'today' : '') + '">' + DAYS[col.dow] +
+      '<span class="ddate">' + fmtDayShort(col.d) + '</span></th>';
+  }).join('') + '</tr>';
+  var body = G.hours.map(function(hm2){
+    var cells = G.cols.map(function(col){
+      var list = G.cell[col.ci + '|' + hm2] || [];
+      var isT = col.d === t;
+      var inner = list.map(function(it){
+        return '<span class="ev' + (it.done ? ' done' : '') + '"><i style="background:' + it.c + '"></i>' + esc(it.t) + '</span>';
+      }).join('');
+      return '<td class="' + (isT ? 'today' : '') + '">' + inner + '</td>';
+    }).join('');
+    return '<tr><th class="hr">' + clock(hm2) + '</th>' + cells + '</tr>';
   }).join('');
   var nm = (S.account && S.account.name) ? S.account.name : '';
   var q = sheetQuranRem();
@@ -6675,13 +6692,10 @@ function printView(){
         '</div>'+
         '<div class="sh-bar"><i style="width:'+pg.pct+'%"></i></div>'+
       '</div>'+
-      '<table class="tbl"><thead><tr>'+
-        '<th style="width:16%">اليوم</th><th style="width:27%">الدروس</th>'+
-        '<th style="width:31%">المذاكرة</th><th style="width:26%">مهام</th>'+
-      '</tr></thead><tbody>'+rows+'</tbody></table>'+
+      '<div class="gridwrap"><table class="grid" style="--rh:'+sheetRowPx(G.hours.length)+'px"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'+
       '<div class="sh-foot">'+
         (q ? '<div class="sh-rem"><span class="dot"></span><span>ورد القرآن كل يوم: '+ar(String(+q.pages || 1))+' صفحة <span class="sub">· الساعة '+clock(q.start)+'</span></span></div>' : '')+
-        '<div class="sh-foot-note">الجدول مبني على دروسك وموادك. لو غيّرت دروسك، اطبعه تاني من تبويب المهام.</div>'+
+        '<div class="sh-foot-note">الجدول مبني على دروسك وموادك. الخانات الفاضية ليك تكتب فيها بقلمك.</div>'+
       '</div>'+
     '</div>';
 }
@@ -6690,35 +6704,6 @@ function printView(){
 var SHEET_FONT = '"Noto Naskh Arabic","Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif';
 function sheetPlain(v){
   return String(v == null ? '' : v).replace(/[\u200e\u200f\u2066\u2067\u2068\u2069]/g, '');
-}
-function sheetCellsPlain(d){
-  var L = [], O = [], T = [];
-  lessonsFor(d).forEach(function(l){
-    var s = subByName(l.name);
-    L.push({ t: sheetPlain(l.name) + (l.place ? ' · ' + sheetPlain(l.place) : ''),
-             s: 'من ' + sheetPlain(clock(l.start)) + ' لـ ' + sheetPlain(clock(l.end)),
-             c: s ? colorOf(s) : '#0e7c66' });
-  });
-  onlineFor(d).forEach(function(l){
-    var s = subByName(l.name);
-    L.push({ t: 'أونلاين · ' + sheetPlain(l.name), s: 'نزلت ' + sheetPlain(clock(l.rel)),
-             c: s ? colorOf(s) : '#0e7c66' });
-  });
-  dayBlocksOf(d).forEach(function(b){
-    O.push({ t: (S.done[b.id] ? '✓ ' : '') + sheetPlain(itemName(b)), s: sheetPlain(clock(b.start)),
-             c: sheetColorOfSub(b.sub) });
-  });
-  carryOf(d).forEach(function(c){
-    if(c.kind === 'q') return;   /* الورد في التذييل بس */
-    O.push({ t: (S.done[c.id] ? '✓ ' : '') + 'من إمبارح · ' + sheetPlain(itemName(c)), s: '',
-             c: sheetColorOfSub(c.sub) });
-  });
-  dayTasksOf(d).forEach(function(x){
-    if(!x.text) return;
-    var m = toMin(x.at);
-    T.push({ t: sheetPlain(x.text), s: (isNaN(m) ? '' : sheetPlain(clock(m))), c: '#b3bab6' });
-  });
-  return [L, O, T];
 }
 /* تذييل الورقة للكانفس: تنبيه الورد مرة واحدة، نص عادي من غير علامات اتجاه */
 function sheetFootPlain(){
@@ -6744,69 +6729,44 @@ function sheetRound(g, x, y, w, h, r){
   g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
   g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
   g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
-  g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+  g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y);
+  g.closePath();
 }
-/* الجدول: بنحسب مقاساته الأول (من غير رسم)، بنختار أكبر خط يدخل صفحة A4 واحدة،
-   وبعدين نرسم مرة واحدة. الرسم نفسه على كانفس، فالخط العربي بيتشكّل صح. */
-function sheetLayout(g, k, extraPad){
+/* الجدول: ساعات على اليمين، سبع أيام على الشمال، وكل حاجة في خانتها */
+function sheetLayout(g, k, availH){
   k = k || 1;
-  extraPad = extraPad || 0;
-  var W = 1112, days = weekDays(), t = todayYmd();
-  var nm = (S.account && S.account.name) ? sheetPlain(S.account.name) : '';
-  var pg = sheetProgress();
+  var W = 1658;
+  var G = sheetGridData();
   function F(n){ return Math.round(n * k); }
 
-  var bandH = F(150), heroH = F(100), goalH = F(44), progH = F(74);
-  var heroTop = bandH, goalTop = heroTop + heroH, progTop = goalTop + goalH;
-  var top = progTop + progH;
+  var bandH = F(112), heroH = F(62), goalH = F(34), progH = F(58);
+  var top = bandH + heroH + goalH + progH;
 
-  var colW = [Math.round(W * 0.16), Math.round(W * 0.27), Math.round(W * 0.31)];
-  colW.push(W - colW[0] - colW[1] - colW[2]);
-  var colX = [], acc = W;
-  colW.forEach(function(w){ colX.push(acc); acc -= w; });
+  var hourW = F(96), dayW = (W - hourW) / 7;
+  var headH = F(40);
+  var rows = G.hours.length;
 
-  var headH = F(36), pad = F(14), markW = F(28);
-  var mainF = F(20), mainL = F(27), subF = F(14), subL = F(19), itemGap = F(8);
-
-  var body = days.map(function(d, di){
-    var cols = sheetCellsPlain(d);
-    var lay = cols.map(function(items, ci){
-      var maxW = colW[ci + 1] - pad * 2 - markW, blocks = [], h = 0;
-      items.forEach(function(it){
-        g.font = '500 ' + mainF + 'px ' + SHEET_FONT;
-        var lines = sheetWrap(g, it.t, maxW);
-        g.font = '400 ' + subF + 'px ' + SHEET_FONT;
-        var subs = it.s ? sheetWrap(g, it.s, maxW) : [];
-        blocks.push({ lines: lines, subs: subs, c: it.c });
-        h += lines.length * mainL + subs.length * subL + itemGap;
-      });
-      return { items: items, blocks: blocks, h: h };
-    });
-    var rowH = Math.max(F(58) + (d === t ? F(24) : 0), lay[0].h, lay[1].h, lay[2].h) + pad * 2 + extraPad;
-    return { d: d, di: di, lay: lay, h: rowH };
-  });
-
-  var tableH = headH;
-  body.forEach(function(r){ tableH += r.h; });
-  var tableBottom = top + tableH;
-
-  /* التذييل: تنبيه الورد مرة واحدة + سطر صغير */
-  g.font = '400 ' + F(17) + 'px ' + SHEET_FONT;
-  var noteLines = sheetWrap(g, 'الجدول مبني على دروسك وموادك. لو غيّرت دروسك، اطبعه تاني من تبويب المهام.', W - F(40));
+  g.font = '400 ' + F(16) + 'px ' + SHEET_FONT;
   var foot = sheetFootPlain();
-  var footGap = F(16), remH = foot ? F(30) : 0;
-  var footH = footGap + remH + noteLines.length * F(23) + F(6);
+  var noteLines = sheetWrap(g, 'الجدول مبني على دروسك وموادك. الخانات الفاضية ليك تكتب فيها بقلمك.', W - F(40));
+  var footGap = F(14), remH = foot ? F(28) : 0;
+  var footH = footGap + remH + noteLines.length * F(22) + F(6);
 
-  return { k:k, W:W, F:F, nm:nm, t:t, days:days, noteLines:noteLines, foot:foot, pg:pg,
-           bandH:bandH, heroH:heroH, goalH:goalH, progH:progH,
-           heroTop:heroTop, goalTop:goalTop, progTop:progTop,
-           colW:colW, colX:colX, headH:headH, pad:pad, markW:markW,
-           top:top, body:body, mainF:mainF, mainL:mainL, subF:subF, subL:subL, itemGap:itemGap,
+  var fixed = top + headH + footH + F(6);
+  var rowH = F(46);
+  if(availH){
+    rowH = Math.max(F(30), Math.floor((availH - fixed) / rows));
+  }
+  var gridH = headH + rows * rowH;
+
+  return { k:k, W:W, F:F, G:G, days:G.days, noteLines:noteLines, foot:foot, pg:sheetProgress(),
+           bandH:bandH, heroH:heroH, goalH:goalH, progH:progH, top:top,
+           hourW:hourW, dayW:dayW, headH:headH, rowH:rowH, rows:rows,
            footGap:footGap, remH:remH, footH:footH,
-           total: tableBottom + footH + F(6) };
+           total: top + gridH + footH + F(6) };
 }
 function sheetDraw(g, L){
-  var W = L.W, F = L.F;
+  var W = L.W, F = L.F, G = L.G;
   g.direction = 'rtl'; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
 
   /* ---------- باند الرأس ---------- */
@@ -6814,144 +6774,166 @@ function sheetDraw(g, L){
   gd.addColorStop(0, '#0e7c66'); gd.addColorStop(1, '#0a5c4c');
   g.fillStyle = gd; g.fillRect(0, 0, W, L.bandH);
 
-  g.fillStyle = '#ffffff'; g.font = '800 ' + F(52) + 'px ' + SHEET_FONT;
-  g.fillText('خطة', W - F(20), F(70));
-  g.fillStyle = 'rgba(255,255,255,0.78)'; g.font = '700 ' + F(18) + 'px ' + SHEET_FONT;
-  g.fillText('يومك مبني على صلاتك ونومك', W - F(20), F(100));
-  if(L.nm){
-    g.fillStyle = 'rgba(255,255,255,0.92)'; g.font = '700 ' + F(17) + 'px ' + SHEET_FONT;
-    g.fillText('الطالب: ' + L.nm, W - F(20), F(132));
+  var nm = (S.account && S.account.name) ? sheetPlain(S.account.name) : '';
+  g.fillStyle = '#ffffff'; g.font = '800 ' + F(42) + 'px ' + SHEET_FONT;
+  g.fillText('خطة', W - F(18), F(58));
+  g.fillStyle = 'rgba(255,255,255,0.78)'; g.font = '700 ' + F(16) + 'px ' + SHEET_FONT;
+  g.fillText('يومك مبني على صلاتك ونومك', W - F(18), F(84));
+  if(nm){
+    g.fillStyle = 'rgba(255,255,255,0.92)'; g.font = '700 ' + F(15) + 'px ' + SHEET_FONT;
+    g.fillText('الطالب: ' + nm, W - F(18), F(106));
   }
   g.textAlign = 'left';
-  g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = '800 ' + F(13) + 'px ' + SHEET_FONT;
-  g.fillText('الأسبوع', F(20), F(40));
-  g.fillStyle = '#ffffff'; g.font = '800 ' + F(23) + 'px ' + SHEET_FONT;
-  g.fillText('من ' + fmtDay(L.days[0]), F(20), F(72));
-  g.fillText('لـ ' + fmtDay(L.days[6]), F(20), F(104));
+  g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = '800 ' + F(12) + 'px ' + SHEET_FONT;
+  g.fillText('الأسبوع', F(18), F(34));
+  g.fillStyle = '#ffffff'; g.font = '800 ' + F(20) + 'px ' + SHEET_FONT;
+  g.fillText('من ' + fmtDay(G.days[0]), F(18), F(62));
+  g.fillText('لـ ' + fmtDay(G.days[6]), F(18), F(90));
   g.textAlign = 'right';
 
-  /* ---------- الهيرو ---------- */
-  g.fillStyle = '#ffffff'; g.fillRect(0, L.heroTop, W, L.heroH);
-  g.fillStyle = '#10211c'; g.font = '800 ' + F(34) + 'px ' + SHEET_FONT;
-  g.fillText('أسبوعك من ' + fmtDay(L.days[0]) + ' لـ ' + fmtDay(L.days[6]), W - F(20), L.heroTop + F(42));
-  g.fillStyle = '#0a5c4c'; g.font = '800 ' + F(23) + 'px ' + SHEET_FONT;
-  g.fillText(SHEET_MOTTO, W - F(20), L.heroTop + F(80));
+  /* ---------- الهيرو + الهدف ---------- */
+  g.fillStyle = '#ffffff'; g.fillRect(0, L.bandH, W, L.heroH + L.goalH);
+  var hb = L.bandH + F(30);
+  g.fillStyle = '#10211c'; g.font = '800 ' + F(26) + 'px ' + SHEET_FONT;
+  var hero = 'أسبوعك من ' + fmtDay(G.days[0]) + ' لـ ' + fmtDay(G.days[6]);
+  g.fillText(hero, W - F(18), hb);
+  var heroW = g.measureText(hero).width;
+  g.fillStyle = '#0a5c4c'; g.font = '800 ' + F(18) + 'px ' + SHEET_FONT;
+  var motX = W - F(18) - heroW - F(26);
+  g.fillStyle = '#cfe0d9'; g.fillRect(motX + F(12), hb - F(19), Math.max(1, F(1.5)), F(21));
+  g.fillStyle = '#0a5c4c'; g.fillText(SHEET_MOTTO, motX, hb);
 
-  /* ---------- سطر الهدف ---------- */
-  var gy = L.goalTop + F(30);
-  g.fillStyle = '#5b6f69'; g.font = '800 ' + F(20) + 'px ' + SHEET_FONT;
+  var gy = L.bandH + L.heroH + F(24);
+  g.fillStyle = '#5b6f69'; g.font = '800 ' + F(16) + 'px ' + SHEET_FONT;
   var gl = 'هدفي الأسبوع ده:';
-  g.fillText(gl, W - F(20), gy);
+  g.fillText(gl, W - F(18), gy);
   var glW = g.measureText(gl).width;
-  g.fillStyle = '#c6d1cb'; g.fillRect(F(20), gy + F(3), W - F(40) - glW - F(14), F(2));
+  g.fillStyle = '#c6d1cb'; g.fillRect(F(18), gy + F(3), W - F(36) - glW - F(14), F(2));
 
   /* ---------- شريط التقدم ---------- */
-  var py = L.progTop;
+  var py = L.top - L.progH;
   g.fillStyle = '#f4f9f7'; g.fillRect(0, py, W, L.progH);
-  g.fillStyle = '#0a5c4c'; g.font = '800 ' + F(17) + 'px ' + SHEET_FONT;
+  g.fillStyle = '#0a5c4c'; g.font = '800 ' + F(15) + 'px ' + SHEET_FONT;
   var plw = g.measureText('تقدّم الأسبوع').width;
-  g.fillText('تقدّم الأسبوع', W - F(20), py + F(30));
-  g.fillStyle = '#5b6f69'; g.font = '700 ' + F(16) + 'px ' + SHEET_FONT;
-  g.fillText(ar(String(L.pg.done)) + ' من ' + ar(String(L.pg.total)) + ' خلصت', W - F(20) - plw - F(12), py + F(30));
+  g.fillText('تقدّم الأسبوع', W - F(18), py + F(24));
+  g.fillStyle = '#5b6f69'; g.font = '700 ' + F(14) + 'px ' + SHEET_FONT;
+  g.fillText(ar(String(L.pg.done)) + ' من ' + ar(String(L.pg.total)) + ' خلصت', W - F(18) - plw - F(12), py + F(24));
   g.textAlign = 'left';
-  g.fillStyle = '#0e7c66'; g.font = '800 ' + F(19) + 'px ' + SHEET_FONT;
-  g.fillText('%', F(20), py + F(32));
+  g.fillStyle = '#0e7c66'; g.font = '800 ' + F(15) + 'px ' + SHEET_FONT;
+  g.fillText('%', F(18), py + F(26));
   var pw2 = g.measureText('%').width;
-  g.font = '800 ' + F(34) + 'px ' + SHEET_FONT;
-  g.fillText(ar(String(L.pg.pct)), F(20) + pw2 + F(4), py + F(34));
+  g.font = '800 ' + F(26) + 'px ' + SHEET_FONT;
+  g.fillText(ar(String(L.pg.pct)), F(18) + pw2 + F(4), py + F(28));
   g.textAlign = 'right';
-  var barW = W - F(40), barH = F(7), barY = py + F(50);
-  g.fillStyle = '#dbe7e1'; sheetRound(g, F(20), barY, barW, barH, barH / 2); g.fill();
+  var barW = W - F(36), barH = F(6), barY = py + F(40);
+  g.fillStyle = '#dbe7e1'; sheetRound(g, F(18), barY, barW, barH, barH / 2); g.fill();
   var fw = Math.round(barW * L.pg.pct / 100);
-  if(fw > 0){ g.fillStyle = '#0e7c66'; sheetRound(g, W - F(20) - fw, barY, fw, barH, barH / 2); g.fill(); }
+  if(fw > 0){ g.fillStyle = '#0e7c66'; sheetRound(g, W - F(18) - fw, barY, fw, barH, barH / 2); g.fill(); }
 
-  /* ---------- خلفيات الصفوف + شريط اليوم ---------- */
-  var top = L.top, ry = top + L.headH, i;
-  for(i = 0; i < L.body.length; i++){
-    var rr = L.body[i];
-    g.fillStyle = (rr.d === L.t) ? '#eef8f3' : ((i % 2) ? '#f8fbfa' : '#ffffff');
-    g.fillRect(0, ry, W, rr.h);
-    g.fillStyle = sheetDayColor(rr.di); g.fillRect(W - F(5), ry, F(5), rr.h);
-    ry += rr.h;
-  }
-  var tableBottom = ry;
+  /* ---------- الشبكة ---------- */
+  var top = L.top, headH = L.headH, rowH = L.rowH, hourW = L.hourW, dayW = L.dayW;
+  var gridBottom = top + headH + L.rows * rowH;
+  var xHourL = W - hourW;
+  function colLeft(i){ return xHourL - (i + 1) * dayW; }
 
-  /* خطوط الأعمدة */
-  g.fillStyle = '#edf1ef';
-  [L.colX[1], L.colX[2], L.colX[3]].forEach(function(x){
-    g.fillRect(x - F(0.5), top + L.headH, F(1), tableBottom - top - L.headH);
+  /* خلفية اليوم الحالي */
+  G.cols.forEach(function(col, i){
+    if(col.d !== G.t) return;
+    g.fillStyle = '#f2faf6';
+    g.fillRect(colLeft(i), top + headH, dayW, L.rows * rowH);
   });
 
-  /* ---------- رأس الجدول ---------- */
-  g.fillStyle = '#0e7c66'; g.fillRect(0, top, W, L.headH);
-  g.fillStyle = '#ffffff'; g.font = '800 ' + F(16) + 'px ' + SHEET_FONT;
-  ['اليوم', 'الدروس', 'المذاكرة', 'مهام'].forEach(function(lb, ci){
-    g.fillText(lb, L.colX[ci] - L.pad, top + F(24));
+  /* رأس الجدول */
+  g.fillStyle = '#0e7c66'; g.fillRect(0, top, W, headH);
+  g.fillStyle = '#0a5c4c'; g.fillRect(xHourL, top, hourW, headH);
+  g.fillStyle = '#ffffff'; g.font = '800 ' + F(15) + 'px ' + SHEET_FONT;
+  g.fillText('الوقت', W - F(10), top + F(25));
+  G.cols.forEach(function(col, i){
+    if(col.d === G.t){ g.fillStyle = '#16a37f'; g.fillRect(colLeft(i), top, dayW, headH); }
+  });
+  G.cols.forEach(function(col, i){
+    var xr = colLeft(i) + dayW - F(8);
+    g.fillStyle = '#ffffff'; g.font = '800 ' + F(17) + 'px ' + SHEET_FONT;
+    g.fillText(DAYS[col.dow], xr, top + F(19));
+    g.fillStyle = 'rgba(255,255,255,0.75)'; g.font = '700 ' + F(12) + 'px ' + SHEET_FONT;
+    g.fillText(fmtDayShort(col.d), xr, top + F(34));
   });
 
-  /* ---------- محتوى الصفوف ---------- */
-  ry = top + L.headH;
-  L.body.forEach(function(r){
-    var dd = fromYmd(r.d), dc = sheetDayColor(r.di), ty = ry + L.pad + F(21);
-    g.fillStyle = dc; g.font = '800 ' + F(30) + 'px ' + SHEET_FONT;
-    g.fillText(DAYS[dd.getDay()], L.colX[0] - L.pad, ty);
-    g.font = '700 ' + F(15) + 'px ' + SHEET_FONT; g.fillStyle = '#8a938e';
-    ty += F(21); g.fillText(fmtDayShort(r.d), L.colX[0] - L.pad, ty);
-    if(r.d === L.t){
-      ty += F(8);
-      g.font = '800 ' + F(13) + 'px ' + SHEET_FONT;
-      var lbl = 'النهاردة', tw = g.measureText(lbl).width, pw = tw + F(18), ph = F(21);
-      var px = L.colX[0] - L.pad - pw;
-      g.fillStyle = dc; sheetRound(g, px, ty, pw, ph, ph / 2); g.fill();
-      g.fillStyle = '#ffffff'; g.fillText(lbl, px + pw - F(9), ty + F(15));
-    }
+  /* عمود الساعات */
+  g.fillStyle = '#f4f7f6'; g.fillRect(xHourL, top + headH, hourW, L.rows * rowH);
+  g.fillStyle = '#3a423e'; g.font = '800 ' + F(15) + 'px ' + SHEET_FONT;
+  G.hours.forEach(function(hm2, r){
+    g.fillText(clock(hm2), W - F(10), top + headH + r * rowH + F(20));
+  });
 
-    [0, 1, 2].forEach(function(ci){
-      var lay = r.lay[ci], xr = L.colX[ci + 1] - L.pad, tx = xr - L.markW, yy = ry + L.pad;
-      if(!lay.items.length){
-        g.fillStyle = '#c3cac6'; g.font = '500 ' + L.mainF + 'px ' + SHEET_FONT;
-        g.fillText('—', xr, yy + L.mainF);
-        return;
+  /* محتوى الخانات */
+  var lineH = F(15), pad = F(5);
+  G.cols.forEach(function(col, i){
+    var left = colLeft(i);
+    var maxW = dayW - pad * 2 - F(11);
+    G.hours.forEach(function(hm2, r){
+      var list = G.cell[col.ci + '|' + hm2] || [];
+      if(!list.length) return;
+      var y = top + headH + r * rowH + F(15);
+      var maxLines = Math.max(1, Math.floor((rowH - F(4)) / lineH));
+      var used = 0, more = 0;
+      for(var q2 = 0; q2 < list.length; q2++){
+        var it = list[q2];
+        g.font = '700 ' + F(13) + 'px ' + SHEET_FONT;
+        var lines = sheetWrap(g, it.t, maxW);
+        if(used >= maxLines){ more = list.length - q2; break; }
+        var room = maxLines - used;
+        if(lines.length > room){ lines = lines.slice(0, room); lines[lines.length - 1] = lines[lines.length - 1] + '…'; }
+        for(var li = 0; li < lines.length; li++){
+          if(li === 0){
+            g.fillStyle = it.c || '#0e7c66';
+            g.beginPath(); g.arc(left + dayW - pad - F(3.5), y - F(4.5), F(3), 0, Math.PI * 2); g.fill();
+          }
+          g.fillStyle = it.done ? '#8a938e' : '#10211c';
+          g.font = '700 ' + F(13) + 'px ' + SHEET_FONT;
+          g.fillText(lines[li], left + dayW - pad - F(11), y);
+          y += lineH; used++;
+        }
       }
-      lay.blocks.forEach(function(bl){
-        var base = yy + L.mainL;
-        /* مربع يتعلّم عليه */
-        g.strokeStyle = '#9aa39e'; g.lineWidth = F(1.3);
-        sheetRound(g, xr - F(11), base - F(10), F(11), F(11), F(2.5)); g.stroke();
-        /* نقطة المادة */
-        g.fillStyle = bl.c || '#0e7c66';
-        g.beginPath(); g.arc(xr - F(19), base - F(4.5), F(3), 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#10211c'; g.font = '500 ' + L.mainF + 'px ' + SHEET_FONT;
-        bl.lines.forEach(function(ln){ yy += L.mainL; g.fillText(ln, tx, yy); });
-        g.fillStyle = '#8a938e'; g.font = '400 ' + L.subF + 'px ' + SHEET_FONT;
-        bl.subs.forEach(function(ln){ yy += L.subL; g.fillText(ln, tx, yy); });
-        yy += L.itemGap;
-      });
+      if(more > 0){
+        g.fillStyle = '#8a938e'; g.font = '700 ' + F(12) + 'px ' + SHEET_FONT;
+        g.fillText('+' + ar(String(more)), left + dayW - pad - F(11), y);
+      }
     });
-
-    ry += r.h;
-    g.fillStyle = '#e8eeeb'; g.fillRect(0, ry - F(1), W, F(1));
   });
+
+  /* خطوط الشبكة */
+  g.fillStyle = '#b6c1bc';
+  for(var r2 = 0; r2 <= L.rows; r2++){
+    var ly = top + headH + r2 * rowH;
+    g.fillRect(0, ly - F(0.5), W, F(1));
+  }
+  for(var c2 = 0; c2 <= 7; c2++){
+    var lx = colLeft(c2 - 1) - (c2 === 0 ? 0 : 0);
+    lx = xHourL - c2 * dayW;
+    g.fillRect(lx - F(0.5), top, F(1), gridBottom - top);
+  }
+  g.fillRect(0, top, F(1), gridBottom - top);
+  g.fillRect(W - F(1), top, F(1), gridBottom - top);
 
   /* ---------- التذييل ---------- */
-  var fy = tableBottom + L.footGap;
+  var fy = gridBottom + L.footGap;
   g.fillStyle = '#e3ece8'; g.fillRect(0, fy, W, F(1));
   if(L.foot){
-    var base2 = fy + F(23);
+    var base2 = fy + F(21);
     g.fillStyle = '#0e7c66';
-    g.beginPath(); g.arc(W - F(24), base2 - F(6), F(4.5), 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#10211c'; g.font = '800 ' + F(20) + 'px ' + SHEET_FONT;
-    g.fillText(L.foot, W - F(38), base2);
+    g.beginPath(); g.arc(W - F(22), base2 - F(5), F(4.5), 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#10211c'; g.font = '800 ' + F(18) + 'px ' + SHEET_FONT;
+    g.fillText(L.foot, W - F(34), base2);
   }
-  g.fillStyle = '#98a09b'; g.font = '400 ' + F(17) + 'px ' + SHEET_FONT;
+  g.fillStyle = '#98a09b'; g.font = '400 ' + F(15) + 'px ' + SHEET_FONT;
   var ny = fy + L.remH;
-  L.noteLines.forEach(function(ln){ ny += F(23); g.fillText(ln, W - F(20), ny); });
+  L.noteLines.forEach(function(ln){ ny += F(22); g.fillText(ln, W - F(18), ny); });
 
-  /* خط أخير بلون التطبيق */
   g.fillStyle = '#0e7c66'; g.fillRect(0, L.total - F(5), W, F(5));
 }
 function sheetA4(){
-  var PW = 1240, PH = 1754, M = 64;
+  var PW = 1754, PH = 1240, M = 48;
   var availW = PW - M * 2, availH = PH - M * 2;
   var scratch = document.createElement('canvas').getContext('2d');
   var tries = [1, 0.97, 0.94, 0.91, 0.88, 0.85, 0.82, 0.79, 0.76, 0.72, 0.68, 0.64], L = null, i;
@@ -6959,9 +6941,8 @@ function sheetA4(){
     L = sheetLayout(scratch, tries[i]);
     if(L.total <= availH) break;
   }
-  /* لو فيه مساحة فاضلة في الصفحة، بنوزعها على صفوف الأيام بدل ما تفضل بياض في الآخر */
-  var slack = availH - L.total;
-  if(slack > 7) L = sheetLayout(scratch, L.k, Math.floor(slack / 7));
+  /* بنملأ ارتفاع الصفحة بصفوف الساعات بدل ما تفضل مساحة بيضا في الآخر */
+  L = sheetLayout(scratch, L.k, availH);
   var content = document.createElement('canvas');
   content.width = L.W; content.height = Math.ceil(L.total);
   sheetDraw(content.getContext('2d'), L);
@@ -6987,7 +6968,7 @@ function asciiBytes(str){
 }
 /* PDF صغير من غير أي مكتبة: صفحة A4 واحدة فيها الصورة */
 function sheetPdfBytes(cv){
-  var jpeg = sheetJpeg(cv), PW = 595.28, PH = 841.89;
+  var jpeg = sheetJpeg(cv), PW = 841.89, PH = 595.28;
   var parts = [], len = 0, offs = [];
   function put(b){ parts.push(b); len += b.length; }
   function putStr(t){ put(asciiBytes(t)); }
