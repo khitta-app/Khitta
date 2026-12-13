@@ -880,6 +880,7 @@ html,body{touch-action:pan-x pan-y}
    v17 — ستريك الأيام ورا بعض، وكرت أسبوع بيتشارك على واتساب
    v18 — دعوة أصحابك: زرار واتساب جوه التطبيق، وكود QR على الكارت
    v19 — الفروض الخمسة بقت تتعلم عليها زي البلوكات، وعلامة صح جنب كل فرض صليته
+   v20 — سؤال «كام حاجة تقدر تعملها في اليوم؟» لكل طالب، وسقف لبلوكات المذاكرة
    ===================================================================== */
 
 var KEY = 'khitta.v2';
@@ -934,7 +935,7 @@ var BLOCK = 50, GAP = 10, LONG_GAP = 20;
 var storageOK = true;
 function blank(){
   return {
-    v:2, onboarded:false, tab:'today',
+    v:2, onboarded:false, capAsked:false, tab:'today',
     subjects:[],
     lessons:[],
     homework:[],
@@ -968,6 +969,7 @@ function load(){
     var o = JSON.parse(raw), b = blank();
     o.cfg = Object.assign(b.cfg, o.cfg||{});
     o.cfg.manualPrayers = Object.assign(b.cfg.manualPrayers, (o.cfg||{}).manualPrayers||{});
+    o.cfg.load = Math.max(1, Math.min(14, Math.round(+o.cfg.load) || b.cfg.load));
     delete o.cfg.schoolDays; delete o.cfg.schoolStart; delete o.cfg.schoolEnd;
     if(!Array.isArray(o.lessons)) o.lessons = [];
     o.lessons.forEach(function(l){
@@ -1540,17 +1542,100 @@ function weight(s, day){ return 1; }
 function subjectsList(){
   return S.subjects.filter(function(s){ return s.name && s.name.trim(); });
 }
+/* ---------------- سقف اليوم: كام حاجة الطالب يقدر يعملها ---------------- */
+var CAP_CHOICES = [3, 5, 7, 10];
+var CAP_DEF = 3;
+function capOf(){
+  var n = Math.round(+((S.cfg || {}).load));
+  if(!(n >= 1)) n = CAP_DEF;
+  return Math.max(1, Math.min(14, n));
+}
+function capBacklog(){ return Math.max(1, Math.ceil(capOf() / 2)); }
+function capWord(n){
+  n = Math.max(0, Math.round(+n) || 0);
+  if(n === 1) return 'حاجة واحدة';
+  if(n === 2) return 'حاجتين';
+  if(n <= 10) return ar(String(n)) + ' حاجات';
+  return ar(String(n)) + ' حاجة';
+}
+function capMood(n){
+  if(n <= 3) return 'يوم هادي';
+  if(n <= 5) return 'يوم عادي';
+  if(n <= 7) return 'يوم طويل';
+  return 'يوم كامل';
+}
+/* بلوكات المذاكرة المحطوطة في يوم: من الخطة + من المتراكم */
+function capStudyOn(day){
+  var n = 0, arr = (S.plan && S.plan.blocks && S.plan.blocks[day]) || [];
+  arr.forEach(function(b){ if(!b.kind && b.sub) n++; });
+  return n + catchPlacedOn(day).length;
+}
+function capPendingCount(){ return catchPending().length; }
+/* أي حاجة في المتراكم لسه ما اتحطتش: بنفكّ حجزها عشان تتحسب من أول وجديد */
+function clearFuturePlaces(){
+  var t = todayYmd();
+  catchArr().forEach(function(x){ if(!x.done && x.place && x.place.day >= t) x.place = null; });
+}
+/* تغيير السقف: من السؤال الأول، أو من إعداداتك بعدين */
+function setCap(n){
+  n = Math.max(1, Math.min(14, Math.round(+n) || CAP_DEF));
+  S.cfg.load = n;
+  S.capAsked = true;
+  capNextBuild();
+  save();
+  render();
+  window.scrollTo(0,0);
+}
+/* السقف الجديد بيمشي من بكرة لو النهاردة بدأ، ومن دلوقتي لو لسه ما بدأش */
+function capNextBuild(){
+  var t = todayYmd(), now = nowMin();
+  var started = todayBlocks().some(function(b){
+    return S.done[b.id] || (b.start !== undefined && b.end <= now);
+  });
+  if(!started){ S.stale = true; return; }
+  var keep = todayBlocks().slice();
+  clearFuturePlaces();
+  var fresh = buildPlan(t);
+  fresh[t] = keep;
+  S.plan = { madeAt:t, blocks:fresh, replanAt:0 };
+  S.stale = false;
+}
+/* السؤال الأول: كام حاجة تقدر تعملها في اليوم */
+function capAskView(){
+  var rows = CAP_CHOICES.map(function(n){
+    return '<button class="pickbtn" data-act="capset" data-n="'+n+'">'+
+      '<b>'+capWord(n)+'</b><span>'+capMood(n)+'</span></button>';
+  }).join('');
+  return '<header class="top"><div class="wrap top-in"><div class="logo">خ</div>'+
+      '<div style="flex:1;min-width:0"><h1>خطة</h1><div class="hsub">خطوة واحدة قبل ما نبدأ يومك</div></div></div></header>'+
+    '<div class="wrap">'+
+    '<div class="slead" style="padding-top:18px">'+
+      '<h2>كام حاجة تقدر تعملها في اليوم؟</h2>'+
+      '<p>عشان الخطة ما تحطّش عليك أكتر من طاقتك. الدروس والواجبات والصلوات والأذكار مش بتتحسب — السقف لبلوكات المذاكرة بس.</p>'+
+    '</div>'+
+    '<div style="margin-top:10px">'+rows+'</div>'+
+    '<button class="btn btn-ghost btn-block" style="margin-top:16px;min-height:44px" data-act="capskip">'+
+      'مش متأكد دلوقتي — سيبها '+capWord(capOf())+'</button>'+
+    '<div class="foot-note">تقدر تغيّرها في أي وقت من «إعداداتك».</div>'+
+  '</div>';
+}
 function buildPlan(from){
   var out = {}, subs = subjectsList();
   if(!subs.length) return out;
   var counts = {}, prev = null;
+  var cap = capOf(), bshare = capBacklog();
+  var pendLeft = capPendingCount();
   for(var i=0;i<7;i++){
     var day = addDays(from, i);
-    var n = S.cfg.load;
-    var slots = slotsFrom(dayStart(), n, busyWindows(day));
-    var blocks = [];
-    var hwQ = hwDueSoon(day, 2).slice(0, Math.max(0, Math.min(2, n - 1)));
+    /* نصيب المتراكم من اليوم بيتخصم من السقف، والباقي مذاكرة جديدة */
+    var backN = Math.min(pendLeft, bshare);
+    pendLeft -= backN;
+    var freshN = Math.max(0, cap - backN);
+    var blocks = [], studyN = 0;
+    var hwQ = hwDueSoon(day, 2).slice(0, 2);
     var onlineQ = onlineFor(day).filter(function(o){ return o.rel < sleepMin() - 45; });
+    /* الواجب والأونلاين مش بيتحسبوا في السقف، فبيهم خانات زيادة */
+    var slots = slotsFrom(dayStart(), freshN + hwQ.length + onlineQ.length, busyWindows(day));
     for(var k=0;k<slots.length;k++){
       /* الواجب الأول: بيدخل الخطة قبل المذاكرة العادية لما ميعاده يقرب */
       if(hwQ.length){
@@ -1576,6 +1661,7 @@ function buildPlan(from){
         prev = osub.id;
         continue;
       }
+      if(studyN >= freshN) break;   /* السقف: مفيش بلوك مذاكرة زيادة النهاردة */
       var best = null, bs = 1e9;
       for(var c=0;c<subs.length;c++){
         var s2 = subs[c];
@@ -1590,6 +1676,7 @@ function buildPlan(from){
                     lesson:'', ch:'', lname:'', back:false,
                     start: slots[k].start, end: slots[k].end });
       counts[best.id] = (counts[best.id] || 0) + 1;
+      studyN++;
       prev = best.id;
     }
     if(blocks.length) out[day] = blocks;
@@ -1599,6 +1686,7 @@ function buildPlan(from){
 function rebuild(){
   var t = todayYmd();
   var before = todayBlocks().slice();
+  clearFuturePlaces();
   S.plan = { madeAt: t, blocks: buildPlan(t), replanAt: 0 };
   if(before.length){
     var keep = before.filter(function(b){ return byId(b.sub) && (S.done[b.id] || b.end <= nowMin()); });
@@ -1655,7 +1743,6 @@ function replanToday(silent){
   var lastMissedEnd = 0;
   missed.forEach(function(b){ if(b.end > lastMissedEnd) lastMissedEnd = b.end; });
   var start = Math.max(now + 10, dayStart(), lastMissedEnd + 10);
-  var slots = slotsFrom(start, S.cfg.load, busyWindows(t));
   var prev = null, fresh = [];
   var hwQ = hwDueSoon(t, 2).filter(function(x){
     return !kept.some(function(b){ return b.kind === 'h' && b.hw === x.h.id; });
@@ -1663,6 +1750,11 @@ function replanToday(silent){
   var onlineQ = onlineFor(t).filter(function(o){
     return o.rel < sleepMin() - 45 && !kept.some(function(b){ return b.online && b.lname === o.name; });
   });
+  /* السقف بيمشي على باقي اليوم كمان: اللي اتحط خلاص بيتحسب */
+  var keptStudy = 0;
+  kept.forEach(function(b){ if(!b.kind && b.sub) keptStudy++; });
+  var room = Math.max(0, capOf() - keptStudy - catchPlacedOn(t).length);
+  var slots = slotsFrom(start, room + hwQ.length + onlineQ.length, busyWindows(t));
   slots.forEach(function(sl){
     if(hwQ.length){
       var hq2 = hwQ.shift();
@@ -4844,7 +4936,7 @@ document.addEventListener('click', function(e){
     }
     return;
   }
-  if(act === 'load'){ S.cfg.load = +el.getAttribute('data-n'); S.stale = true; save(); render(); return; }
+  if(act === 'load'){ setCap(+el.getAttribute('data-n')); return; }
   if(act === 'city'){
     var nm = el.getAttribute('data-name');
     var c = CITIES.filter(function(x){ return x.name === nm; })[0];
@@ -4858,7 +4950,7 @@ document.addEventListener('click', function(e){
     S.onboarded = true; S.tab = 'today'; S.stale = true; setupMode = false; accountMode = false;
     S.pwaHint = 'wait';
     ensureGroup();
-    save(); rebuild(); render(); window.scrollTo(0,0);
+    save(); if(S.capAsked) rebuild(); render(); window.scrollTo(0,0);
     if(S.account) sbProvision(S.account.id);
     toast('يومك جاهز'); fetchPrayers(); return;
   }
@@ -5554,9 +5646,11 @@ function ownerPanel(){
 
 /* ---- إعداداتك ---- */
 function settingsView(){
-  var loadChips = [2,3,4].map(function(n){
-    var lbl = n===2?'خفيف':(n===3?'متوسط':'مكثف');
-    return '<button data-act="load" data-n="'+n+'" class="'+(S.cfg.load===n?'on':'')+'">'+lbl+'</button>';
+  var capNow = capOf(), capOpts = CAP_CHOICES.slice();
+  if(capOpts.indexOf(capNow) < 0) capOpts.push(capNow);
+  capOpts.sort(function(a,b){ return a - b; });
+  var loadChips = capOpts.map(function(n){
+    return '<button data-act="capset" data-n="'+n+'" class="'+(capNow===n?'on':'')+'" aria-pressed="'+(capNow===n?'true':'false')+'">'+capWord(n)+'</button>';
   }).join('');
   var manual = PRAYERS.map(function(p){
     return '<div class="times" style="margin-top:6px"><span class="lbl" style="min-width:56px">'+p.label+'</span>'+
@@ -5569,8 +5663,9 @@ function settingsView(){
       '<span class="lbl">وبنام</span><input class="dinput" type="time" data-act="sleep" value="'+S.cfg.sleep+'"/>'+
     '</div></div>'+
     '<div class="mgroup">المذاكرة</div>'+
-    '<div class="card"><div class="days">'+loadChips+'</div>'+
-      '<div class="foot-note" style="text-align:right">كل بلوك ٥٠ دقيقة، وبينهم راحة ١٠ دقايق.</div></div>'+
+    '<div class="card"><div class="fl" style="margin-top:0">كام حاجة تقدر تعملها في اليوم؟</div>'+
+      '<div class="days">'+loadChips+'</div>'+
+      '<div class="foot-note" style="text-align:right">ده سقف بلوكات المذاكرة في اليوم — كل بلوك ٥٠ دقيقة وبينهم راحة ١٠ دقايق. الدروس والواجبات والصلوات والأذكار مش بيتحسبوا في السقف.</div></div>'+
     '<div class="mgroup">الإشعارات</div>'+
     '<div class="card">'+khPushCard()+'</div>'+
     '<div class="mgroup">مدينتك ومواقيت الصلاة</div>'+
@@ -6542,6 +6637,7 @@ function renderMain(){
   if(recMode){ app.innerHTML = recHeader() + recView(); return; }
   if(!S.onboarded && !setupMode){ app.innerHTML = welcomeView(); renderFocus(); return; }
   if(!S.onboarded){ app.innerHTML = setupShell(); return; }
+  if(!S.capAsked){ app.innerHTML = capAskView(); window.scrollTo(0,0); return; }
   if(printMode){ app.innerHTML = printView(); window.scrollTo(0,0); return; }
   if(adhRead.open){ app.innerHTML = adhReadHeader() + adhReadView(); return; }
   if(studyPick.open){ app.innerHTML = studyPickView(); return; }
@@ -7400,10 +7496,7 @@ function catchMigrate(){
 }
 
 /* ---------- 4) أول فاضي في اليوم ---------- */
-function catchCap(){
-  var n = +S.cfg.load || 3;
-  return Math.max(1, Math.ceil(n / 2));
-}
+function catchCap(){ return capBacklog(); }
 function catchPlacedOn(day){
   var out = [];
   catchArr().forEach(function(x){
@@ -7461,6 +7554,7 @@ function catchPlace(){
     for(var i=0;i<10;i++){
       var day = addDays(from, i);
       if(catchPlacedOn(day).length >= catchCap()) continue;
+      if(capStudyOn(day) >= capOf()) continue;   /* اليوم وصل سقفه */
       var slots = catchFree(day);
       if(!slots.length) continue;
       x.place = { day:day, start:slots[0].start, end:slots[0].end };
@@ -9289,6 +9383,15 @@ document.addEventListener('click', function(e){
   if(act === 'shareweek') shareWeekCard();
   else if(act === 'invitewa') inviteWhatsApp();
   else if(act === 'invitedismiss') inviteDismiss();
+});
+
+/* ---------- سؤال السقف: كام حاجة في اليوم ---------- */
+document.addEventListener('click', function(e){
+  var el = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+  if(!el) return;
+  var act = el.getAttribute('data-act');
+  if(act === 'capset'){ setCap(+el.getAttribute('data-n')); }
+  else if(act === 'capskip'){ setCap(capOf()); }
 });
 
 </script>
