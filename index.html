@@ -963,10 +963,52 @@ html,body{touch-action:pan-x pan-y}
   stroke-linecap:round;stroke-linejoin:round}
 .mact:active{opacity:1;color:var(--accent);background:var(--accent-soft)}
 .mact.del:active{color:var(--warn);background:var(--warn-soft)}
+/* ============ v23: التلاوة والتفسير جوه التطبيق ============ */
+.qa-panel[hidden],.qa-dock[hidden],.qa-problem[hidden],.qa-seekrow[hidden],.qt-note[hidden]{display:none}
+.qa-panel{flex:1 0 100%;min-width:0;background:var(--surface);border:1px solid var(--line);
+  border-radius:14px;padding:8px 10px 4px;box-shadow:var(--sh)}
+.qa-main,.qa-seekrow,.qa-dock-in{display:flex;align-items:center;gap:9px;min-width:0}
+.qa-title{flex:1;min-width:0;font-size:13px;font-weight:800;color:var(--ink);text-align:right}
+.qa-sub{display:block;color:var(--ink-2);font-size:11.5px;font-weight:500}
+.qa-action{flex:none;display:grid;place-items:center;min-width:44px;min-height:44px;padding:0 8px;
+  border-radius:12px;background:var(--accent-soft);color:var(--accent-ink);font-size:12px;font-weight:800;white-space:nowrap}
+.qa-action svg,.qchip svg{width:16px;height:16px;fill:currentColor}
+.qchip svg{margin-inline-end:6px;width:12px;height:12px}
+.qchip[aria-pressed="true"]{box-shadow:inset 0 0 0 1.5px var(--accent-ink)}
+.qa-seekrow{direction:ltr;color:var(--ink-2);font-size:11px;font-variant-numeric:tabular-nums}
+.qa-time{min-width:36px;text-align:center;white-space:nowrap}
+.qa-seekrow input{flex:1;min-width:0;width:100%;height:44px;margin:0;accent-color:var(--accent-ink);touch-action:none}
+.qa-problem{color:var(--warn);font-size:12px}
+.qa-dock{position:fixed;z-index:25;inset-inline:0;bottom:0;padding:0 12px calc(8px + env(safe-area-inset-bottom));pointer-events:none}
+.qa-dock-in{pointer-events:auto;max-width:484px;margin:auto;padding:6px 9px;background:var(--surface);
+  border:1px solid var(--line);border-radius:15px;box-shadow:0 3px 18px rgba(0,0,0,.14)}
+.qa-dock .qa-title{min-height:44px;padding-inline:4px}
+.qread > .qlisten{margin:2px 0 10px}
+.qt-tools{margin:12px 0 10px;padding:4px 10px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.qt-toggle{display:flex;gap:9px;align-items:center;min-height:44px;width:100%;font-size:13px;font-weight:800;text-align:right}
+.qt-toggle .qa-sub{flex:1;text-align:left}
+.qt-indicator{width:32px;height:18px;border-radius:999px;background:var(--surface-2);border:1px solid var(--muted);position:relative;flex:none}
+.qt-indicator::before{content:'';position:absolute;inset-inline-start:2px;top:2px;width:12px;height:12px;border-radius:50%;background:var(--muted)}
+.qt-toggle[aria-checked="true"] .qt-indicator{border-color:var(--accent-ink);background:var(--accent-soft)}
+.qt-toggle[aria-checked="true"] .qt-indicator::before{inset-inline-start:16px;background:var(--accent-ink)}
+.qt-note{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;color:var(--ink-2);font-size:12px;padding-bottom:5px}
+.qt-text{margin:1px 8px 10px;padding:8px 11px;border-inline-start:2px solid var(--line);
+  background:var(--surface);border-radius:8px;color:var(--ink-2);font-size:14px;line-height:1.85;white-space:pre-wrap}
+.qt-text + .qay{margin-top:2px}
+@media print{.qa-dock,.qa-panel,.qt-tools{display:none !important}}
 </style>
 </head>
 <body>
 <main id="app"></main>
+<div id="qaRoot">
+  <aside id="qaDock" class="qa-dock" aria-label="مشغّل التلاوة المصغّر" hidden>
+    <div class="qa-dock-in">
+      <button type="button" class="qa-action" data-qa="toggle" aria-label="تشغيل"></button>
+      <button type="button" class="qa-title" data-qa="jump"><span data-qa-name></span><span data-qa-state class="qa-sub"></span></button>
+      <span class="qa-problem" data-qa-error role="status" hidden></span>
+    </div>
+  </aside>
+</div>
 <div id="focusRoot"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="undobar" id="undoBar" role="status" aria-live="polite"></div>
@@ -981,6 +1023,7 @@ html,body{touch-action:pan-x pan-y}
    v20 — سؤال «كام حاجة تقدر تعملها في اليوم؟» لكل طالب، وسقف لبلوكات المذاكرة
    v21 — اليوم بيد الطالب: يحط بلوك بمادته ووقته، والخطة ما تلمسوش بعد كده
    v22 — السور المطلوبة: نص سورة لقمان والنور جوه التطبيق من مصدر معتمد، وتلاوة تلات شيوخ
+   v23 — تشغيل التلاوات جوه التطبيق، وتفسير الميسر مع كل آية عند الطلب
    ===================================================================== */
 
 var KEY = 'khitta.v2';
@@ -6908,7 +6951,7 @@ var DEEN_SURAHS = [
     listen:[
       { t:'المنشاوي', u:'https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/031.mp3' },
       { t:'الحصري', u:'https://cdn.mp3quran.net/audio/mahmoud-husary/r1/031.mp3' },
-      { t:'سلمان المطيري', u:'https://way2quran.com/ar/surahs/luqman/by/salman-obaid-al-mutairi' }
+      { t:'سلمان المطيري', u:'https://archive.org/download/salman-obaid-al-mutairi/031.mp3' }
     ] },
   { n:24, ar:'سورة النور', ayat:64, short:'المطلوب ١١–٢٦',
     line:'الحفظ والتفسير: من الآية ١١ لـ ٢٦',
@@ -6916,11 +6959,11 @@ var DEEN_SURAHS = [
     listen:[
       { t:'المنشاوي', u:'https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/024.mp3' },
       { t:'الحصري', u:'https://cdn.mp3quran.net/audio/mahmoud-husary/r1/024.mp3' },
-      { t:'سلمان المطيري', u:'https://way2quran.com/ar/surahs/an-nur/by/salman-obaid-al-mutairi' }
+      { t:'سلمان المطيري', u:'https://archive.org/download/salman-obaid-al-mutairi/024.mp3' }
     ] }
 ];
 
-var deenRead = { open:false, n:31, err:false };
+var deenRead = { open:false, n:31, err:false, taf:false, tafErr:false };
 
 function deenSurah(n){
   for(var i=0;i<DEEN_SURAHS.length;i++){ if(DEEN_SURAHS[i].n === n) return DEEN_SURAHS[i]; }
@@ -6974,12 +7017,228 @@ function qLoad(n, done){
     done(true);
   }).catch(function(){ end(); done(false); });
 }
+/* مشغّل واحد ثابت خارج #app، عشان تغيير الشاشة ما يفصلش التلاوة. */
+var qAudio = { el:null, s:null, i:-1, seq:0, err:false, busy:false, timer:null, observer:null };
+var qPlayIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16l13-8z"/></svg>';
+var qPauseIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
 function qListen(s){
   return '<div class="qlisten"><span class="qlab">اسمعها</span>'+
-    s.listen.map(function(l){
-      return '<a class="qchip" href="'+esc(l.u)+'" target="_blank" rel="noopener noreferrer">'+esc(l.t)+'</a>';
-    }).join('')+'</div>';
+    s.listen.map(function(l,i){
+      return '<button type="button" class="qchip" data-qa="start" data-n="'+s.n+'" data-i="'+i+'" aria-pressed="false">'+qPlayIcon+esc(l.t)+'</button>';
+    }).join('')+
+    '<div class="qa-panel" data-qa-panel="'+s.n+'" role="group" aria-label="مشغّل التلاوة" hidden>'+
+      '<div class="qa-main"><button type="button" class="qa-action" data-qa="toggle" aria-label="تشغيل"></button>'+
+      '<div class="qa-title"><span data-qa-name></span><span class="qa-sub" data-qa-state></span><span class="qa-problem" data-qa-error role="status" hidden></span></div></div>'+
+      '<div class="qa-seekrow"><span class="qa-time" data-qa-now>0:00</span>'+
+      '<input type="range" class="qa-seek" min="0" max="0" step="any" value="0" aria-label="مكانك في التلاوة" disabled>'+
+      '<span class="qa-time" data-qa-total>--:--</span></div></div></div>';
 }
+function qAudioTime(t){
+  if(!isFinite(t) || t < 0) return '--:--';
+  var sec = Math.floor(t % 60);
+  return Math.floor(t / 60) + ':' + (sec < 10 ? '0' : '') + sec;
+}
+function qAudioPut(root, selector, value){
+  var el = root.querySelector(selector);
+  if(el && el.textContent !== value) el.textContent = value;
+}
+function qAudioPaint(){
+  var a = qAudio, e = a.el;
+  if(!a.s || !e) return;
+  var name = a.s.listen[a.i].t, paused = e.paused || e.ended;
+  var error = a.err ? 'التلاوة مش شغّالة دلوقتي.' : '';
+  var dur = isFinite(e.duration) && e.duration > 0 ? e.duration : 0;
+  var label = a.err ? 'جرب تاني' : (paused ? 'تشغيل' : 'إيقاف مؤقت');
+  var icon = a.err ? label : paused ? qPlayIcon : qPauseIcon;
+  document.querySelectorAll('.qa-panel:not([hidden]),.qa-dock').forEach(function(root){
+    var toggle = root.querySelector('[data-qa="toggle"]');
+    if(!toggle.firstChild || toggle.getAttribute('aria-label') !== label){
+      toggle.setAttribute('aria-label', label); toggle.innerHTML = icon;
+    }
+    var dock = root.classList.contains('qa-dock');
+    qAudioPut(root, '[data-qa-name]', dock ? a.s.ar : name);
+    qAudioPut(root, '[data-qa-state]', dock ? (a.err ? '' : name) : (a.busy ? 'بنحمّل التلاوة…' : a.s.ar));
+    qAudioPut(root, '[data-qa-error]', error);
+    root.querySelector('[data-qa-error]').hidden = !a.err;
+    if(dock) return;
+    root.querySelector('.qa-seekrow').hidden = a.err;
+    var seek = root.querySelector('input');
+    if(+seek.max !== dur) seek.max = dur;
+    seek.disabled = !dur;
+    if(!seek.matches(':active')) seek.value = dur ? e.currentTime : 0;
+    qAudioPut(root, '[data-qa-now]', qAudioTime(e.currentTime));
+    qAudioPut(root, '[data-qa-total]', qAudioTime(dur || NaN));
+    seek.setAttribute('aria-valuetext', qAudioTime(e.currentTime)+' من '+qAudioTime(dur || NaN));
+  });
+}
+function qAudioMount(){
+  var a = qAudio;
+  if(!a.s) return;
+  var dock = document.getElementById('qaDock'), panel = null;
+  document.querySelectorAll('[data-qa-panel]').forEach(function(el){
+    el.hidden = +el.getAttribute('data-qa-panel') !== a.s.n;
+    if(!el.hidden) panel = el;
+  });
+  document.querySelectorAll('[data-qa="start"]').forEach(function(el){
+    var on = +el.getAttribute('data-n') === a.s.n && +el.getAttribute('data-i') === a.i;
+    el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  if(a.observer) a.observer.disconnect();
+  dock.hidden = false;
+  if(panel && typeof IntersectionObserver === 'function'){
+    var observer = new IntersectionObserver(function(entries){
+      if(a.observer === observer) dock.hidden = entries[0].intersectionRatio > 0.8;
+    }, {threshold:[0.8],rootMargin:'0px 0px -64px 0px'});
+    a.observer = observer;
+    observer.observe(panel);
+  }else a.observer = null;
+  qAudioPaint();
+}
+function qAudioReady(){
+  clearTimeout(qAudio.timer); qAudio.timer = null; qAudio.busy = false;
+}
+function qAudioFail(){
+  qAudioReady(); qAudio.err = true; qAudio.el.pause(); qAudioPaint();
+}
+function qAudioWait(){
+  qAudio.busy = true;
+  if(!qAudio.timer) qAudio.timer = setTimeout(qAudioFail, 20000);
+  qAudioPaint();
+}
+function qAudioPlay(){
+  var a = qAudio, seq = ++a.seq;
+  a.err = false;
+  qAudioWait();
+  try{
+    var next = a.el.play();
+    if(next && next.catch) next.catch(function(){ if(seq === a.seq) qAudioFail(); });
+  }catch(err){ if(seq === a.seq) qAudioFail(); }
+  qAudioPaint();
+}
+function qAudioStart(s,i){
+  var a = qAudio;
+  if(!s || !s.listen[i]) return;
+  if(!a.el){
+    a.el = document.createElement('audio');
+    a.el.preload = 'none'; a.el.hidden = true;
+    document.getElementById('qaRoot').appendChild(a.el);
+    ['loadedmetadata','durationchange','timeupdate','seeked'].forEach(function(ev){ a.el.addEventListener(ev,qAudioPaint); });
+    ['playing','pause','ended'].forEach(function(ev){ a.el.addEventListener(ev,function(){
+      if(ev === 'playing' ? !a.el.paused : (a.el.paused || a.el.ended)) qAudioReady();
+      qAudioPaint();
+    }); });
+    a.el.addEventListener('waiting',function(){ if(!a.err && !a.el.paused) qAudioWait(); });
+    a.el.addEventListener('error',function(){ if(a.el.error) qAudioFail(); });
+  }
+  if(a.s !== s || a.i !== i || a.err){
+    a.seq++; qAudioReady();
+    a.el.pause(); a.s = s; a.i = i;
+    a.el.src = s.listen[i].u;
+    a.el.load();
+  }else if(!a.el.paused && !a.el.ended) return;
+  qAudioMount(); qAudioPlay();
+}
+document.addEventListener('click',function(e){
+  var b = e.target.closest('[data-qa]');
+  if(!b) return;
+  var k = b.getAttribute('data-qa'), a = qAudio;
+  if(k === 'start'){ qAudioStart(deenSurah(+b.getAttribute('data-n')),+b.getAttribute('data-i')); return; }
+  if(!a.s) return;
+  if(k === 'toggle'){
+    if(a.err) qAudioStart(a.s,a.i);
+    else if(a.el.paused || a.el.ended) qAudioPlay();
+    else { a.seq++; a.el.pause(); qAudioReady(); qAudioPaint(); }
+  }else if(k === 'jump'){
+    if(!document.querySelector('.qread [data-qa-panel="'+a.s.n+'"]')) qReadOpen(a.s.n,true);
+    else document.querySelector('.qread .qlisten').scrollIntoView({block:'center'});
+  }
+});
+document.addEventListener('input',function(e){
+  var el = e.target, a = qAudio.el;
+  if(el.classList.contains('qa-seek') && a && !el.disabled){
+    try{ a.currentTime = +el.value; qAudioPaint(); }catch(err){}
+  }
+});
+/* تفسير الميسر: بنعرض نفس نص المصدر من غير تعديل، بعد التأكد من اكتماله. */
+var QTAF_EDITION = 'ar.muyassar', QTAF_KEY = 'khitta.tafsir.muyassar.v1.', qTafMem = {}, qTafPending = {};
+function qTafValid(n, arr){
+  var s = deenSurah(n);
+  return s && Array.isArray(arr) && arr.length === s.ayat && arr.every(function(row,i){
+    return row && row.numberInSurah === i+1 && typeof row.text === 'string' && row.text.trim().length > 0;
+  });
+}
+function qTafCached(n){
+  if(qTafMem[n]) return qTafMem[n];
+  try{
+    var arr = JSON.parse(localStorage.getItem(QTAF_KEY+n));
+    if(qTafValid(n,arr)) return (qTafMem[n] = arr);
+  }catch(err){}
+  return null;
+}
+function qTafLoad(n){
+  if(qTafCached(n)) return Promise.resolve(true);
+  if(qTafPending[n]) return qTafPending[n];
+  if(typeof fetch !== 'function') return Promise.resolve(false);
+  var opts = {cache:'no-store'}, ac = null, timer = null;
+  if(typeof AbortController === 'function'){
+    ac = new AbortController(); opts.signal = ac.signal;
+    timer = setTimeout(function(){ ac.abort(); },12000);
+  }
+  qTafPending[n] = fetch(QURAN_API+n+'/'+QTAF_EDITION,opts).then(function(r){
+    if(!r.ok) throw new Error('http');
+    return r.json();
+  }).then(function(j){
+    var d = j && j.data;
+    if(!d || d.number !== n || !d.edition || d.edition.identifier !== QTAF_EDITION || !qTafValid(n,d.ayahs)) return false;
+    var arr = d.ayahs.map(function(a){ return {numberInSurah:a.numberInSurah,text:a.text}; });
+    qTafMem[n] = arr;
+    try{ localStorage.setItem(QTAF_KEY+n,JSON.stringify(arr)); }catch(err){}
+    return true;
+  }).catch(function(){ return false; }).then(function(ok){
+    clearTimeout(timer); delete qTafPending[n]; return ok;
+  });
+  return qTafPending[n];
+}
+function qTafTools(){
+  return '<div class="qt-tools"><button type="button" class="qt-toggle" data-qt="toggle" role="switch" aria-checked="false" aria-controls="qAyat">'+
+    '<span class="qt-indicator" aria-hidden="true"></span><span>مع التفسير</span><span class="qa-sub">تفسير الميسر</span></button>'+
+    '<div class="qt-note" hidden><span role="status"></span><button type="button" class="qa-action" data-qt="retry" hidden>جرب تاني</button></div></div>';
+}
+function qTafPaint(){
+  var root = document.querySelector('.qread .qt-tools');
+  if(!root) return;
+  var on = deenRead.taf, toggle = root.querySelector('.qt-toggle'), note = root.querySelector('.qt-note');
+  var arr = on ? qTafCached(deenRead.n) : null;
+  toggle.setAttribute('aria-checked',on ? 'true':'false');
+  note.hidden = !on || !!arr;
+  root.querySelector('[data-qt="retry"]').hidden = !deenRead.tafErr;
+  qAudioPut(note,'[role="status"]',note.hidden ? '' : (deenRead.tafErr ? 'مش قادرين نجيب التفسير دلوقتي.' : 'بنحمّل التفسير…'));
+  document.querySelectorAll('#qAyat .qt-text').forEach(function(el){ el.remove(); });
+  if(!arr) return;
+  var ayat = document.querySelectorAll('#qAyat .qay');
+  if(ayat.length !== arr.length) return;
+  ayat.forEach(function(ayah,i){
+    var taf = document.createElement('div');
+    taf.className = 'qt-text'; taf.textContent = arr[i].text;
+    ayah.after(taf);
+  });
+}
+function qTafRequest(){
+  var n = deenRead.n;
+  deenRead.tafErr = false; qTafPaint();
+  if(qTafCached(n)) return;
+  qTafLoad(n).then(function(ok){
+    if(!deenRead.open || !deenRead.taf || deenRead.n !== n) return;
+    deenRead.tafErr = !ok; qTafPaint();
+  });
+}
+document.addEventListener('click',function(e){
+  var b = e.target.closest('[data-qt]');
+  if(!b) return;
+  if(b.getAttribute('data-qt') === 'toggle') deenRead.taf = !deenRead.taf;
+  if(deenRead.taf) qTafRequest();
+  else qTafPaint();
+});
 function deenSurahCard(s){
   return '<div class="qcard">'+
     '<button class="qopen" data-act="qread" data-n="'+s.n+'">'+
@@ -7011,34 +7270,38 @@ function deenReadView(){
   }
   return '<div class="wrap qread">'+
     '<div class="qlegend">'+esc(s.legend)+'</div>'+
-    '<div class="qayat">'+d.ayat.map(function(a){
+    qListen(s)+qTafTools()+
+    '<div class="qayat" id="qAyat">'+d.ayat.map(function(a){
       var on = a.i >= s.mark[0] && a.i <= s.mark[1];
       return '<p class="qay'+(on ? ' req' : '')+'"><span class="qnum">'+ar(a.i)+'</span>'+
         '<span class="qtxt">'+esc(a.t)+'</span></p>';
     }).join('')+'</div>'+
-    qListen(s)+
     '<div class="foot-note">النص من alquran.cloud (المصحف العثماني). اتخزن على تليفونك، وبقى شغال من غير نت.</div>'+
   '</div>';
 }
 
 /* فتح السورة، والرجوع، وإعادة المحاولة */
+function qReadOpen(n, fromDock){
+  if(!deenSurah(n)) return;
+  if(fromDock){
+    var tab = document.querySelector('[data-act="gotab"][data-tab="deen"]');
+    if(tab && S.tab !== 'deen') tab.click();
+    adhRead.open = false; studyPick.open = false;
+  }
+  deenRead.open = true; deenRead.n = n; deenRead.err = false; deenRead.taf = false; deenRead.tafErr = false;
+  buzz(10);
+  render(); window.scrollTo(0,0);
+  if(!qCached(n)) qLoad(n,function(ok){
+    if(!deenRead.open || deenRead.n !== n) return;
+    if(!ok) deenRead.err = true;
+    render();
+  });
+}
 document.addEventListener('click', function(e){
   var el = e.target.closest('[data-act]');
   if(!el) return;
   var act = el.getAttribute('data-act');
-  if(act === 'qread'){
-    var n = +el.getAttribute('data-n');
-    if(!deenSurah(n)) return;
-    deenRead.open = true; deenRead.n = n; deenRead.err = false;
-    buzz(10);
-    render(); window.scrollTo(0,0);
-    qLoad(n, function(ok){
-      if(!deenRead.open || deenRead.n !== n) return;
-      if(!ok) deenRead.err = true;
-      render();
-    });
-    return;
-  }
+  if(act === 'qread'){ qReadOpen(+el.getAttribute('data-n'),false); return; }
   if(act === 'qclose'){ deenRead.open = false; deenRead.err = false; render(); window.scrollTo(0,0); return; }
   if(act === 'qretry'){
     var nr = deenRead.n;
@@ -7367,6 +7630,7 @@ function restoreScroll(y){
 function render(){
   var sy = window.scrollY || 0, sig = viewSig();
   renderMain();
+  qTafPaint(); qAudioMount();
   if(sy > 0 && sig === viewSig() && !(window.scrollY || 0)) restoreScroll(sy);
 }
 
