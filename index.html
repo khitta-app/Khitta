@@ -900,6 +900,35 @@ html,body{touch-action:pan-x pan-y}
   border-radius:14px;background:var(--accent-soft);color:var(--accent-ink);font-size:13px;font-weight:700}
 .invtx{flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .invx{flex:0 0 auto;width:34px;height:44px;display:grid;place-items:center;color:var(--muted);font-size:20px}
+/* ---------- v21: اليوم بيد الطالب ---------- */
+.manrow{display:flex;align-items:center;gap:8px;margin:4px 0 8px;flex-wrap:wrap}
+.manadd{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;
+  padding:0 16px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);
+  font-weight:700;font-size:13.5px;white-space:nowrap}
+.manadd:active{transform:scale(.97)}
+.manadd svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2.3;
+  stroke-linecap:round;stroke-linejoin:round}
+.mantag{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 11px;border-radius:999px;
+  background:var(--surface-2);color:var(--muted);font-size:11.5px;font-weight:700;white-space:nowrap}
+.mantag svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round}
+.mform{margin:6px 0 12px;padding:15px 14px 13px}
+.mform-h{font-size:15px;font-weight:800}
+.mform-sub{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.65}
+.mpick{gap:7px}
+.mpick button{min-height:44px;padding:0 13px;font-size:12.5px}
+.mend{font-size:12.5px;color:var(--accent-ink);font-weight:700;margin-top:10px;min-height:19px;
+  font-variant-numeric:tabular-nums}
+.macts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+.macts .btn{min-height:46px;padding:0 10px;font-size:14px}
+.mdel{margin-top:9px;width:100%;min-height:46px;border-radius:14px;background:var(--warn-soft);
+  color:var(--warn);font-size:14px;font-weight:700}
+.mact{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:0 0 auto;
+  color:var(--muted);opacity:.5}
+.mact svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round}
+.mact:active{opacity:1;color:var(--accent);background:var(--accent-soft)}
+.mact.del:active{color:var(--warn);background:var(--warn-soft)}
 </style>
 </head>
 <body>
@@ -916,6 +945,7 @@ html,body{touch-action:pan-x pan-y}
    v18 — دعوة أصحابك: زرار واتساب جوه التطبيق، وكود QR على الكارت
    v19 — الفروض الخمسة بقت تتعلم عليها زي البلوكات، وعلامة صح جنب كل فرض صليته
    v20 — سؤال «كام حاجة تقدر تعملها في اليوم؟» لكل طالب، وسقف لبلوكات المذاكرة
+   v21 — اليوم بيد الطالب: يحط بلوك بمادته ووقته، والخطة ما تلمسوش بعد كده
    ===================================================================== */
 
 var KEY = 'khitta.v2';
@@ -982,6 +1012,7 @@ function blank(){
     },
     prayers:{}, prayerSrc:'', prayerErr:false, prayed:{},
     plan:null, done:{}, stale:false, note:null, focus:null,
+    owned:{},
     account:null, accounts:[], group:null, friends:null, roomTab:'room', openFriend:null,
     track:'',
     session:null, openMember:null, resetFor:null,
@@ -1047,6 +1078,15 @@ function load(){
     else {
       o.streak.n = Math.max(0, Math.floor(+o.streak.n || 0));
       if(typeof o.streak.last !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(o.streak.last)) o.streak.last = '';
+    }
+    /* v21: أيام الطالب — مفاتيح تاريخ بس */
+    if(!o.owned || typeof o.owned !== 'object' || Array.isArray(o.owned)) o.owned = {};
+    else {
+      var ownKeep = {};
+      Object.keys(o.owned).forEach(function(d){
+        if(/^\d{4}-\d{2}-\d{2}$/.test(d) && o.owned[d]) ownKeep[d] = 1;
+      });
+      o.owned = ownKeep;
     }
     if(!o.invite || typeof o.invite !== 'object'){ o.invite = { tick:false, off:false }; }
     else { o.invite.tick = !!o.invite.tick; o.invite.off = !!o.invite.off; }
@@ -1657,12 +1697,17 @@ function capAskView(){
 }
 function buildPlan(from){
   var out = {}, subs = subjectsList();
-  if(!subs.length) return out;
   var counts = {}, prev = null;
   var cap = capOf(), bshare = capBacklog();
   var pendLeft = capPendingCount();
   for(var i=0;i<7;i++){
     var day = addDays(from, i);
+    /* v21: يوم الطالب — بنرجّعه زي ما هو بالحرف، وما بناخدش منه نصيب متراكم */
+    if(ownedDay(day)){
+      out[day] = ((S.plan && S.plan.blocks && S.plan.blocks[day]) || []).slice();
+      continue;
+    }
+    if(!subs.length) continue;
     /* نصيب المتراكم من اليوم بيتخصم من السقف، والباقي مذاكرة جديدة */
     var backN = Math.min(pendLeft, bshare);
     pendLeft -= backN;
@@ -1722,9 +1767,13 @@ function buildPlan(from){
 function rebuild(){
   var t = todayYmd();
   var before = todayBlocks().slice();
+  var mine = ownedDay(t);
   clearFuturePlaces();
   S.plan = { madeAt: t, blocks: buildPlan(t), replanAt: 0 };
-  if(before.length){
+  if(mine){
+    /* v21: اليوم بتاعه — نفس البلوكات بنفس الترتيب، مفيش دمج ولا ترتيب */
+    S.plan.blocks[t] = before;
+  }else if(before.length){
     var keep = before.filter(function(b){ return byId(b.sub) && (S.done[b.id] || b.end <= nowMin()); });
     var fresh = (S.plan.blocks[t] || []).filter(function(b){
       for(var i=0;i<keep.length;i++){ if(b.start < keep[i].end && b.end > keep[i].start) return false; }
@@ -1753,6 +1802,7 @@ function ensurePlan(){
 function needsAutoReplan(){
   var list = todayBlocks();
   if(!list.length) return false;
+  if(ownedDay(todayYmd())) return false;
   if(list.some(function(b){ return b.kind === 'e'; })) return false;  /* خطة الطوارئ مقصودة */
 
   var missed = list.some(isMissed);
@@ -1765,6 +1815,7 @@ function needsAutoReplan(){
 function replanToday(silent){
   var t = todayYmd();
   if(!S.plan || !S.plan.blocks) return null;
+  if(ownedDay(t)) return null;   /* v21: يوم الطالب ما بيتعاد ترتيبه ولا يتملى لوحده */
   var old = S.plan.blocks[t] || [];
   var now = nowMin();
   var subs = subjectsList();
@@ -1958,7 +2009,9 @@ var ICON = {
   lock:'<svg viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="3"/><path d="M8 10.5V7.5a4 4 0 018 0v3"/></svg>',
   chev:'<svg viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg>',
   cam:'<svg viewBox="0 0 24 24"><path d="M4 8.5h3L8.4 6.3h7.2L17 8.5h3A1.5 1.5 0 0121.5 10v8A1.5 1.5 0 0120 19.5H4A1.5 1.5 0 012.5 18v-8A1.5 1.5 0 014 8.5z"/><circle cx="12" cy="13.5" r="3.4"/></svg>',
-  gal:'<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.7"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg>'
+  gal:'<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="10" r="1.7"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg>',
+  plus:'<svg viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></svg>',
+  edit:'<svg viewBox="0 0 24 24"><path d="M4 20h4.2L19 9.2a2.9 2.9 0 10-4.1-4.1L4 16z"/><path d="M14 6.2l3.8 3.8"/></svg>'
 };
 
 /* =====================================================================
@@ -2952,7 +3005,7 @@ function buildEmergency(){
   var rest = subjectsList().filter(function(s){ return s.id !== focusSub.id; })
     .sort(function(a,b){ return weight(b,t) - weight(a,t); }).slice(0,2);
   var order = [focusSub].concat(rest);
-  var keep = todayBlocks().filter(function(b){ return S.done[b.id] || b.end <= now; });
+  var keep = todayBlocks().filter(function(b){ return S.done[b.id] || b.end <= now || b.manual; });
   var busy = busyWindows(t).slice();
   keep.forEach(function(b){ busy.push([b.start-5, b.end+5]); });
   var cur = now + 10, list = [], i = 0, guard = 0;
@@ -6591,10 +6644,13 @@ function todayView(){
     invitePrompt()+
     '<section class="sect" style="margin-top:16px">'+
       '<div class="sect-h"><h2>يومك</h2><span class="muted small">'+(c.total ? (c.done + ' من ' + c.total) : '')+'</span></div>'+
+      manBar(todayYmd())+
       '<div class="tl">'+dayList()+'</div>'+
     '</section>'+
     adhLine('quiet')+
-    '<div class="foot-note">مفيش أوقات على المهام. علّم على اللي خلصته وقت ما تخلصه، ولو غلطت دوس عليه تاني.</div>'+
+    '<div class="foot-note">'+(ownedDay(todayYmd())
+      ? 'اليوم ده بيدك — الخطة مش هتغيّر فيه حاجة من غيرك.'
+      : 'مفيش أوقات على المهام. علّم على اللي خلصته وقت ما تخلصه، ولو غلطت دوس عليه تاني.')+'</div>'+
   '</div>';
 }
 
@@ -6626,7 +6682,9 @@ function checkRow(b, isNext){
       (hasTime ? '<span class="blk-time">'+clock(b.start)+'</span>' : '')+
       (cu ? '<span class="catchup">'+esc(cu)+'</span>' : '')+
     '</button>'+
-    ((done || b.carry || b.catch) ? '' : '<button class="ibtn" data-act="pickstudy" data-key="'+esc(b.id)+'" aria-label="ابدأ">'+ICON.play+'</button>')+
+    (b.manual
+      ? '<button class="mact" data-act="manedit" data-key="'+esc(b.id)+'" aria-label="تعديل البلوك">'+ICON.edit+'</button>'
+      : ((done || b.carry || b.catch) ? '' : '<button class="ibtn" data-act="pickstudy" data-key="'+esc(b.id)+'" aria-label="ابدأ">'+ICON.play+'</button>'))+
   '</div>';
 }
 
@@ -7096,7 +7154,7 @@ function viewSig(){
     accountMode ? 1 : 0, sessionMode ? 1 : 0, backlogMode ? 1 : 0, emergencyMode ? 1 : 0,
     summaryMode ? 1 : 0, quizMode ? 1 : 0, recMode ? 1 : 0, printMode ? 1 : 0,
     adhRead.open ? 1 : 0, studyPick.open ? 1 : 0, S.roomTab || '', S.focus ? 1 : 0,
-    wqMode ? 1 : 0, wqAddMode ? 1 : 0, wqRev.on ? 1 : 0].join('|');
+    wqMode ? 1 : 0, wqAddMode ? 1 : 0, wqRev.on ? 1 : 0, mForm.open ? 1 : 0].join('|');
 }
 function restoreScroll(y){
   try{
@@ -8665,6 +8723,173 @@ document.addEventListener('keydown', function(e){
   if(wqAddMode || wqMode || wqRev.on){ wqRev.on = false; wqAddMode = false; wqMode = false; render(); }
 });
 
+/* =====================================================================
+   v21 — اليوم بيد الطالب
+   هو اللي بيحط البلوك: المادة، وقت البداية، والمدة. أول ما يعدّل يوم،
+   اليوم بيتعلّم في S.owned[day] وبيتحفظ في نفس الستوريدج (khitta.v2)،
+   والخطة بعد كده بتسيبه زي ما هو: مفيش rebuild ولا replan ولا سقف بيلمسه.
+   ===================================================================== */
+var mForm = { open:false, id:'', sub:'', start:'', len:BLOCK };
+var MAN_LENS = [30, 45, 60, 90, 120];
+
+function ownedDay(day){
+  return !!(S.owned && typeof S.owned === 'object' && S.owned[day]);
+}
+function markOwned(day){
+  if(!S.owned || typeof S.owned !== 'object' || Array.isArray(S.owned)) S.owned = {};
+  S.owned[day] = 1;
+  var cut = addDays(todayYmd(), -45);
+  Object.keys(S.owned).forEach(function(d){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < cut) delete S.owned[d];
+  });
+}
+function manLenWord(n){
+  n = Math.round(+n) || 0;
+  if(n === 30) return 'نص ساعة';
+  if(n === 45) return '٤٥ دقيقة';
+  if(n === 60) return 'ساعة';
+  if(n === 90) return 'ساعة ونص';
+  if(n === 120) return 'ساعتين';
+  return ar(n) + ' دقيقة';
+}
+function manDefaultStart(){
+  var fr = [];
+  try{ fr = catchFree(todayYmd()); }catch(e){ fr = []; }
+  if(fr.length) return fr[0].start;
+  var m = Math.max(dayStart(), nowMin() + 10);
+  return Math.min(m, sleepMin() - BLOCK);
+}
+function manOpen(id){
+  ensurePlan();
+  if(id){
+    var b = null;
+    todayBlocks().forEach(function(x){ if(x.id === id) b = x; });
+    if(!b){ toast('البلوك مش موجود'); return; }
+    mForm = { open:true, id:b.id, sub:b.sub, start:hhmm(b.start),
+              len:Math.max(10, (+b.len || (b.end - b.start) || BLOCK)) };
+  }else{
+    var subs = subjectsList();
+    mForm = { open:true, id:'', sub:(subs[0] || {}).id || '', start:hhmm(manDefaultStart()), len:BLOCK };
+  }
+  render();
+}
+function manFormHtml(){
+  var subs = subjectsList();
+  var chips = subs.map(function(s){
+    return '<button type="button" class="'+(s.id === mForm.sub ? 'on' : '')+'" data-act="mansub" data-id="'+esc(s.id)+'">'+
+      '<span class="dot" style="background:'+colorOf(s)+'"></span>'+esc(s.name)+'</button>';
+  }).join('');
+  var lens = MAN_LENS.map(function(n){
+    return '<button type="button" class="'+(n === +mForm.len ? 'on' : '')+'" data-act="manlen" data-n="'+n+'">'+
+      manLenWord(n)+'</button>';
+  }).join('');
+  var s0 = toMin(mForm.start);
+  var endTxt = isNaN(s0) ? '' : ('من ' + clock(s0) + ' لـ ' + clock(s0 + (+mForm.len || BLOCK)));
+  return '<div class="card mform">'+
+    '<div class="mform-h">'+(mForm.id ? 'عدّل بلوكك' : 'ضيف بلوك بنفسك')+'</div>'+
+    '<div class="mform-sub">'+(mForm.id
+      ? 'البلوك ده بإيدك — غيّر المادة أو الوقت زي ما تحب.'
+      : 'اختار المادة والوقت، وهو بينزل في مكانه في يومك.')+'</div>'+
+    (subs.length
+      ? '<div class="fl">المادة</div><div class="pick mpick">'+chips+'</div>'
+      : '<div class="fl">المادة</div><div class="mform-sub" style="color:var(--warn)">محتاج مادة الأول من تبويب المواد.</div>')+
+    '<div class="fl">يبدأ الساعة</div>'+
+    '<div class="tfield"><input class="dinput" id="manStart" type="time" data-act="manstart" value="'+esc(mForm.start)+'" aria-label="وقت بداية البلوك"/></div>'+
+    '<div class="fl">المدة</div>'+
+    '<div class="pick mpick">'+lens+'</div>'+
+    '<div class="mend" id="manEnd">'+endTxt+'</div>'+
+    '<div class="macts">'+
+      '<button class="btn btn-primary" data-act="mansave"'+(subs.length ? '' : ' disabled')+'>'+
+        (mForm.id ? 'احفظ التعديل' : 'حطّه في يومي')+'</button>'+
+      '<button class="btn btn-ghost" data-act="mancancel">إلغاء</button>'+
+    '</div>'+
+    (mForm.id ? '<button class="btn mdel" data-act="mandel" data-key="'+esc(mForm.id)+'">حذف البلوك</button>' : '')+
+  '</div>';
+}
+function manBar(day){
+  if(mForm.open) return manFormHtml();
+  return '<div class="manrow">'+
+    '<button class="manadd" data-act="manadd">'+ICON.plus+'ضيف بلوك بنفسك</button>'+
+    (ownedDay(day) ? '<span class="mantag">'+ICON.lock+'اليوم ده بيدك</span>' : '')+
+  '</div>';
+}
+function manSave(){
+  var t = todayYmd();
+  ensurePlan();
+  var inp = document.getElementById('manStart');
+  if(inp && inp.value) mForm.start = inp.value;
+  var sub = byId(mForm.sub);
+  if(!sub){ toast('اختار مادة الأول'); return; }
+  var st = toMin(mForm.start);
+  if(isNaN(st)){ toast('اكتب وقت البداية'); return; }
+  var len = Math.max(10, Math.min(240, Math.round(+mForm.len) || BLOCK));
+  var end = st + len;
+  if(end > 24 * 60){ toast('البلوك بيخلص بعد نص الليل — قصّره شوية'); return; }
+  if(!S.plan || !S.plan.blocks) S.plan = { madeAt:t, blocks:{}, replanAt:0 };
+  var arr = (S.plan.blocks[t] || []).slice();
+  var wasEdit = !!mForm.id;
+  if(wasEdit){
+    var hit = false;
+    arr.forEach(function(b){
+      if(b.id !== mForm.id) return;
+      b.sub = sub.id; b.start = st; b.end = end; b.len = len; hit = true;
+    });
+    if(!hit){ mForm.open = false; mForm.id = ''; render(); toast('البلوك مش موجود'); return; }
+  }else{
+    arr.push({ id:t+'|m|'+uid(), sub:sub.id, manual:true, lesson:'', ch:'', lname:'', back:false,
+               start:st, end:end, len:len });
+  }
+  arr.sort(function(a, b){ return a.start - b.start; });
+  S.plan.blocks[t] = arr;
+  markOwned(t);
+  S.stale = false;
+  mForm.open = false; mForm.id = '';
+  save(); render();
+  toast(wasEdit ? 'اتعدّل' : 'تمام — اليوم ده بقى بيدك');
+  buzz(12);
+}
+function manDelete(id){
+  var t = todayYmd();
+  var arr = todayBlocks().slice(), ix = -1, gone = null;
+  arr.forEach(function(b, i){ if(b.id === id){ ix = i; gone = b; } });
+  if(ix < 0 || !gone) return;
+  mForm.open = false; mForm.id = '';
+  S.plan.blocks[t] = arr.filter(function(b){ return b.id !== id; });
+  markOwned(t);
+  delete S.done[id];
+  save(); render();
+  undoOffer('البلوك اتمسح', function(){
+    var cur = ((S.plan && S.plan.blocks && S.plan.blocks[t]) || []).slice();
+    cur.splice(Math.min(ix, cur.length), 0, gone);
+    cur.sort(function(a, b){ return a.start - b.start; });
+    S.plan.blocks[t] = cur;
+    markOwned(t);
+    save(); render();
+  });
+  buzz(10);
+}
+document.addEventListener('click', function(e){
+  var el = (e.target && e.target.closest) ? e.target.closest('[data-act]') : null;
+  if(!el) return;
+  var act = el.getAttribute('data-act'), key = el.getAttribute('data-key') || '';
+  if(act === 'manadd'){ manOpen(''); return; }
+  if(act === 'manedit'){ manOpen(key); return; }
+  if(act === 'mansub'){ mForm.sub = el.getAttribute('data-id') || ''; render(); return; }
+  if(act === 'manlen'){ mForm.len = +el.getAttribute('data-n') || BLOCK; render(); return; }
+  if(act === 'mansave'){ manSave(); return; }
+  if(act === 'mancancel'){ mForm.open = false; mForm.id = ''; render(); return; }
+  if(act === 'mandel'){ manDelete(key); return; }
+});
+document.addEventListener('input', function(e){
+  var el = e.target;
+  if(!el || !el.getAttribute || el.getAttribute('data-act') !== 'manstart') return;
+  mForm.start = el.value;
+  var n = document.getElementById('manEnd');
+  if(!n) return;
+  var s = toMin(el.value);
+  n.textContent = isNaN(s) ? '' : ('من ' + clock(s) + ' لـ ' + clock(s + (+mForm.len || BLOCK)));
+});
+
 /* ---------------- boot ---------------- */
 if(S.account && S.account.id && !S.vault[S.account.id]){ S.vault[S.account.id] = profileSnapshot(); save(); }
 sbRecoveryCheck();
@@ -8678,14 +8903,14 @@ if(S.onboarded){
   if(!S.prayers[todayYmd()]) fetchPrayers();
   if(S.focus) renderFocus();
   setInterval(function(){
-    if(S.focus || S.tab !== 'today' || adhRead.open || studyPick.open || document.hidden) return;
+    if(S.focus || S.tab !== 'today' || adhRead.open || studyPick.open || mForm.open || document.hidden) return;
     var html = lessonReminder(), node = document.querySelector('.lesson-reminder');
     if(node && html) node.outerHTML = html;
     else if(node) node.remove();
     else if(html) render();
   }, 15000);
   setInterval(function(){
-    if(!S.focus && S.tab === 'today' && !adhRead.open && !studyPick.open && !document.hidden){ render(); }
+    if(!S.focus && S.tab === 'today' && !adhRead.open && !studyPick.open && !mForm.open && !document.hidden){ render(); }
   }, 60000);
 }
 /* =====================================================================
