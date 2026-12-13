@@ -1010,8 +1010,15 @@ html,body{touch-action:pan-x pan-y}
 .qt-text + .qay{margin-top:2px}
 @media print{.qa-dock,.qa-panel,.qt-tools{display:none !important}}
 
-/* --- تنبيه رجب --- */
-.rb-banner{position:relative;margin:8px 12px 0;padding:12px 46px 12px 14px;border-radius:16px;
+/* --- رأس الصفحة: التقويم وتنبيه رجب --- */
+.rb-head{margin:8px 12px 0}
+.rb-date{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:9px 14px;border-radius:14px;background:#f3f6f5;border:1px solid #e2e9e7;text-align:right}
+.rb-day{font-size:12.5px;font-weight:700;color:#0e7c66}
+.rb-greg{font-size:15px;font-weight:800;color:#22302c;letter-spacing:.3px}
+.rb-hij{font-size:12px;font-weight:700;color:#5b6f69;background:#e6efec;
+  padding:3px 10px;border-radius:999px;white-space:nowrap}
+.rb-banner{position:relative;margin-top:10px;padding:12px 46px 12px 14px;border-radius:16px;
   background:linear-gradient(135deg,#0e7c66,#0a5c4c);color:#fff;text-align:right;
   box-shadow:0 6px 18px rgba(14,124,102,.22)}
 .rb-banner[hidden]{display:none !important}
@@ -1024,29 +1031,68 @@ html,body{touch-action:pan-x pan-y}
 .rb-lead{margin:8px 0 6px;font-size:13.5px;font-weight:700;line-height:1.7}
 .rb-ayah{margin:0;font-size:15.5px;line-height:2.05;opacity:.96}
 .rb-src{font-size:11.5px;opacity:.72;white-space:nowrap}
+.rb-play{display:flex;align-items:center;gap:9px;width:100%;margin-top:11px;padding:10px 13px;
+  border:0;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;font-family:inherit;
+  font-size:13px;font-weight:700;cursor:pointer;text-align:right}
+.rb-play:active{transform:scale(.99)}
+.rb-play-ic{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
+  border-radius:50%;background:#fff;color:#0e7c66;font-size:11px;flex:0 0 auto}
+.rb-play[data-on="1"] .rb-play-ic{font-size:10px}
 </style>
 </head>
 <body>
-<section class="rb-banner" id="rajabBanner" role="note" dir="rtl" hidden>
-  <button type="button" class="rb-x" id="rajabClose" aria-label="إغلاق">×</button>
-  <span class="rb-tag">رجب ١٤٤٨</span>
-  <p class="rb-lead">إحنا في رجب، واحد من الأربعة الأشهر الحُرُم.</p>
-  <p class="rb-ayah">«إِنَّ عِدَّةَ ٱلشُّهُورِ عِندَ ٱللَّهِ ٱثْنَا عَشَرَ شَهْرًۭا فِى كِتَٰبِ ٱللَّهِ يَوْمَ خَلَقَ ٱلسَّمَٰوَٰتِ وَٱلْأَرْضَ مِنْهَآ أَرْبَعَةٌ حُرُمٌ» … <span class="rb-src">التوبة ٣٦</span></p>
-</section>
+<div class="rb-head" id="rbHead" dir="rtl">
+  <div class="rb-date">
+    <span class="rb-day" id="rbDay"></span>
+    <span class="rb-greg" id="rbGreg"></span>
+    <span class="rb-hij" id="rbHij"></span>
+  </div>
+  <section class="rb-banner" id="rajabBanner" role="note">
+    <button type="button" class="rb-x" id="rajabClose" aria-label="إغلاق">×</button>
+    <span class="rb-tag">رجب ١٤٤٨</span>
+    <p class="rb-lead">إحنا في رجب، واحد من الأربعة الأشهر الحُرُم.</p>
+    <p class="rb-ayah">«إِنَّ عِدَّةَ ٱلشُّهُورِ عِندَ ٱللَّهِ ٱثْنَا عَشَرَ شَهْرًۭا فِى كِتَٰبِ ٱللَّهِ يَوْمَ خَلَقَ ٱلسَّمَٰوَٰتِ وَٱلْأَرْضَ مِنْهَآ أَرْبَعَةٌ حُرُمٌ» … <span class="rb-src">التوبة ٣٦</span></p>
+    <button type="button" class="rb-play" id="rbPlay" data-on="0">
+      <span class="rb-play-ic" id="rbPlayIc">▶</span>
+      <span id="rbPlayTx">موعظة دقيقة عن رجب</span>
+    </button>
+    <audio id="rbAudio" src="audio/rajab-mawiza.mp3" preload="none"></audio>
+  </section>
+</div>
 <script>
 (function(){
-  var K='khitta.rajab.1448';
-  var el=document.getElementById('rajabBanner');
-  if(!el) return;
-  var seen=false;
-  try{ seen = localStorage.getItem(K)==='1'; }catch(e){}
-  if(seen){ el.hidden=true; return; }
-  el.hidden=false;
-  var b=document.getElementById('rajabClose');
-  if(b) b.addEventListener('click',function(){
-    el.hidden=true;
-    try{ localStorage.setItem(K,'1'); }catch(e){}
-  });
+  var DAYS=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'];
+  var now=new Date();
+  var dayEl=document.getElementById('rbDay'), gregEl=document.getElementById('rbGreg'), hijEl=document.getElementById('rbHij');
+  if(dayEl) dayEl.textContent=DAYS[now.getDay()];
+  if(gregEl) gregEl.textContent=now.getDate()+'/'+(now.getMonth()+1)+'/'+now.getFullYear();
+  if(hijEl){
+    var hij='';
+    try{
+      hij=new Intl.DateTimeFormat('ar-EG-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(now);
+    }catch(e){}
+    if(hij){ hijEl.textContent=hij; } else { hijEl.style.display='none'; }
+  }
+
+  var banner=document.getElementById('rajabBanner');
+  var close=document.getElementById('rajabClose');
+  if(banner&&close) close.addEventListener('click',function(){ banner.hidden=true; });
+
+  var play=document.getElementById('rbPlay');
+  var audio=document.getElementById('rbAudio');
+  var ic=document.getElementById('rbPlayIc');
+  var tx=document.getElementById('rbPlayTx');
+  if(play&&audio){
+    play.addEventListener('click',function(){
+      if(audio.paused){
+        var p=audio.play();
+        if(p&&p.catch) p.catch(function(){ if(tx) tx.textContent='التلاوة مش راضية تشتغل'; });
+      } else { audio.pause(); }
+    });
+    audio.addEventListener('play',function(){ if(ic) ic.textContent='\u23f8'; if(tx) tx.textContent='شغالة… دوس توقف'; play.setAttribute('data-on','1'); });
+    audio.addEventListener('pause',function(){ if(ic) ic.textContent='\u25b6'; if(tx) tx.textContent='كمّل الموعظة'; play.setAttribute('data-on','0'); });
+    audio.addEventListener('ended',function(){ if(ic) ic.textContent='\u25b6'; if(tx) tx.textContent='اسمعها تاني'; play.setAttribute('data-on','0'); });
+  }
 })();
 </script>
 <main id="app"></main>
@@ -1076,6 +1122,7 @@ html,body{touch-action:pan-x pan-y}
    v23 — تشغيل التلاوات جوه التطبيق، وتفسير الميسر مع كل آية عند الطلب
    v24 — لوحة المالك: فتحوا النهاردة وآخر مرة فتحوا فيها التطبيق
    v25 — بنر رجب: تنبيه مرة واحدة فوق الصفحة، بيتقفل بالإكس (نص الآية من api.alquran.cloud)
+   v26 — رأس الصفحة: التقويم الميلادي والهجري، وبنر رجب بيتجدد كل فتحة، وموعظة صوتية جوه البنر
    ===================================================================== */
 
 var KEY = 'khitta.v2';
