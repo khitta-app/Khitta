@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Khitta reader 2026-12-13: separate source basmala and ayah numbers -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"/>
@@ -921,16 +922,18 @@ html,body{touch-action:pan-x pan-y}
 .qchip:active{opacity:.65}
 .qread{padding-bottom:24px}
 .qlegend{font-size:11.5px;color:var(--muted);line-height:1.75;margin:10px 2px 0}
+.qread-back{min-width:44px;min-height:44px}
+.qtxt.qbasmala{display:block;margin:20px 0 16px;padding:4px 0;text-align:center}
 .qayat{margin-top:10px}
-.qay{display:flex;align-items:flex-start;gap:9px;padding:8px}
+.qay{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:start;gap:12px;padding:8px}
 .qay + .qay{margin-top:2px}
 .qay.req{background:var(--accent-soft);border-radius:12px}
-.qnum{flex:0 0 auto;min-width:25px;height:25px;margin-top:8px;border-radius:8px;background:var(--surface-2);
+.qnum{width:28px;height:28px;margin-top:8px;border-radius:8px;background:var(--surface-2);
   color:var(--muted);font-size:11px;font-weight:800;display:grid;place-items:center;
   font-variant-numeric:tabular-nums}
 .qay.req .qnum{background:var(--accent);color:#fff}
 @media (prefers-color-scheme: dark){ .qay.req .qnum{color:#04150f} }
-.qtxt{flex:1;min-width:0;font-size:21px;line-height:2.05;color:var(--ink);text-align:right;
+.qtxt{min-width:0;font-size:21px;line-height:2.05;color:var(--ink);text-align:right;
   font-family:"SF Arabic","Noto Naskh Arabic","Geeza Pro","Traditional Arabic",system-ui,sans-serif;
   word-break:normal;overflow-wrap:normal;hyphens:none}
 .qmsg{margin-top:16px;padding:20px 16px;border-radius:16px;background:var(--surface);box-shadow:var(--sh);
@@ -7322,7 +7325,29 @@ function deenReadHeader(){
   return '<header class="top"><div class="wrap top-in"><div class="logo">خ</div>'+
     '<div style="flex:1;min-width:0"><h1>'+esc(s.ar)+'</h1>'+
       '<div class="hsub">'+ar(s.ayat)+' آية · '+esc(s.short)+'</div></div>'+
-    '<button class="mbtn" data-act="qclose">رجوع</button></div></header>';
+    '<button class="mbtn qread-back" data-act="qclose">رجوع</button></div></header>';
+}
+/* Exact UTF-8 fingerprint of the source prefix, including its single separator.
+   Render both original slices only on a match; leave the stored ayah unchanged. */
+var qBasmalaLength = 39;
+var qBasmalaSHA256 = 'b63a7bf740b2b281c222fcfc20b43b02c9c720cd2ed35dd4ece048926124c309';
+var qBasmalaChecks = new WeakMap();
+function qBasmalaCheck(d){
+  if(qBasmalaChecks.has(d)) return qBasmalaChecks.get(d);
+  var result = {ready:true, prefix:''};
+  qBasmalaChecks.set(d,result);
+  var first = d.ayat[0].t;
+  if(first.length <= qBasmalaLength || !window.crypto || !window.crypto.subtle || !window.TextEncoder) return result;
+  var prefix = first.slice(0,qBasmalaLength);
+  result.ready = false;
+  window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(prefix)).then(function(buf){
+    var hex = Array.from(new Uint8Array(buf),function(b){ return ('0'+b.toString(16)).slice(-2); }).join('');
+    if(hex === qBasmalaSHA256) result.prefix = prefix;
+  }).catch(function(){}).then(function(){
+    result.ready = true;
+    if(deenRead.open && qCached(deenRead.n) === d) render();
+  });
+  return result;
 }
 function deenReadView(){
   var s = deenSurah(deenRead.n);
@@ -7336,14 +7361,17 @@ function deenReadView(){
     }
     return '<div class="wrap"><div class="qmsg">بنجيب نص السورة…</div></div>';
   }
+  var opening = qBasmalaCheck(d);
   return '<div class="wrap qread">'+
     '<div class="qlegend">'+esc(s.legend)+'</div>'+
     qListen(s)+qTafTools()+
-    '<div class="qayat" id="qAyat">'+d.ayat.map(function(a){
+    (opening.prefix ? '<p class="qtxt qbasmala">'+esc(opening.prefix)+'</p>' : '')+
+    '<div class="qayat" id="qAyat">'+(opening.ready ? d.ayat.map(function(a){
       var on = a.i >= s.mark[0] && a.i <= s.mark[1];
+      var text = a.i === 1 && opening.prefix ? a.t.slice(opening.prefix.length) : a.t;
       return '<p class="qay'+(on ? ' req' : '')+'"><span class="qnum">'+ar(a.i)+'</span>'+
-        '<span class="qtxt">'+esc(a.t)+'</span></p>';
-    }).join('')+'</div>'+
+        '<span class="qtxt">'+esc(text)+'</span></p>';
+    }).join('') : '')+'</div>'+
     '<div class="foot-note">النص من alquran.cloud (المصحف العثماني). اتخزن على تليفونك، وبقى شغال من غير نت.</div>'+
   '</div>';
 }
