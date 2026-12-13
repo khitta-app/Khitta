@@ -1142,15 +1142,6 @@ html,body{touch-action:pan-x pan-y}
     if(hij){ hijEl.textContent=hij; } else { hijEl.style.display='none'; }
   }
 
-  /* سطر التاريخ يظهر أول فتحة في اليوم بس — بنخزّن تاريخ اليوم اللي اتعرّض فيه */
-  var dateRow=document.getElementById('rbDate');
-  if(dateRow){
-    var stamp=now.getFullYear()+'-'+('0'+(now.getMonth()+1)).slice(-2)+'-'+('0'+now.getDate()).slice(-2);
-    var seen=null;
-    try{ seen=localStorage.getItem('khitta.date.seen'); }catch(e){ seen=null; }
-    if(seen===stamp){ dateRow.hidden=true; }
-    else { try{ localStorage.setItem('khitta.date.seen',stamp); }catch(e){} }
-  }
 
   var banner=document.getElementById('rajabBanner');
   var close=document.getElementById('rajabClose');
@@ -1164,9 +1155,16 @@ html,body{touch-action:pan-x pan-y}
     }
     inRajab = (parseInt(hm,10) === 7) && (parseInt(hy,10) === 1448);
   }catch(e){ inRajab=true; }
+  /* البنر الأخضر يظهر مرة واحدة في اليوم بس */
+  var today=now.getFullYear()+'-'+('0'+(now.getMonth()+1)).slice(-2)+'-'+('0'+now.getDate()).slice(-2);
+  var shownToday=false;
+  try{ shownToday = localStorage.getItem('khitta.rajab.seen') === today; }catch(e){ shownToday=false; }
   if(banner){
-    if(!inRajab){ banner.hidden=true; }
-    else if(close){ close.addEventListener('click',function(){ banner.hidden=true; var a=document.getElementById('rbAudio'); if(a){ try{ a.pause(); a.currentTime=0; }catch(e){} } }); }
+    if(!inRajab || shownToday){ banner.hidden=true; }
+    else{
+      try{ localStorage.setItem('khitta.rajab.seen', today); }catch(e){}
+      if(close) close.addEventListener('click',function(){ banner.hidden=true; var a=document.getElementById('rbAudio'); if(a){ try{ a.pause(); a.currentTime=0; }catch(e){} } });
+    }
   }
 
   var play=document.getElementById('rbPlay');
