@@ -558,6 +558,16 @@ h1{font-size:17px;font-weight:700;line-height:1.3}
 .ownbar i{display:block;height:100%;border-radius:99px;background:var(--accent)}
 .ownn{font-size:11.5px;font-weight:700;flex:0 0 26px;text-align:left;font-variant-numeric:tabular-nums}
 .ownlist{margin-top:2px}
+.ownactivity{margin:14px 0 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
+.ownactivity h3{margin:0 0 8px;font-size:13px;color:var(--ink)}
+.ownactivity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ownactivity-metric{min-width:0;background:var(--surface);border-radius:10px;padding:8px;text-align:center;color:var(--ink-2);font-size:12px;line-height:1.45}
+.ownactivity-metric b{display:block;font-size:23px;line-height:1.15;color:var(--accent-ink)}
+.ownactivity-metric small,.ownactivity-note{display:block;color:var(--ink-2);font-size:11px;line-height:1.5}
+.ownactivity-note{margin:8px 0 0}
+.ownuser .ownlastseen{color:var(--accent-ink);font-weight:700;margin-top:4px}
+.ownuser span{overflow-wrap:anywhere}
+#ownerPass,[data-act="owneropen"]{min-height:44px}
 .ownuser{padding:9px 0;border-bottom:1px solid var(--line)}
 .ownuser:last-child{border-bottom:0}
 .ownuser b{display:block;font-size:13px;font-weight:700;color:var(--ink);line-height:1.5;overflow-wrap:anywhere}
@@ -1024,6 +1034,7 @@ html,body{touch-action:pan-x pan-y}
    v21 — اليوم بيد الطالب: يحط بلوك بمادته ووقته، والخطة ما تلمسوش بعد كده
    v22 — السور المطلوبة: نص سورة لقمان والنور جوه التطبيق من مصدر معتمد، وتلاوة تلات شيوخ
    v23 — تشغيل التلاوات جوه التطبيق، وتفسير الميسر مع كل آية عند الطلب
+   v24 — لوحة المالك: فتحوا النهاردة وآخر مرة فتحوا فيها التطبيق
    ===================================================================== */
 
 var KEY = 'khitta.v2';
@@ -1207,8 +1218,10 @@ var SB_KEY = 'sb_publishable_cfdn0czW9PhTh58BHSLklQ_DgSTkUol';
 var SB_STORE = 'khitta.sb.';   /* توكنز كل حساب لوحده، برة نسخة الاحتياطي */
 var sbBusy = {};
 var sbStatus = { state:'idle', err:'', at:0 };
-var ownerUI = { open:false, busy:false, err:'', data:null, pass:'', pending:'' };
-var ownerUsers = { state:'idle', err:'', users:[] };   /* idle | loading | ok | error */
+var ownerUI = { open:false, busy:false, err:'', data:null, pass:'', pending:'', accountId:'' };
+var ownerUsers = { state:'idle', err:'', users:[], activityToday:'' };   /* idle | loading | ok | error */
+var ownerUsersRun = 0;
+var sbSeenAttempted = false;
 
 function sbTokens(accId){
   try{ var raw = localStorage.getItem(SB_STORE + accId); return raw ? JSON.parse(raw) : null; }
@@ -1306,6 +1319,16 @@ function sbWriteProfile(accId, tok){
     body:{ user_id: tok.uid, name: name, track: track, subjects: subs }
   }).then(function(){ sbMarkWrote(accId, track, name, subs); return true; });
 }
+/* مرة واحدة في الفتحة دي، ومن غير ما نستنى نتيجة التحديث. */
+function sbStampLastSeen(accId, tok){
+  if(sbSeenAttempted || !navigator.onLine || !tok.uid || !S.account || S.account.id !== accId) return;
+  sbSeenAttempted = true;
+  try{
+    sbFetch('/rest/v1/rpc/khitta_stamp_last_seen', {
+      method:'POST', headers:{ 'Authorization':'Bearer ' + tok.at }, body:{}, ms:5000
+    }).catch(function(){});
+  }catch(e){}
+}
 function sbProvision(accId){
   accId = accId || (S.account && S.account.id);
   if(!accId) return Promise.resolve(null);
@@ -1318,6 +1341,7 @@ function sbProvision(accId){
   if(sbBusy[accId]) return sbBusy[accId];
   var job = sbSession(accId).then(function(tok){
     if(!tok || !tok.at) throw new Error('محتاج تدخل بالإيميل تاني.');
+    sbStampLastSeen(accId, tok);
     return sbWriteProfile(accId, tok).catch(function(){ return false; }).then(function(){ return tok; });
   }).then(function(tok){
     sbStatus.state = 'ok'; sbStatus.err = ''; sbStatus.at = Date.now();
@@ -1338,14 +1362,18 @@ function sbOwnerUsers(pass){
 }
 /* قايمة الأسماء — لو الدالة مش موجودة أو وقعت، الأرقام بتفضل زي ما هي */
 function ownerLoadUsers(pass){
-  ownerUsers.state = 'loading'; ownerUsers.err = '';
+  var run = ++ownerUsersRun;
+  ownerUsers.state = 'loading'; ownerUsers.err = ''; ownerUsers.activityToday = '';
   return sbOwnerUsers(pass).then(function(d){
+    if(run !== ownerUsersRun || !ownerUnlockedNow()) return;
     if(d && d.ok && Array.isArray(d.users)){
       ownerUsers.state = 'ok'; ownerUsers.users = d.users; ownerUsers.err = '';
+      ownerUsers.activityToday = /^\d{4}-\d{2}-\d{2}$/.test(d.activity_today || '') ? d.activity_today : '';
     } else {
       ownerUsers.state = 'error'; ownerUsers.users = []; ownerUsers.err = 'refused';
     }
   }).catch(function(e){
+    if(run !== ownerUsersRun || !ownerUnlockedNow()) return;
     ownerUsers.state = 'error'; ownerUsers.users = []; ownerUsers.err = sbErrText(e);
   });
 }
@@ -5747,6 +5775,39 @@ function ownerUserWhen(at){
   if(t.length >= 2 && t[0] && t[1]) out += (out ? ' · ' : '') + ar(t[0] + ':' + t[1]);
   return out;
 }
+var ownerCairoDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone:'Africa/Cairo', year:'numeric', month:'2-digit', day:'2-digit'
+});
+function ownerCairoDay(at){
+  if(!at) return '';
+  var d = new Date(at);
+  if(!isFinite(d.getTime())) return '';
+  return ownerCairoDate.format(d).split('/').reverse().join('-');
+}
+function ownerActivityBlock(){
+  if(ownerUsers.state !== 'ok') return '';
+  var today = ownerUsers.activityToday;
+  if(!today) return '<p class="foot-note" style="text-align:right">بيانات النشاط لسه مش متفعّلة.</p>';
+  var opened = 0, notBack = 0, users = ownerUsers.users;
+  users.forEach(function(u){
+    var seen = ownerCairoDay(u.last_seen_at);
+    if(seen === today) opened++;
+    if(!seen || seen === ownerCairoDay(u.created_at)) notBack++;
+  });
+  return '<section class="ownactivity" aria-label="نشاط الحسابات">'+
+    '<h3>نشاط الحسابات</h3><div class="ownactivity-grid">'+
+    '<div class="ownactivity-metric"><b>'+ownerNum(opened)+'</b>فتحوا النهاردة<small>من إجمالي '+ownerNum(users.length)+' حساب</small></div>'+
+    '<div class="ownactivity-metric"><b>'+ownerNum(notBack)+'</b>مسجلين وما رجعوش</div>'+
+    '</div><p class="ownactivity-note">الفتح بيتسجّل من وقت تشغيل الميزة. اللي ملوش فتح متسجّل بيتحسب مع اللي ما رجعوش.</p></section>';
+}
+function ownerLastSeen(u){
+  var seen = ownerCairoDay(u.last_seen_at), today = ownerUsers.activityToday;
+  if(!seen) return 'مفيش فتح متسجّل لحد دلوقتي';
+  if(seen === today) return 'فتح النهاردة';
+  if(seen === ownerCairoDay(u.created_at || '') || seen === String(u.at || '').slice(0,10)) return 'ما فتحش من يوم ما سجل';
+  if(seen === addDays(today, -1)) return 'آخر مرة امبارح';
+  return 'آخر مرة يوم ' + ar(fmtDayShort(seen) + (seen.slice(0,4) === today.slice(0,4) ? '' : ' '+seen.slice(0,4)));
+}
 function ownerUsersBlock(){
   if(ownerUsers.state === 'loading') return '<div class="foot-note" style="text-align:right;margin-top:6px">بنجيب الأسماء…</div>';
   if(ownerUsers.state === 'error') return '<div class="foot-note" style="text-align:right;margin-top:6px;color:var(--warn)">قايمة الأسماء مش متاحة دلوقتي — الأرقام فوق شغالة عادي.</div>';
@@ -5759,7 +5820,8 @@ function ownerUsersBlock(){
     var sb = u.subjects ? String(u.subjects) : '';
     var when = ownerUserWhen(u.at);
     var sub = tr + (sb ? ' · ' + sb : '') + (when ? ' · ' + when : '');
-    return '<div class="ownuser"><b>' + esc(u.name || 'من غير اسم') + '</b><span>' + esc(sub) + '</span></div>';
+    var last = ownerUsers.activityToday ? '<span class="ownlastseen">' + esc(ownerLastSeen(u)) + '</span>' : '';
+    return '<div class="ownuser"><b>' + esc(u.name || 'من غير اسم') + '</b><span>' + esc(sub) + '</span>' + last + '</div>';
   }).join('');
   var more = people.length > show.length
     ? '<div class="ownmore">بتبان آخر ' + ownerNum(show.length) + ' من إجمالي ' + ownerNum(people.length) + ' حساب.</div>'
@@ -5774,8 +5836,11 @@ function ownerShownNow(){
     return !!(S.account && S.account.id && String(S.account.id) === want);
   }catch(e){ return false; }
 }
+function ownerUnlockedNow(){
+  return !!(ownerUI.open && ownerShownNow() && S.account.id === ownerUI.accountId);
+}
 function ownerPanel(){
-  if(!ownerUI.open){
+  if(!ownerUnlockedNow()){
     return '<div class="fl" style="margin-top:0">كلمة سر المالك</div>'+
       '<input class="fin" id="ownerPass" type="password" value="'+esc(ownerUI.pending || '')+'" placeholder="كلمة السر اللي حطيتها في Supabase" autocomplete="off"/>'+
       (ownerUI.err ? '<div class="foot-note" style="text-align:right;color:var(--warn)">'+esc(ownerUI.err)+'</div>' : '')+
@@ -5802,6 +5867,7 @@ function ownerPanel(){
     '</div>'+
     '<div class="fl">كل يوم — آخر ١٤ يوم</div>'+
     (rows || '<div class="foot-note" style="text-align:right">مفيش حسابات لسه.</div>')+
+    ownerActivityBlock()+
     '<div class="fl">الحسابات المسجّلة</div>'+
     ownerUsersBlock()+
     '<div style="display:flex;gap:8px;margin-top:14px">'+
@@ -5982,7 +6048,8 @@ document.addEventListener('click', function(e){
   if(act === 'setupback'){ if(setupStep > 1){ setupStep--; render(); window.scrollTo(0,0); } return; }
   if(act === 'openaccount'){ accountMode = true; render(); window.scrollTo(0,0); return; }
   if(act === 'owneropen' || act === 'ownerreload'){
-    if(ownerUI.busy) return;
+    if(ownerUI.busy || !ownerShownNow() || (act === 'ownerreload' && !ownerUnlockedNow())) return;
+    var ownerAccountId = S.account.id;
     var op = (act === 'ownerreload') ? ownerUI.pass : ((document.getElementById('ownerPass')||{}).value || '');
     if(!op){ toast('اكتب كلمة سر المالك'); return; }
     if(act !== 'ownerreload') ownerUI.pending = op;
@@ -5991,8 +6058,9 @@ document.addEventListener('click', function(e){
     render();
     sbOwnerStats(op).then(function(d){
       ownerUI.busy = false;
+      if(!ownerShownNow() || S.account.id !== ownerAccountId){ ownerUI.pending = ''; render(); return; }
       if(d && d.ok){
-        ownerUI.open = true; ownerUI.data = d; ownerUI.pass = op; ownerUI.pending = ''; ownerUI.err = '';
+        ownerUI.open = true; ownerUI.accountId = ownerAccountId; ownerUI.data = d; ownerUI.pass = op; ownerUI.pending = ''; ownerUI.err = '';
         ownerLoadUsers(op).then(function(){ if(ownerUI.open) render(); });
       }
       else { ownerUI.err = 'كلمة السر مش مظبوطة.'; ownerUsers.state = 'idle'; ownerUsers.users = []; }
@@ -6007,8 +6075,8 @@ document.addEventListener('click', function(e){
   }
   if(act === 'ownerclose'){
     ownerUI.open = false; ownerUI.data = null; ownerUI.err = '';
-    ownerUI.pass = ''; ownerUI.pending = '';
-    ownerUsers.state = 'idle'; ownerUsers.err = ''; ownerUsers.users = [];
+    ownerUI.pass = ''; ownerUI.pending = ''; ownerUI.accountId = '';
+    ownerUsersRun++; ownerUsers.state = 'idle'; ownerUsers.err = ''; ownerUsers.users = []; ownerUsers.activityToday = '';
     render(); return;
   }
   if(act === 'addtask'){
@@ -7560,7 +7628,7 @@ function ownerOnePerPerson(list){
     var key = nm ? ('n:' + nm) : ('x:' + String(u.name || '') + '|' + String(u.at || ''));
     var g = seen[key];
     if(!g){
-      g = { name: u.name || '', track: u.track || '', subjects: u.subjects || '', at: u.at || '' };
+      g = { name: u.name || '', track: u.track || '', subjects: u.subjects || '', at: u.at || '', created_at: u.created_at || '', last_seen_at: u.last_seen_at || '' };
       seen[key] = g;
       out.push(g);
       return;
@@ -7568,13 +7636,14 @@ function ownerOnePerPerson(list){
     if(!g.track && u.track) g.track = u.track;
     if(!g.subjects && u.subjects) g.subjects = u.subjects;
     if(!g.name && u.name) g.name = u.name;
+    if(u.last_seen_at && (!g.last_seen_at || Date.parse(u.last_seen_at) > Date.parse(g.last_seen_at))) g.last_seen_at = u.last_seen_at;
     if(u.at){
-      if(!g.at) g.at = u.at;
+      if(!g.at){ g.at = u.at; g.created_at = u.created_at || ''; }
       else {
         var a = Date.parse(u.at), b = Date.parse(g.at), earlier;
         if(isFinite(a) && isFinite(b)) earlier = a < b;
         else earlier = String(u.at) < String(g.at);
-        if(earlier) g.at = u.at;
+        if(earlier){ g.at = u.at; g.created_at = u.created_at || ''; }
       }
     }
   });
