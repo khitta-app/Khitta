@@ -894,6 +894,40 @@ html,body{touch-action:pan-x pan-y}
 .trow .mc{margin-inline-start:auto;stroke:var(--faint)}
 .trow:active{opacity:.6}
 
+/* ============ v22: السور المطلوبة — النص والتلاوة ============ */
+.qcard{background:var(--surface);border-radius:16px;box-shadow:var(--sh);padding:6px 14px 12px;margin-top:10px}
+.qopen{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 0;text-align:right}
+.qopen:active{opacity:.6}
+.qopen .qo{flex:1;min-width:0}
+.qname{display:block;font-size:16px;font-weight:800;color:var(--ink);line-height:1.4}
+.qmeta{display:block;font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.6}
+.qopen .mc{width:15px;height:15px;flex:0 0 auto;stroke:var(--faint);fill:none;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round}
+.qlisten{display:flex;align-items:center;flex-wrap:wrap;gap:7px;border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
+.qlab{flex:1 0 100%;font-size:11.5px;font-weight:700;color:var(--muted)}
+.qchip{min-height:44px;display:inline-flex;align-items:center;padding:0 12px;border-radius:11px;
+  background:var(--accent-soft);color:var(--accent-ink);font-size:12.5px;font-weight:700;
+  text-decoration:none;white-space:nowrap}
+.qchip:active{opacity:.65}
+.qread{padding-bottom:24px}
+.qlegend{font-size:11.5px;color:var(--muted);line-height:1.75;margin:10px 2px 0}
+.qayat{margin-top:10px}
+.qay{display:flex;align-items:flex-start;gap:9px;padding:8px}
+.qay + .qay{margin-top:2px}
+.qay.req{background:var(--accent-soft);border-radius:12px}
+.qnum{flex:0 0 auto;min-width:25px;height:25px;margin-top:8px;border-radius:8px;background:var(--surface-2);
+  color:var(--muted);font-size:11px;font-weight:800;display:grid;place-items:center;
+  font-variant-numeric:tabular-nums}
+.qay.req .qnum{background:var(--accent);color:#fff}
+@media (prefers-color-scheme: dark){ .qay.req .qnum{color:#04150f} }
+.qtxt{flex:1;min-width:0;font-size:21px;line-height:2.05;color:var(--ink);text-align:right;
+  font-family:"SF Arabic","Noto Naskh Arabic","Geeza Pro","Traditional Arabic",system-ui,sans-serif;
+  word-break:normal;overflow-wrap:normal;hyphens:none}
+.qmsg{margin-top:16px;padding:20px 16px;border-radius:16px;background:var(--surface);box-shadow:var(--sh);
+  font-size:13.5px;line-height:1.9;color:var(--ink-2);text-align:center}
+.qmsg .btn{margin-top:14px;min-height:44px}
+.qread .qlisten{margin-top:16px;border-top:1px solid var(--line)}
+
 /* ---------- v18: سطر الدعوة على تبويب النهاردة ---------- */
 .invline{display:flex;align-items:center;gap:6px;margin:10px 2px 0}
 .invmain{flex:1;min-width:0;display:flex;align-items:center;min-height:44px;padding:0 12px;
@@ -946,6 +980,7 @@ html,body{touch-action:pan-x pan-y}
    v19 — الفروض الخمسة بقت تتعلم عليها زي البلوكات، وعلامة صح جنب كل فرض صليته
    v20 — سؤال «كام حاجة تقدر تعملها في اليوم؟» لكل طالب، وسقف لبلوكات المذاكرة
    v21 — اليوم بيد الطالب: يحط بلوك بمادته ووقته، والخطة ما تلمسوش بعد كده
+   v22 — السور المطلوبة: نص سورة لقمان والنور جوه التطبيق من مصدر معتمد، وتلاوة تلات شيوخ
    ===================================================================== */
 
 var KEY = 'khitta.v2';
@@ -5894,7 +5929,7 @@ document.addEventListener('click', function(e){
   if(act === 'qopen'){
     S.tab = 'quran'; sessionMode = false; save(); render(); window.scrollTo(0,0); return;
   }
-  if(act === 'go'){ adhRead.open = false; studyPick.open = false; render(); return; }
+  if(act === 'go'){ adhRead.open = false; studyPick.open = false; deenRead.open = false; render(); return; }
   if(act === 'setupnext'){
     if(setupStep === 1 && (!normName(S.track || '') || !subjectsList().length)){ toast('اختار شعبتك ومادة واحدة على الأقل'); return; }
     if(setupStep === 1 && S.account) sbProvision(S.account.id);
@@ -6822,6 +6857,11 @@ function deenView(){
   });
   return '<div class="wrap">'+
     '<section class="sect">'+
+      '<div class="sect-h"><h2>السور المطلوبة</h2><span class="muted small">'+ar(DEEN_SURAHS.length)+' سور</span></div>'+
+      '<div class="dlead">النص كامل من مصدر معتمد، وبيتحفظ على تليفونك أول ما تفتحه. واللي تسمعه تحت كل سورة.</div>'+
+      DEEN_SURAHS.map(deenSurahCard).join('')+
+    '</section>'+
+    '<section class="sect">'+
       '<div class="sect-h"><h2>المنهج</h2><span class="muted small">'+done+' من '+total+'</span></div>'+
       '<div class="dlead">منهج التربية الدينية الإسلامية لتالتة ثانوي — '+DEEN_UNITS.length+' وحدات. علّم على الدرس اللي خلصته.</div>'+
       DEEN_UNITS.map(function(u){
@@ -6850,6 +6890,167 @@ function tafsirView(){
     '<div class="foot-note">مفيش تفسير مكتوب جوه التطبيق — كل حاجة بتفتح من مصدرها.</div>'+
   '</div>';
 }
+
+/* ---------- v22: السور المطلوبة — النص من مصدر معتمد، والتلاوات ----------
+   النص مش مكتوب جوه التطبيق ولا بيتكتب من دماغ حد: بييجي وقت الفتح من
+   alquran.cloud (المصحف العثماني)، ويتخزن على التليفون أول مرة، وبعدها
+   بيشتغل من غير نت. لو النت وقع ومفيش نسخة متخزنة، بنقول للطالب ونرجّع نجرب. */
+var QURAN_API = 'https://api.alquran.cloud/v1/surah/';
+var QURAN_EDITION = 'quran-uthmani';
+var QURAN_KEY = 'khitta.quran.v1.';
+var qMem = {};
+
+/* السور المطلوبة في المنهج: العدد من الكتاب، والتلاوات اتأكدنا منها بالطلب */
+var DEEN_SURAHS = [
+  { n:31, ar:'سورة لقمان', ayat:34, short:'الحفظ كاملة، والتفسير ١–١٩',
+    line:'الحفظ: السورة كاملة ١–٣٤ · التفسير ومعاني الكلمات: ١–١٩',
+    mark:[1,19], legend:'الآيات المعلّمة (١–١٩) هي اللي عليها التفسير في المنهج. والسورة كلها حفظ.',
+    listen:[
+      { t:'المنشاوي', u:'https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/031.mp3' },
+      { t:'الحصري', u:'https://cdn.mp3quran.net/audio/mahmoud-husary/r1/031.mp3' },
+      { t:'سلمان المطيري', u:'https://way2quran.com/ar/surahs/luqman/by/salman-obaid-al-mutairi' }
+    ] },
+  { n:24, ar:'سورة النور', ayat:64, short:'المطلوب ١١–٢٦',
+    line:'الحفظ والتفسير: من الآية ١١ لـ ٢٦',
+    mark:[11,26], legend:'الآيات المعلّمة (١١–٢٦) هي المطلوبة في المنهج، حفظ وتفسير.',
+    listen:[
+      { t:'المنشاوي', u:'https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/024.mp3' },
+      { t:'الحصري', u:'https://cdn.mp3quran.net/audio/mahmoud-husary/r1/024.mp3' },
+      { t:'سلمان المطيري', u:'https://way2quran.com/ar/surahs/an-nur/by/salman-obaid-al-mutairi' }
+    ] }
+];
+
+var deenRead = { open:false, n:31, err:false };
+
+function deenSurah(n){
+  for(var i=0;i<DEEN_SURAHS.length;i++){ if(DEEN_SURAHS[i].n === n) return DEEN_SURAHS[i]; }
+  return null;
+}
+/* النص المتخزن: بنقبله بس لو كامل، بنفس عدد آيات السورة ومرقّم من ١ */
+function qCached(n){
+  var s = deenSurah(n);
+  if(!s) return null;
+  if(qMem[n]) return qMem[n];
+  var raw = null;
+  try{ raw = localStorage.getItem(QURAN_KEY + n); }catch(e){ raw = null; }
+  if(!raw) return null;
+  try{
+    var d = JSON.parse(raw);
+    if(!d || !Array.isArray(d.ayat) || d.ayat.length !== s.ayat) return null;
+    for(var i=0;i<d.ayat.length;i++){
+      if(!d.ayat[i] || typeof d.ayat[i].t !== 'string' || !d.ayat[i].t || +d.ayat[i].i !== i+1) return null;
+    }
+    qMem[n] = d;
+    return d;
+  }catch(e){ return null; }
+}
+function qLoad(n, done){
+  var s = deenSurah(n);
+  if(!s){ done(false); return; }
+  if(qCached(n)){ done(true); return; }
+  if(typeof fetch !== 'function'){ done(false); return; }
+  /* لو الشبكة علّقت، بنقطع الطلب بعد ١٢ ثانية بدل ما الطالب يقعد مستني */
+  var opts = { cache:'no-store' }, ac = null, tm = null;
+  if(typeof AbortController === 'function'){
+    ac = new AbortController(); opts.signal = ac.signal;
+    tm = setTimeout(function(){ try{ ac.abort(); }catch(e){} }, 12000);
+  }
+  function end(){ if(tm){ clearTimeout(tm); tm = null; } }
+  fetch(QURAN_API + s.n + '/' + QURAN_EDITION, opts).then(function(r){
+    if(!r.ok) throw new Error('http');
+    return r.json();
+  }).then(function(j){
+    var d = j && j.data;
+    if(!d || !Array.isArray(d.ayahs) || d.ayahs.length !== s.ayat) throw new Error('count');
+    var out = { n:s.n, ayat: [] };
+    for(var i=0;i<d.ayahs.length;i++){
+      var a = d.ayahs[i], tx = (a && a.text == null) ? '' : String(a.text);
+      if(!tx || +a.numberInSurah !== i+1) throw new Error('shape');
+      out.ayat.push({ i:i+1, t:tx });
+    }
+    qMem[n] = out;
+    try{ localStorage.setItem(QURAN_KEY + n, JSON.stringify(out)); }catch(e){}
+    end();
+    done(true);
+  }).catch(function(){ end(); done(false); });
+}
+function qListen(s){
+  return '<div class="qlisten"><span class="qlab">اسمعها</span>'+
+    s.listen.map(function(l){
+      return '<a class="qchip" href="'+esc(l.u)+'" target="_blank" rel="noopener noreferrer">'+esc(l.t)+'</a>';
+    }).join('')+'</div>';
+}
+function deenSurahCard(s){
+  return '<div class="qcard">'+
+    '<button class="qopen" data-act="qread" data-n="'+s.n+'">'+
+      '<span class="qo"><span class="qname">'+esc(s.ar)+'</span>'+
+        '<span class="qmeta">'+ar(s.ayat)+' آية · '+esc(s.short)+'</span></span>'+
+      '<svg class="mc" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>'+
+    '</button>'+
+    qListen(s)+
+  '</div>';
+}
+function deenReadHeader(){
+  var s = deenSurah(deenRead.n) || DEEN_SURAHS[0];
+  return '<header class="top"><div class="wrap top-in"><div class="logo">خ</div>'+
+    '<div style="flex:1;min-width:0"><h1>'+esc(s.ar)+'</h1>'+
+      '<div class="hsub">'+ar(s.ayat)+' آية · '+esc(s.short)+'</div></div>'+
+    '<button class="mbtn" data-act="qclose">رجوع</button></div></header>';
+}
+function deenReadView(){
+  var s = deenSurah(deenRead.n);
+  if(!s) return '<div class="wrap"><div class="qmsg">مفيش سورة هنا.</div></div>';
+  var d = qCached(s.n);
+  if(!d){
+    if(deenRead.err){
+      return '<div class="wrap"><div class="qmsg">مش قادرين نجيب نص السورة دلوقتي.<br>'+
+        'اتأكد إن النت شغال، وبعدين جرب تاني.'+
+        '<button class="btn btn-primary btn-block" data-act="qretry">جرب تاني</button></div></div>';
+    }
+    return '<div class="wrap"><div class="qmsg">بنجيب نص السورة…</div></div>';
+  }
+  return '<div class="wrap qread">'+
+    '<div class="qlegend">'+esc(s.legend)+'</div>'+
+    '<div class="qayat">'+d.ayat.map(function(a){
+      var on = a.i >= s.mark[0] && a.i <= s.mark[1];
+      return '<p class="qay'+(on ? ' req' : '')+'"><span class="qnum">'+ar(a.i)+'</span>'+
+        '<span class="qtxt">'+esc(a.t)+'</span></p>';
+    }).join('')+'</div>'+
+    qListen(s)+
+    '<div class="foot-note">النص من alquran.cloud (المصحف العثماني). اتخزن على تليفونك، وبقى شغال من غير نت.</div>'+
+  '</div>';
+}
+
+/* فتح السورة، والرجوع، وإعادة المحاولة */
+document.addEventListener('click', function(e){
+  var el = e.target.closest('[data-act]');
+  if(!el) return;
+  var act = el.getAttribute('data-act');
+  if(act === 'qread'){
+    var n = +el.getAttribute('data-n');
+    if(!deenSurah(n)) return;
+    deenRead.open = true; deenRead.n = n; deenRead.err = false;
+    buzz(10);
+    render(); window.scrollTo(0,0);
+    qLoad(n, function(ok){
+      if(!deenRead.open || deenRead.n !== n) return;
+      if(!ok) deenRead.err = true;
+      render();
+    });
+    return;
+  }
+  if(act === 'qclose'){ deenRead.open = false; deenRead.err = false; render(); window.scrollTo(0,0); return; }
+  if(act === 'qretry'){
+    var nr = deenRead.n;
+    deenRead.err = false; render();
+    qLoad(nr, function(ok){
+      if(!deenRead.open || deenRead.n !== nr) return;
+      if(!ok) deenRead.err = true;
+      render();
+    });
+    return;
+  }
+});
 
 /* علامة الدرس: بتتحفظ في نسخة التطبيق زي أي حاجة تانية */
 document.addEventListener('click', function(e){
@@ -6887,6 +7088,7 @@ function renderMain(){
   if(printMode){ app.innerHTML = printView(); window.scrollTo(0,0); return; }
   if(adhRead.open){ app.innerHTML = adhReadHeader() + adhReadView(); return; }
   if(studyPick.open){ app.innerHTML = studyPickView(); return; }
+  if(deenRead.open){ app.innerHTML = deenReadHeader() + deenReadView(); return; }
   ensurePlan();
   var body;
   if(S.tab === 'more') body = moreView();
@@ -6919,7 +7121,7 @@ document.addEventListener('click', function(e){
     S.tab = el.getAttribute('data-tab');
     sessionMode = false; emergencyMode = false; summaryMode = false;
     quizMode = false; recMode = false; backlogMode = false;
-    adhRead.open = false; studyPick.open = false;
+    adhRead.open = false; studyPick.open = false; deenRead.open = false;
     save(); render(); window.scrollTo(0,0); return;
   }
   if(act === 'printtbl'){ printMode = true; save(); render(); window.scrollTo(0,0); return; }
@@ -7153,7 +7355,7 @@ function viewSig(){
   return [S.tab || 'today', S.onboarded ? 1 : 0, setupMode ? 1 : 0, setupStep,
     accountMode ? 1 : 0, sessionMode ? 1 : 0, backlogMode ? 1 : 0, emergencyMode ? 1 : 0,
     summaryMode ? 1 : 0, quizMode ? 1 : 0, recMode ? 1 : 0, printMode ? 1 : 0,
-    adhRead.open ? 1 : 0, studyPick.open ? 1 : 0, S.roomTab || '', S.focus ? 1 : 0,
+    adhRead.open ? 1 : 0, studyPick.open ? 1 : 0, deenRead.open ? 1 : 0, deenRead.n, S.roomTab || '', S.focus ? 1 : 0,
     wqMode ? 1 : 0, wqAddMode ? 1 : 0, wqRev.on ? 1 : 0, mForm.open ? 1 : 0].join('|');
 }
 function restoreScroll(y){
