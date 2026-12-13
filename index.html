@@ -154,14 +154,24 @@ h1{font-size:17px;font-weight:700;line-height:1.3}
 .ibtn.skip{opacity:.26}
 
 /* prayers + lessons + sleep as quiet rows */
-.prow{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:9px;padding:11px 2px;
+.prow{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;column-gap:9px;padding:11px 2px;
   min-height:44px;color:var(--muted)}
-.prow svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;
+.prow > svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;
   stroke-linejoin:round;opacity:.6;flex:0 0 auto}
 .prow .pn{font-size:13.5px;font-weight:600;color:var(--muted)}
 .prow .pt{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;opacity:.9}
 .prow .pl,.sleeprow .pl,.lrow .pl{display:none}
-.prow.done{opacity:.45}
+/* الصلاة بقت تتعلم عليها زي البلوك: دايرة ٢٢ بكسل جوه زرار ٤٤ بكسل */
+.ptick{width:44px;height:44px;display:grid;place-items:center;flex:0 0 auto;border-radius:12px;
+  margin-inline-start:-11px;color:var(--accent)}
+.ptick .circ{margin-inline-end:0}
+.ptick:active{opacity:.55}
+.prow.done .pn{color:var(--faint);text-decoration:line-through;text-decoration-thickness:1px;
+  text-decoration-color:var(--faint)}
+.prow.done .pt{opacity:.5}
+.prow.done > svg{opacity:.35}
+.prow.done .circ{border-color:transparent;background:var(--accent-soft)}
+.prow.done .circ svg{opacity:1}
 .lrow{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;column-gap:9px;padding:13px 2px;
   min-height:50px;color:var(--ink)}
 .lrow > svg{width:15px;height:15px;stroke:var(--accent);fill:none;stroke-width:1.9;stroke-linecap:round;
@@ -869,6 +879,7 @@ html,body{touch-action:pan-x pan-y}
    ملف واحد، من غير إنترنت، كل حاجة بتتحفظ على التليفون
    v17 — ستريك الأيام ورا بعض، وكرت أسبوع بيتشارك على واتساب
    v18 — دعوة أصحابك: زرار واتساب جوه التطبيق، وكود QR على الكارت
+   v19 — الفروض الخمسة بقت تتعلم عليها زي البلوكات، وعلامة صح جنب كل فرض صليته
    ===================================================================== */
 
 var KEY = 'khitta.v2';
@@ -933,7 +944,7 @@ function blank(){
       city:{ name:'القاهرة', lat:30.0444, lng:31.2357 },
       manualPrayers:{ fajr:'05:10', dhuhr:'11:49', asr:'14:37', maghrib:'16:55', isha:'18:19' }
     },
-    prayers:{}, prayerSrc:'', prayerErr:false,
+    prayers:{}, prayerSrc:'', prayerErr:false, prayed:{},
     plan:null, done:{}, stale:false, note:null, focus:null,
     account:null, accounts:[], group:null, friends:null, roomTab:'room', openFriend:null,
     track:'',
@@ -1001,6 +1012,27 @@ function load(){
     }
     if(!o.invite || typeof o.invite !== 'object'){ o.invite = { tick:false, off:false }; }
     else { o.invite.tick = !!o.invite.tick; o.invite.off = !!o.invite.off; }
+    if(!o.prayed || typeof o.prayed !== 'object' || Array.isArray(o.prayed)) o.prayed = {};
+    else {
+      var pkeep = {};
+      Object.keys(o.prayed).forEach(function(dk){
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(dk)) return;
+        var dv = o.prayed[dk], kk = {};
+        if(dv && typeof dv === 'object') Object.keys(dv).forEach(function(pk2){ if(dv[pk2]) kk[pk2] = true; });
+        if(Object.keys(kk).length) pkeep[dk] = kk;
+      });
+      o.prayed = pkeep;
+    }
+    /* ترحيل: علامة «صلّيت» القديمة كانت متخزنة في done */
+    if(o.done && typeof o.done === 'object'){
+      Object.keys(o.done).forEach(function(dk2){
+        var mm = /^p\|(\d{4}-\d{2}-\d{2})\|([a-z]+)$/.exec(dk2);
+        if(!mm) return;
+        if(!o.prayed[mm[1]]) o.prayed[mm[1]] = {};
+        o.prayed[mm[1]][mm[2]] = true;
+        delete o.done[dk2];
+      });
+    }
     return Object.assign(b, o);
   }catch(e){ return blank(); }
 }
@@ -5110,11 +5142,24 @@ function adhDoneCount(k){
   return n;
 }
 function prayerKey(t,k){ return 'p|'+t+'|'+k; }
+/* الفروض اللي اتعلمت عليها — لكل يوم لوحده، ومش بتتحسب في عدّاد المذاكرة */
+function prayedDay(t){ var d = S.prayed && S.prayed[t]; return (d && typeof d === 'object') ? d : {}; }
+function isPrayed(t,k){ return !!prayedDay(t)[k]; }
+function setPrayed(t,k,v){
+  if(!S.prayed || typeof S.prayed !== 'object') S.prayed = {};
+  if(v){
+    if(!S.prayed[t] || typeof S.prayed[t] !== 'object') S.prayed[t] = {};
+    S.prayed[t][k] = true;
+  } else if(S.prayed[t] && typeof S.prayed[t] === 'object'){
+    delete S.prayed[t][k];
+    if(!Object.keys(S.prayed[t]).length) delete S.prayed[t];
+  }
+}
 function prayerNow(){
   var t = todayYmd(), now = nowMin(), list = prayerSet(t);
   for(var i=0;i<list.length;i++){
     var p = list[i];
-    if(now >= p.min - 5 && now <= p.min + 30 && !S.done[prayerKey(t,p.k)]) return p;
+    if(now >= p.min - 5 && now <= p.min + 30 && !isPrayed(t,p.k)) return p;
   }
   return null;
 }
@@ -5246,8 +5291,12 @@ function quranRow(b){
 
 /* ---- المواعيد اللي ليها وقت فعلاً: الصلوات، الدروس، والأذكار ---- */
 function prayerRow(p){
-  var t = todayYmd(), pd = !!S.done[prayerKey(t, p.k)];
-  return '<div class="prow'+(pd ? ' done' : '')+'">'+ICON.pray+'<span class="pn">'+p.label+(pd ? ' ✓' : '')+'</span><span class="pt">'+clock(p.min)+'</span><span class="pl"></span></div>';
+  var t = todayYmd(), pd = isPrayed(t, p.k);
+  return '<div class="prow'+(pd ? ' done' : '')+'">'+
+    '<button class="ptick" data-act="praytoggle" data-k="'+esc(p.k)+'" aria-pressed="'+pd+'" aria-label="'+
+      (pd ? 'شيل علامة صلاة ' : 'علّم إنك صليت ') + esc(p.label)+'">'+
+      '<span class="circ" aria-hidden="true">'+ICON.check+'</span></button>'+
+    ICON.pray+'<span class="pn">'+esc(p.label)+'</span><span class="pt">'+clock(p.min)+'</span><span class="pl"></span></div>';
 }
 function lessonRow(l){
   var t = todayYmd(), now = nowMin();
@@ -5738,9 +5787,16 @@ document.addEventListener('click', function(e){
     });
     return;
   }
+  if(act === 'praytoggle'){
+    var ptk = el.getAttribute('data-k'), ptt = todayYmd(), ptw = isPrayed(ptt, ptk);
+    setPrayed(ptt, ptk, !ptw);
+    save(); buzz(ptw ? 6 : 14); render();
+    if(!ptw) toast('تقبّل الله');
+    return;
+  }
   if(act === 'praydone'){
     var pk = el.getAttribute('data-k');
-    S.done[prayerKey(todayYmd(), pk)] = 1;
+    setPrayed(todayYmd(), pk, true);
     save(); render(); buzz(10); toast('تقبّل الله'); return;
   }
   if(act === 'pickstudy'){ rememberPlace(); studyPick.open = true; studyPick.key = el.getAttribute('data-key'); render(); window.scrollTo(0,0); return; }
