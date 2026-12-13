@@ -1009,9 +1009,46 @@ html,body{touch-action:pan-x pan-y}
   background:var(--surface);border-radius:8px;color:var(--ink-2);font-size:14px;line-height:1.85;white-space:pre-wrap}
 .qt-text + .qay{margin-top:2px}
 @media print{.qa-dock,.qa-panel,.qt-tools{display:none !important}}
+
+/* --- تنبيه رجب --- */
+.rb-banner{position:relative;margin:8px 12px 0;padding:12px 46px 12px 14px;border-radius:16px;
+  background:linear-gradient(135deg,#0e7c66,#0a5c4c);color:#fff;text-align:right;
+  box-shadow:0 6px 18px rgba(14,124,102,.22)}
+.rb-banner[hidden]{display:none !important}
+.rb-x{position:absolute;top:7px;left:7px;width:34px;height:34px;border:0;border-radius:50%;
+  background:rgba(255,255,255,.18);color:#fff;font-size:17px;line-height:1;cursor:pointer;
+  font-family:inherit;padding:0}
+.rb-x:active{transform:scale(.94)}
+.rb-tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;
+  background:rgba(255,255,255,.18)}
+.rb-lead{margin:8px 0 6px;font-size:13.5px;font-weight:700;line-height:1.7}
+.rb-ayah{margin:0;font-size:15.5px;line-height:2.05;opacity:.96}
+.rb-src{font-size:11.5px;opacity:.72;white-space:nowrap}
 </style>
 </head>
 <body>
+<section class="rb-banner" id="rajabBanner" role="note" dir="rtl" hidden>
+  <button type="button" class="rb-x" id="rajabClose" aria-label="إغلاق">×</button>
+  <span class="rb-tag">رجب ١٤٤٨</span>
+  <p class="rb-lead">إحنا في رجب، واحد من الأربعة الأشهر الحُرُم.</p>
+  <p class="rb-ayah">«إِنَّ عِدَّةَ ٱلشُّهُورِ عِندَ ٱللَّهِ ٱثْنَا عَشَرَ شَهْرًۭا فِى كِتَٰبِ ٱللَّهِ يَوْمَ خَلَقَ ٱلسَّمَٰوَٰتِ وَٱلْأَرْضَ مِنْهَآ أَرْبَعَةٌ حُرُمٌ» … <span class="rb-src">التوبة ٣٦</span></p>
+</section>
+<script>
+(function(){
+  var K='khitta.rajab.1448';
+  var el=document.getElementById('rajabBanner');
+  if(!el) return;
+  var seen=false;
+  try{ seen = localStorage.getItem(K)==='1'; }catch(e){}
+  if(seen){ el.hidden=true; return; }
+  el.hidden=false;
+  var b=document.getElementById('rajabClose');
+  if(b) b.addEventListener('click',function(){
+    el.hidden=true;
+    try{ localStorage.setItem(K,'1'); }catch(e){}
+  });
+})();
+</script>
 <main id="app"></main>
 <div id="qaRoot">
   <aside id="qaDock" class="qa-dock" aria-label="مشغّل التلاوة المصغّر" hidden>
@@ -1038,6 +1075,7 @@ html,body{touch-action:pan-x pan-y}
    v22 — السور المطلوبة: نص سورة لقمان والنور جوه التطبيق من مصدر معتمد، وتلاوة تلات شيوخ
    v23 — تشغيل التلاوات جوه التطبيق، وتفسير الميسر مع كل آية عند الطلب
    v24 — لوحة المالك: فتحوا النهاردة وآخر مرة فتحوا فيها التطبيق
+   v25 — بنر رجب: تنبيه مرة واحدة فوق الصفحة، بيتقفل بالإكس (نص الآية من api.alquran.cloud)
    ===================================================================== */
 
 var KEY = 'khitta.v2';
