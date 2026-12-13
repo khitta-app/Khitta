@@ -16,6 +16,7 @@
 <title>خطة — دليلك الكامل في رحلة الثانوية العامة</title>
 <style>
 /* ===== خطة — visual system v9 ===== */
+/* v19 — تبويب «دين»: منهج التربية الدينية ٣ ثانوي، تفسير ومعاني، وتسمع منها */
 :root{
   color-scheme:light dark;
   --bg:#f7f8f6; --bg-blur:rgba(247,248,246,.84);
@@ -662,10 +663,10 @@ table.tbl .tod{display:inline-block;font-size:10px;font-weight:800;color:#0a7d57
 html,body{touch-action:pan-x pan-y}
 
 /* 1) التبويبات الستة كلهم على شاشة ٣٦٠ من غير سحب */
-.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;overflow:visible;
+.tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;overflow:visible;
   margin:0 -6px;padding:0 0 10px;mask-image:none;-webkit-mask-image:none}
 .tabs button{min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;
-  font-size:11.5px;padding:6px 2px}
+  font-size:10.5px;padding:6px 0;border-radius:12px}
 
 /* 2) حذف ٤٤×٤٤ وبعيد عن الخانة اللي جنبه */
 .del{width:44px;height:44px;border-radius:12px;margin-inline-start:6px}
@@ -859,6 +860,40 @@ html,body{touch-action:pan-x pan-y}
 .stk.hot{background:var(--accent-soft);color:var(--accent-ink)}
 .stk.hot .stk-n{color:var(--accent-ink)}
 
+/* ============ v19: تبويب «دين» ============ */
+.dunit{margin-top:18px}
+.dunit:first-child{margin-top:6px}
+.duh{font-size:11.5px;font-weight:700;color:var(--muted);padding:0 2px 2px}
+.dunit .drow + .drow{border-top:1px solid var(--line)}
+.drow .dmain{flex:1;min-width:0}
+@media (max-width:345px){ .tabs button{font-size:10px;letter-spacing:0} }
+.drow .ltx{font-size:14.5px;line-height:1.5}
+.dnote{font-size:11.5px;font-weight:600;color:var(--muted);margin-top:3px;line-height:1.5}
+.dlead{font-size:12.5px;color:var(--muted);line-height:1.7;padding:0 2px 4px}
+.dlist > * + *{border-top:1px solid var(--line)}
+.dlink{display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 2px;
+  text-align:right;text-decoration:none;color:inherit}
+.dlink:active{opacity:.6}
+.dlink .dlt{flex:1;min-width:0}
+.dlink .dlt b{display:block;font-size:14.5px;font-weight:600;color:var(--ink)}
+.dlink .dlt span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.5}
+.dlink .mc{width:15px;height:15px;flex:0 0 auto;stroke:var(--faint);fill:none;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round}
+.dlisten{display:flex;align-items:center;gap:10px;min-height:56px;padding:10px 2px}
+.dlisten .dlx{flex:1;min-width:0}
+.dlisten .dlx b{display:block;font-size:14.5px;font-weight:600;color:var(--ink)}
+.dlisten .dlx span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.dchip{flex:0 0 auto;min-height:44px;display:inline-flex;align-items:center;padding:0 14px;
+  border-radius:12px;background:var(--accent-soft);color:var(--accent-ink);font-size:12.5px;
+  font-weight:700;text-decoration:none}
+.dempty{font-size:13px;color:var(--muted);padding:10px 2px;line-height:1.7}
+.trow{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:2px 2px 8px;
+  color:var(--accent-ink);font-size:12.5px;font-weight:700;text-align:right}
+.trow svg{width:15px;height:15px;flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round}
+.trow .mc{margin-inline-start:auto;stroke:var(--faint)}
+.trow:active{opacity:.6}
+
 /* ---------- v18: سطر الدعوة على تبويب النهاردة ---------- */
 .invline{display:flex;align-items:center;gap:6px;margin:10px 2px 0}
 .invmain{flex:1;min-width:0;display:flex;align-items:center;min-height:44px;padding:0 12px;
@@ -958,6 +993,7 @@ function blank(){
     backlog:[],
     adhkar:null,
     quran:{ on:true, at:'20:30', pages:1 },
+    deen:{ done:{} },
     wrong:[], wrongDismiss:''
   };
 }
@@ -5424,6 +5460,7 @@ function dayList(){
   for(var i=0;i<it.length;i++){ if(!S.done[it[i].id] && it[i].kind !== 'q'){ nextKey = it[i].id; break; } }
   it.forEach(function(b){
     items.push({ min:b.start, html:(b.kind === 'q' ? quranRow(b) : checkRow(b, b.id === nextKey)) });
+    if(b.kind === 'q') items.push({ min:(b.start || 0) + 0.5, html:tafsirRow() });
   });
   checklistTasks().forEach(function(x){
     var m = toMin(x.at);
@@ -5962,9 +5999,10 @@ var TABS = [
   { k:'lessons',  n:'الدروس' },
   { k:'subjects', n:'المواد' },
   { k:'room',     n:'الشلة' },
+  { k:'deen',     n:'دين' },
   { k:'more',     n:'المزيد' }
 ];
-var TAB_OF = { hw:'more', quran:'more', adh:'more', settings:'more' };
+var TAB_OF = { hw:'more', quran:'more', adh:'more', settings:'more', tafsir:'deen' };
 function activeTab(){ var t = S.tab || 'today'; return TAB_OF[t] || t; }
 function tabBar(){
   var on = activeTab();
@@ -5997,11 +6035,13 @@ function header(){
   else if(t === 'adh'){ title = 'الأذكار'; sub = 'إعدادات التذكير'; back = true; }
   else if(t === 'settings'){ title = 'إعداداتك'; sub = 'نومك ومدينتك'; back = true; }
   else if(t === 'room'){ title = 'مع أصحابك'; sub = 'مذاكرة جماعية'; }
+  else if(t === 'deen'){ title = 'دين'; sub = 'المنهج، التفسير، واللي تسمعه'; }
+  else if(t === 'tafsir'){ title = 'تفسير ومعاني'; sub = 'بتفتح في المتصفح'; back = true; }
   return '<header class="top">'+
       '<div class="wrap top-in">'+
         '<div class="logo" data-act="ownertap">خ</div>'+
         '<div style="flex:1;min-width:0"><h1>'+title+'</h1><div class="hsub">'+sub+'</div></div>'+
-        (back ? '<button class="mbtn" data-act="go" data-tab="more">رجوع</button>' : '')+
+        (back ? '<button class="mbtn" data-act="go" data-tab="'+(TAB_OF[t] || 'more')+'">رجوع</button>' : '')+
       '</div>'+
       tabBar()+
     '</header>';
@@ -6618,6 +6658,154 @@ function moreView(){
   '</div>';
 }
 
+
+/* =====================================================================
+   v19 — تبويب «دين»
+   المنهج: التربية الدينية الإسلامية، الصف الثالث الثانوي — ٦ وحدات،
+   ١٨ درس، من كتاب الوزارة (شوف الفهرس الرسمي).
+   مفيش نص ديني مكتوب جوه التطبيق: التفسير والمعاني والتلاوات كلها لينكات
+   بتفتح في المتصفح على مصدرها.
+   ===================================================================== */
+
+/* ---- المنهج: الوحدات والدروس زي ما هي في كتاب الوزارة ---- */
+var DEEN_ORD = ['الأولى','التانية','التالتة','الرابعة','الخامسة','السادسة'];
+var DEEN_UNITS = [
+  { n:1, t:'دروس وعبر', l:[
+    { t:'من وصايا لقمان الحكيم — سورة لقمان (تلاوة وحفظ وتفسير)', m:'الحفظ: السورة كاملة ١–٣٤ · التفسير ومعاني الكلمات: ١–١٩' },
+    'الدعوة إلى الله',
+    'دروس من غزوات الرسول'
+  ]},
+  { n:2, t:'الإسلام والتنوع', l:[
+    'من السنن الكونية',
+    'فضل الصلاة',
+    'الملائكة وجوهر الإيمان'
+  ]},
+  { n:3, t:'التسامح في الإسلام', l:[
+    'جزاء الابتلاء',
+    'الإسلام وقبول الآخر',
+    'الإمام البخاري'
+  ]},
+  { n:4, t:'منزلة العقل في الإسلام', l:[
+    'الإسلام وعالم الغيب',
+    'أساليب الرسول في الدعوة',
+    'الإسلام وتحرير العقل'
+  ]},
+  { n:5, t:'التكافل في الإسلام', l:[
+    'الإسلام وفقه التكافل',
+    'التكافل في الميراث',
+    'سماحة الإسلام في احتساب الزكاة'
+  ]},
+  { n:6, t:'الإسلام والعفة', l:[
+    { t:'سورة النور: آداب وأحكام (تلاوة وحفظ وتفسير)', m:'الحفظ والتفسير: من الآية ١١ لـ ٢٦' },
+    'من قصص الأنبياء في تحقيق العفة',
+    'صيانة الأعراض في الإسلام'
+  ]}
+];
+
+/* ---- اللي تسمع منه: زوّد أو شيل من هنا وبس ----
+   n = الاسم، s = سطر صغير تحته، l = لينكات (كل لينك: t الاسم، u العنوان) */
+var DEEN_LISTEN = [
+  { n:'الشيخ سلمان المطيري', s:'داعية', l:[] },
+  { n:'الشيخ محمد صديق المنشاوي', s:'قارئ', l:[{ t:'تلاواته', u:'https://www.mp3quran.net/ar/minsh' }] },
+  { n:'الشيخ محمود خليل الحصري', s:'قارئ', l:[{ t:'تلاواته', u:'https://www.mp3quran.net/ar/husr' }] }
+];
+
+/* ---- مصادر التفسير والمعاني: لينكات بس ---- */
+var DEEN_TAFSIR = [
+  { n:'التفسير ومعاني الكلمات', s:'قرآن.كوم — اختار السورة والآية', u:'https://quran.com/ar/tafsirs' },
+  { n:'تفاسير كاملة', s:'جامعة الملك سعود', u:'https://quran.ksu.edu.sa/tafseer/' },
+  { n:'المكتبة الإسلامية', s:'إسلام ويب', u:'https://www.islamweb.net/ar/library/' }
+];
+
+function deenState(){
+  if(!S.deen || typeof S.deen !== 'object') S.deen = { done:{} };
+  if(!S.deen.done || typeof S.deen.done !== 'object') S.deen.done = {};
+  return S.deen;
+}
+function deenKey(u, i){ return 'd' + u + '-' + i; }
+function deenRow(u, i, name){
+  var k = deenKey(u, i), done = !!deenState().done[k];
+  var o = (typeof name === 'string') ? { t:name } : name;
+  return '<div class="blk task drow'+(done ? ' is-done' : '')+'">'+
+    '<button class="chkwrap" data-act="dtick" data-k="'+k+'" aria-pressed="'+(done ? 'true' : 'false')+'"'+
+      ' aria-label="خلصت الدرس">'+
+      '<span class="chk'+(done ? ' on' : '')+'" aria-hidden="true">'+ICON.check+'</span></button>'+
+    '<div class="dmain"><div class="ltx">'+esc(o.t)+'</div>'+
+      (o.m ? '<div class="dnote">'+esc(o.m)+'</div>' : '')+'</div>'+
+  '</div>';
+}
+function tafsirLink(t){
+  return '<a class="dlink" href="'+esc(t.u)+'" target="_blank" rel="noopener noreferrer">'+
+    '<span class="dlt"><b>'+esc(t.n)+'</b><span>'+esc(t.s)+'</span></span>'+
+    '<svg class="mc" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></a>';
+}
+function tafsirRow(){
+  return '<button class="trow" data-act="gotab" data-tab="tafsir">'+
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 016.5 3H19v15H6.5A2.5 2.5 0 004 20.5z"/>'+
+    '<path d="M4 20.5A2.5 2.5 0 016.5 18H19v3H6.5"/></svg>'+
+    '<span>تفسير الصفحة ومعانيها</span>'+
+    '<svg class="mc" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>'+
+  '</button>';
+}
+function listenList(){
+  if(!DEEN_LISTEN.length) return '<div class="dempty">قولي تحب تسمع لمين وأنا أحطه</div>';
+  return '<div class="dlist">'+DEEN_LISTEN.map(function(p){
+    var links = (p.l || []).map(function(l){
+      return '<a class="dchip" href="'+esc(l.u)+'" target="_blank" rel="noopener noreferrer">'+esc(l.t)+'</a>';
+    }).join('');
+    return '<div class="dlisten"><div class="dlx"><b>'+esc(p.n)+'</b>'+
+      (p.s ? '<span>'+esc(p.s)+'</span>' : '')+'</div>'+links+'</div>';
+  }).join('')+'</div>';
+}
+function deenView(){
+  var st = deenState(), total = 0, done = 0;
+  DEEN_UNITS.forEach(function(u){
+    u.l.forEach(function(x, i){ total++; if(st.done[deenKey(u.n, i)]) done++; });
+  });
+  return '<div class="wrap">'+
+    '<section class="sect">'+
+      '<div class="sect-h"><h2>المنهج</h2><span class="muted small">'+done+' من '+total+'</span></div>'+
+      '<div class="dlead">منهج التربية الدينية الإسلامية لتالتة ثانوي — '+DEEN_UNITS.length+' وحدات. علّم على الدرس اللي خلصته.</div>'+
+      DEEN_UNITS.map(function(u){
+        return '<div class="dunit">'+
+          '<div class="duh">الوحدة '+DEEN_ORD[u.n-1]+' · '+esc(u.t)+'</div>'+
+          u.l.map(function(x, i){ return deenRow(u.n, i, x); }).join('')+
+        '</div>';
+      }).join('')+
+    '</section>'+
+    '<section class="sect">'+
+      '<div class="sect-h"><h2>تفسير ومعاني</h2><span class="muted small">بتفتح في المتصفح</span></div>'+
+      '<div class="dlead">نفس صفحة وردك، بس تفسيرها ومعاني كلماتها من مصدر معتمد.</div>'+
+      '<div class="dlist">'+DEEN_TAFSIR.map(tafsirLink).join('')+'</div>'+
+    '</section>'+
+    '<section class="sect">'+
+      '<div class="sect-h"><h2>تسمع منها</h2><span class="muted small">'+(DEEN_LISTEN.length === 1 ? 'شيخ واحد' : (DEEN_LISTEN.length ? DEEN_LISTEN.length + ' شيوخ' : ''))+'</span></div>'+
+      listenList()+
+    '</section>'+
+    '<div class="foot-note">المنهج من كتاب الوزارة. اللينكات بتفتح بره التطبيق في المتصفح.</div>'+
+  '</div>';
+}
+function tafsirView(){
+  return '<div class="wrap">'+
+    '<div class="slead"><h2>تفسير ومعاني</h2><p>اختار مصدر، وهيفتح في المتصفح. الصفحة اللي تقراها في وردك تلاقيها بالسورة والآية.</p></div>'+
+    '<div class="dlist">'+DEEN_TAFSIR.map(tafsirLink).join('')+'</div>'+
+    '<div class="foot-note">مفيش تفسير مكتوب جوه التطبيق — كل حاجة بتفتح من مصدرها.</div>'+
+  '</div>';
+}
+
+/* علامة الدرس: بتتحفظ في نسخة التطبيق زي أي حاجة تانية */
+document.addEventListener('click', function(e){
+  var el = e.target.closest('[data-act="dtick"]');
+  if(!el) return;
+  var k = el.getAttribute('data-k');
+  var st = deenState(), was = !!st.done[k];
+  if(was) delete st.done[k]; else st.done[k] = 1;
+  buzz(was ? 6 : 14); save();
+  var row = el.closest('.blk');
+  if(row){ row.classList.toggle('is-done', !was); row.classList.add('pop'); }
+  setTimeout(function(){ render(); }, 220);
+});
+
 /* ---------- 8) الراوتر ---------- */
 function renderMain(){
   var app = document.getElementById('app');
@@ -6652,6 +6840,8 @@ function renderMain(){
   else if(S.tab === 'adh') body = adhView();
   else if(S.tab === 'settings') body = settingsView();
   else if(S.tab === 'room'){ body = roomView(); }
+  else if(S.tab === 'deen') body = deenView();
+  else if(S.tab === 'tafsir') body = tafsirView();
   else body = todayView();
   app.innerHTML = header() + body + nav();
   tabIntoView();
