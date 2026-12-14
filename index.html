@@ -6549,7 +6549,10 @@ function weekView(){
 
 /* ---------- 3) جدول الأسبوع للطباعة ---------- */
 var printMode = false;
+var sheetBlank = false;   /* جدول فاضي: نفس الورقة من غير بيانات */
 var SHEET_MOTTO = 'مش محتاج تبقى عبقري، محتاج تكمّل.';
+var SHEET_NOTE = 'الجدول مبني على دروسك وموادك. الخانات الفاضية ليك تكتب فيها بقلمك.';
+var SHEET_NOTE_BLANK = 'الخانات فاضية ليك تكتب فيها بقلمك.';
 /* ترتيب أيام الجدول زي الصورة اللي بعتها معاذ: من الجمعة لـ السبت */
 var SHEET_WEEK = [5, 4, 3, 2, 1, 0, 6];
 var SHEET_DAYS = ['#0e7c66', '#2b6cb0', '#a8431c', '#7a3fa8', '#8a6d00', '#0f7b8a', '#a8325e'];
@@ -6565,7 +6568,7 @@ function sheetGridData(){
   var cols = SHEET_WEEK.map(function(dow, ci){
     return { dow:dow, d:dateOf[dow], ci:ci };
   });
-  cols.forEach(function(col){
+  if(!sheetBlank) cols.forEach(function(col){
     var d = col.d;
     lessonsFor(d).forEach(function(l){
       var s = subByName(l.name);
@@ -6601,7 +6604,8 @@ function sheetGridData(){
     if(it.min + 30 > hi) hi = it.min + 30;
   });
   var h0, h1;
-  if(!any){ h0 = 7; h1 = 15; }
+  if(sheetBlank){ h0 = 7; h1 = 23; }        /* الجدول الفاضي: من 7:00 ص لـ 10:00 م */
+  else if(!any){ h0 = 7; h1 = 15; }
   else {
     h0 = Math.max(0, Math.floor(lo / 60) - 1);
     h1 = Math.min(24, Math.ceil(hi / 60) + 1);
@@ -6642,7 +6646,8 @@ function sheetProgress(){
 function sheetQuranRem(){ return quranBlock(todayYmd()); }
 /* ارتفاع صف الشبكة في الطباعة: بنقسّم الورقة على عدد الساعات */
 function sheetRowPx(rows){
-  return Math.max(22, Math.floor((733 - 275) / Math.max(1, rows)));
+  var fixed = sheetBlank ? 235 : 275;   /* الفاضي من غير شريط تقدّم، فالصفوف أطول */
+  return Math.max(22, Math.floor((733 - fixed) / Math.max(1, rows)));
 }
 function printView(){
   var days = weekDays(), t = todayYmd(), pg = sheetProgress(), G = sheetGridData();
@@ -6672,6 +6677,10 @@ function printView(){
     '<div class="ptoolbar" style="margin-top:6px">'+
       '<button class="btn btn-ghost" style="flex:1;min-height:38px;font-size:12.5px" data-act="savepng">نزّل صورة PNG</button>'+
     '</div>'+
+    '<div class="ptoolbar" style="margin-top:6px">'+
+      '<button class="btn '+(sheetBlank?'btn-ghost':'btn-primary')+'" style="flex:1;min-height:38px;font-size:12.5px" data-act="sheetmode" data-mode="week">جدولي</button>'+
+      '<button class="btn '+(sheetBlank?'btn-primary':'btn-ghost')+'" style="flex:1;min-height:38px;font-size:12.5px" data-act="sheetmode" data-mode="blank">جدول فاضي</button>'+
+    '</div>'+
     '<div class="sheet">'+
       '<div class="sh-band">'+
         '<div class="sh-brand"><span class="sh-logo">خطة</span><span class="sh-tag">يومك مبني على صلاتك ونومك</span></div>'+
@@ -6685,17 +6694,18 @@ function printView(){
         '<div class="sh-hero-m">'+esc(SHEET_MOTTO)+'</div>'+
       '</div>'+
       '<div class="sh-goal"><b>هدفي الأسبوع ده:</b><i></i></div>'+
+      (sheetBlank ? '' :
       '<div class="sh-prog">'+
         '<div class="sh-prog-top">'+
           '<div class="sh-prog-l"><b>تقدّم الأسبوع</b><span>'+ar(String(pg.done))+' من '+ar(String(pg.total))+' خلصت</span></div>'+
           '<div class="sh-pct"><span>'+ar(String(pg.pct))+'</span><span class="pc">%</span></div>'+
         '</div>'+
         '<div class="sh-bar"><i style="width:'+pg.pct+'%"></i></div>'+
-      '</div>'+
+      '</div>')+
       '<div class="gridwrap"><table class="grid" style="--rh:'+sheetRowPx(G.hours.length)+'px"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'+
       '<div class="sh-foot">'+
         (q ? '<div class="sh-rem"><span class="dot"></span><span>ورد القرآن كل يوم: '+ar(String(+q.pages || 1))+' صفحة <span class="sub">· الساعة '+clock(q.start)+'</span></span></div>' : '')+
-        '<div class="sh-foot-note">الجدول مبني على دروسك وموادك. الخانات الفاضية ليك تكتب فيها بقلمك.</div>'+
+        '<div class="sh-foot-note">'+esc(sheetBlank ? SHEET_NOTE_BLANK : SHEET_NOTE)+'</div>'+
       '</div>'+
     '</div>';
 }
@@ -6739,7 +6749,7 @@ function sheetLayout(g, k, availH){
   var G = sheetGridData();
   function F(n){ return Math.round(n * k); }
 
-  var bandH = F(112), heroH = F(62), goalH = F(34), progH = F(58);
+  var bandH = F(112), heroH = F(62), goalH = F(34), progH = sheetBlank ? 0 : F(58);
   var top = bandH + heroH + goalH + progH;
 
   var hourW = F(96), dayW = (W - hourW) / 7;
@@ -6748,7 +6758,7 @@ function sheetLayout(g, k, availH){
 
   g.font = '400 ' + F(16) + 'px ' + SHEET_FONT;
   var foot = sheetFootPlain();
-  var noteLines = sheetWrap(g, 'الجدول مبني على دروسك وموادك. الخانات الفاضية ليك تكتب فيها بقلمك.', W - F(40));
+  var noteLines = sheetWrap(g, sheetBlank ? SHEET_NOTE_BLANK : SHEET_NOTE, W - F(40));
   var footGap = F(14), remH = foot ? F(28) : 0;
   var footH = footGap + remH + noteLines.length * F(22) + F(6);
 
@@ -6811,6 +6821,7 @@ function sheetDraw(g, L){
   g.fillStyle = '#c6d1cb'; g.fillRect(F(18), gy + F(3), W - F(36) - glW - F(14), F(2));
 
   /* ---------- شريط التقدم ---------- */
+  if(!sheetBlank){
   var py = L.top - L.progH;
   g.fillStyle = '#f4f9f7'; g.fillRect(0, py, W, L.progH);
   g.fillStyle = '#0a5c4c'; g.font = '800 ' + F(15) + 'px ' + SHEET_FONT;
@@ -6829,6 +6840,7 @@ function sheetDraw(g, L){
   g.fillStyle = '#dbe7e1'; sheetRound(g, F(18), barY, barW, barH, barH / 2); g.fill();
   var fw = Math.round(barW * L.pg.pct / 100);
   if(fw > 0){ g.fillStyle = '#0e7c66'; sheetRound(g, W - F(18) - fw, barY, fw, barH, barH / 2); g.fill(); }
+  }
 
   /* ---------- الشبكة ---------- */
   var top = L.top, headH = L.headH, rowH = L.rowH, hourW = L.hourW, dayW = L.dayW;
@@ -7828,6 +7840,7 @@ document.addEventListener('click', function(e){
   if(act === 'doprint'){ try{ window.print(); }catch(err){} return; }
   if(act === 'savepdf'){ sheetDownload('pdf'); return; }
   if(act === 'savepng'){ sheetDownload('png'); return; }
+  if(act === 'sheetmode'){ sheetBlank = el.getAttribute('data-mode') === 'blank'; render(); window.scrollTo(0,0); return; }
   if(act === 'eoddefer'){
     var k = el.getAttribute('data-key');
     var t = tasksList().filter(function(x){ return x.id === k; })[0];
