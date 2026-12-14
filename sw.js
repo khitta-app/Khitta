@@ -197,6 +197,10 @@ function streamIntoCache(e, cache, key, res){
     'Content-Type': res.headers.get('content-type') || 'audio/mpeg',
     'Accept-Ranges': 'bytes'
   };
+  /* v2: بنمرّر الطول الحقيقي للملف وهو لسه بيتنزّل. من غيره المتصفح مايعرفش
+     مدة التلاوة، والشريط بيفضل مقفول أو بيقدر يقدّم في المحمّل بس. */
+  var totalLen = res.headers.get('content-length');
+  if(totalLen) headers['Content-Length'] = totalLen;
   var parts = null;
   try{ parts = res.body.tee(); }catch(err){ parts = null; }
 

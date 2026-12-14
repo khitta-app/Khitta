@@ -1070,6 +1070,10 @@ html,body{touch-action:pan-x pan-y}
 .qa-dock-in{pointer-events:auto;max-width:484px;margin:auto;padding:6px 9px;background:var(--surface);
   border:1px solid var(--line);border-radius:15px;box-shadow:0 3px 18px rgba(0,0,0,.14)}
 .qa-dock .qa-title{min-height:44px;padding-inline:4px}
+.qa-dock-in{flex-wrap:wrap;row-gap:0}
+.qa-dock .qa-seekrow{flex:1 0 100%;gap:7px}
+.qa-dock .qa-seekrow input{height:30px}
+.qa-dock .qa-time{min-width:32px;font-size:10.5px}
 .qread > .qlisten{margin:2px 0 10px}
 .qt-tools{margin:12px 0 10px;padding:4px 10px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
 .qt-toggle{display:flex;gap:9px;align-items:center;min-height:44px;width:100%;font-size:13px;font-weight:800;text-align:right}
@@ -1209,6 +1213,11 @@ html,body{touch-action:pan-x pan-y}
       <button type="button" class="qa-action" data-qa="toggle" aria-label="تشغيل"></button>
       <button type="button" class="qa-title" data-qa="jump"><span data-qa-name></span><span data-qa-state class="qa-sub"></span></button>
       <span class="qa-problem" data-qa-error role="status" hidden></span>
+      <div class="qa-seekrow" hidden>
+        <span class="qa-time" data-qa-now>0:00</span>
+        <input type="range" class="qa-seek" min="0" max="0" step="any" value="0" aria-label="مكانك في التلاوة" disabled>
+        <span class="qa-time" data-qa-total>--:--</span>
+      </div>
     </div>
   </aside>
 </div>
@@ -3874,18 +3883,33 @@ document.addEventListener('click', function(e){
 /* ---------- أوفلاين: العامل المساعد (sw.js) ----------
    التسجيل بيشيك على أي نسخة جديدة كل ما التطبيق يرجع للمقدمة، والـ sw.js نفسه
    مش بيتقرا من كاش المتصفح (updateViaCache:'none')، ولما نسخة جديدة تمسك
-   التحكم الصفحة بتعمل reload مرة واحدة عشان تشتغل على أحدث index.html. */
+   التحكم الصفحة بتعمل reload مرة واحدة عشان تشتغل على أحدث index.html.
+   v37: الـ reload ده عمره ما يحصل وتلاوة محمّلة أو شغالة — بيتأجل لحد ما تخلص،
+   عشان الرجوع للتطبيق ما يوقفش الصوت. */
 if('serviceWorker' in navigator && location.protocol !== 'file:'){
   (function(){
-    var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+    var hadController = !!navigator.serviceWorker.controller, reloaded = false, pending = false;
+    window.qSwFlushReload = function(){
+      if(!pending) return;
+      pending = false;
+      try{ location.reload(); }catch(e){}
+    };
+    function audioBusy(){
+      try{ return !!(window.qAudio && qAudio.el && qAudio.s); }catch(e){ return false; }
+    }
     navigator.serviceWorker.addEventListener('controllerchange', function(){
       if(reloaded) return;
       reloaded = true;
-      if(hadController){ try{ location.reload(); }catch(e){} }
+      if(!hadController) return;
+      if(audioBusy()){ pending = true; return; }
+      try{ location.reload(); }catch(e){}
     });
     window.addEventListener('load', function(){
       navigator.serviceWorker.register('sw.js', { scope:'./', updateViaCache:'none' }).then(function(reg){
-        function poke(){ if(document.visibilityState === 'visible'){ try{ reg.update(); }catch(e){} } }
+        function poke(){
+          if(document.visibilityState !== 'visible') return;
+          try{ reg.update(); }catch(e){}
+        }
         try{ reg.update(); }catch(e){}
         document.addEventListener('visibilitychange', poke);
         window.addEventListener('online', poke);
@@ -7457,8 +7481,14 @@ function qLoad(n, done){
     done(true);
   }).catch(function(){ end(); done(false); });
 }
-/* مشغّل واحد ثابت خارج #app، عشان تغيير الشاشة ما يفصلش التلاوة. */
-var qAudio = { el:null, s:null, i:-1, seq:0, err:false, busy:false, timer:null, observer:null };
+/* مشغّل واحد ثابت خارج #app، عشان تغيير الشاشة ما يفصلش التلاوة.
+   v37: الشريط بقى بيتسحب فعلاً وبيقدّم الصوت (وكمان وهو لسه بينزّل)، والتلاوة
+   بتبان بره التطبيق في إشعار الميديا وشاشة القفل (Media Session)، والرجوع
+   للتطبيق مش بيوقفها ولا بيرجّعها من الأول. */
+var qAudio = { el:null, s:null, i:-1, seq:0, err:false, busy:false, timer:null, observer:null,
+  dragging:false, dragEl:null, dragT:0, pending:null, userPaused:true, wasPlaying:false,
+  lastSave:0, posAt:0, resumeAfterMeta:false, seekTimer:null };
+var QA_STATE_KEY = 'khitta.audio.state.v1';
 var qPlayIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16l13-8z"/></svg>';
 var qPauseIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
 function qListen(s){
@@ -7482,33 +7512,50 @@ function qAudioPut(root, selector, value){
   var el = root.querySelector(selector);
   if(el && el.textContent !== value) el.textContent = value;
 }
+/* المدة: من العنصر نفسه لو معروفة، وإلا من المدى القابل للتقديم.
+   الفرق مهم: تلاوة لسه بتتنزّل ساعات مدتها مش معروفة، والشريط كان بيتقفل. */
+function qAudioDur(e){
+  e = e || qAudio.el;
+  if(!e) return 0;
+  if(isFinite(e.duration) && e.duration > 0) return e.duration;
+  try{
+    if(e.seekable && e.seekable.length){
+      var end = e.seekable.end(e.seekable.length - 1);
+      if(isFinite(end) && end > 0) return end;
+    }
+  }catch(err){}
+  return 0;
+}
 function qAudioPaint(){
   var a = qAudio, e = a.el;
   if(!a.s || !e) return;
   var name = a.s.listen[a.i].t, paused = e.paused || e.ended;
   var error = a.err ? 'التلاوة مش شغّالة دلوقتي.' : '';
-  var dur = isFinite(e.duration) && e.duration > 0 ? e.duration : 0;
+  var dur = qAudioDur(e);
+  var pos = a.dragging ? a.dragT : (e.currentTime || 0);
   var label = a.err ? 'جرب تاني' : (paused ? 'تشغيل' : 'إيقاف مؤقت');
   var icon = a.err ? label : paused ? qPlayIcon : qPauseIcon;
   document.querySelectorAll('.qa-panel:not([hidden]),.qa-dock').forEach(function(root){
     var toggle = root.querySelector('[data-qa="toggle"]');
-    if(!toggle.firstChild || toggle.getAttribute('aria-label') !== label){
+    if(toggle && (!toggle.firstChild || toggle.getAttribute('aria-label') !== label)){
       toggle.setAttribute('aria-label', label); toggle.innerHTML = icon;
     }
     var dock = root.classList.contains('qa-dock');
     qAudioPut(root, '[data-qa-name]', dock ? a.s.ar : name);
     qAudioPut(root, '[data-qa-state]', dock ? (a.err ? '' : name) : (a.busy ? 'بنحمّل التلاوة…' : a.s.ar));
-    qAudioPut(root, '[data-qa-error]', error);
-    root.querySelector('[data-qa-error]').hidden = !a.err;
-    if(dock) return;
-    root.querySelector('.qa-seekrow').hidden = a.err;
-    var seek = root.querySelector('input');
-    if(+seek.max !== dur) seek.max = dur;
-    seek.disabled = !dur;
-    if(!seek.matches(':active')) seek.value = dur ? e.currentTime : 0;
-    qAudioPut(root, '[data-qa-now]', qAudioTime(e.currentTime));
+    var errEl = root.querySelector('[data-qa-error]');
+    if(errEl){ qAudioPut(root, '[data-qa-error]', error); errEl.hidden = !a.err; }
+    var row = root.querySelector('.qa-seekrow');
+    if(row) row.hidden = !!a.err;
+    var seek = root.querySelector('input.qa-seek');
+    if(!seek) return;
+    if(dur > 0 && +seek.max !== dur) seek.max = dur;
+    seek.disabled = !(dur > 0);
+    /* اللي بيتسحب بالإيد مش بنلمسه، والتاني بيتحرك مع الصوت */
+    if(!a.dragging || seek !== a.dragEl) seek.value = dur > 0 ? Math.min(pos, dur) : 0;
+    qAudioPut(root, '[data-qa-now]', qAudioTime(pos));
     qAudioPut(root, '[data-qa-total]', qAudioTime(dur || NaN));
-    seek.setAttribute('aria-valuetext', qAudioTime(e.currentTime)+' من '+qAudioTime(dur || NaN));
+    seek.setAttribute('aria-valuetext', qAudioTime(pos)+' من '+qAudioTime(dur || NaN));
   });
 }
 function qAudioMount(){
@@ -7524,7 +7571,7 @@ function qAudioMount(){
     el.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
   if(a.observer) a.observer.disconnect();
-  dock.hidden = false;
+  if(dock) dock.hidden = false;
   if(panel && typeof IntersectionObserver === 'function'){
     var observer = new IntersectionObserver(function(entries){
       if(a.observer === observer) dock.hidden = entries[0].intersectionRatio > 0.8;
@@ -7538,45 +7585,197 @@ function qAudioReady(){
   clearTimeout(qAudio.timer); qAudio.timer = null; qAudio.busy = false;
 }
 function qAudioFail(){
-  qAudioReady(); qAudio.err = true; qAudio.el.pause(); qAudioPaint();
+  var a = qAudio;
+  qAudioReady(); a.err = true; a.userPaused = true;
+  try{ if(a.el) a.el.pause(); }catch(err){}
+  qAudioPaint(); qMediaSync();
 }
 function qAudioWait(){
   qAudio.busy = true;
   if(!qAudio.timer) qAudio.timer = setTimeout(qAudioFail, 20000);
   qAudioPaint();
 }
-function qAudioPlay(){
+/* soft: محاولة تشغيل بهدوء (رجوع للتطبيق أو استكمال بعد reload) — من غير ما
+   نعلن خطأ لو المتصفح رفض التشغيل من غير لمسة من المستخدم */
+function qAudioPlay(soft){
   var a = qAudio, seq = ++a.seq;
+  if(!a.el) return;
   a.err = false;
+  a.userPaused = false;
   qAudioWait();
-  try{
-    var next = a.el.play();
-    if(next && next.catch) next.catch(function(){ if(seq === a.seq) qAudioFail(); });
-  }catch(err){ if(seq === a.seq) qAudioFail(); }
-  qAudioPaint();
+  var next = null;
+  try{ next = a.el.play(); }catch(err){ next = null; if(!soft) qAudioFail(); }
+  if(next && next.catch) next.catch(function(){
+    if(seq !== a.seq) return;
+    if(soft){ qAudioReady(); a.userPaused = true; qAudioPaint(); qMediaSync(); }
+    else qAudioFail();
+  });
+  qAudioPaint(); qMediaSync();
 }
-function qAudioStart(s,i){
+function qAudioPause(){
+  var a = qAudio;
+  if(!a.el) return;
+  a.userPaused = true;
+  a.seq++;
+  try{ a.el.pause(); }catch(err){}
+  qAudioReady();
+  qAudioPaint(); qMediaSync(); qAudioSave(true);
+}
+/* التقديم: بنشيل الطلب ونستناه لحد ما يبقى فيه ميتاداتا، عشان السحب على تلاوة
+   لسه بتتنزّل ما يضيعش. */
+function qAudioApplySeek(t){
+  var a = qAudio, e = a.el;
+  if(!e) return;
+  var target = +t;
+  if(!isFinite(target) || target < 0) return;
+  var dur = qAudioDur(e);
+  if(dur > 0) target = Math.min(target, Math.max(0, dur - 0.25));
+  a.pending = target;
+  if(e.readyState === 0){ qAudioPaint(); return; }
+  try{ e.currentTime = target; a.pending = null; }catch(err){}
+  qAudioPaint(); qMediaPos(true);
+}
+function qAudioFlushPending(){
+  var a = qAudio, e = a.el;
+  if(!e || a.pending == null) return;
+  try{ e.currentTime = a.pending; a.pending = null; }catch(err){}
+}
+/* مكانك بيتحفظ كل شوية، عشان لو الصفحة اتقفلت أو المتصفح رماها من الذاكرة
+   وانت راجع، ترجع من نفس المكان بدل الأول. */
+function qAudioSave(force){
+  var a = qAudio, e = a.el;
+  if(!a.s || !e) return;
+  var now = Date.now();
+  if(!force && now - (a.lastSave || 0) < 3000) return;
+  a.lastSave = now;
+  try{
+    localStorage.setItem(QA_STATE_KEY, JSON.stringify({
+      n: a.s.n, i: a.i, t: e.currentTime || 0, p: !e.paused && !e.ended, at: now
+    }));
+  }catch(err){}
+}
+function qAudioRestore(){
+  var a = qAudio;
+  if(a.el) return;
+  var raw = null;
+  try{ raw = localStorage.getItem(QA_STATE_KEY); }catch(err){ return; }
+  if(!raw) return;
+  var d = null;
+  try{ d = JSON.parse(raw); }catch(err){ return; }
+  if(!d || typeof d.n !== 'number' || typeof d.i !== 'number') return;
+  if(!d.p || !d.at || (Date.now() - d.at) > 7200000) return;   /* ساعتين بس */
+  var s = deenSurah(d.n);
+  if(!s || !s.listen[d.i]) return;
+  a.resumeAfterMeta = true;
+  /* soft: لو المتصفح رفض يشغّل لوحده (مفيش لمسة من المستخدم)، بنسيبها واقفة
+     على نفس المكان من غير رسالة خطأ — دوسة واحدة وبتكمل */
+  qAudioStart(s, d.i, { restore:{ t: +d.t || 0, play:true }, soft:true });
+}
+/* ---------- التحكم بره التطبيق: إشعار الميديا وشاشة القفل ---------- */
+function qMediaSync(){
+  if(!('mediaSession' in navigator)) return;
+  var a = qAudio, ms = navigator.mediaSession;
+  try{
+    if(!a.s || !a.el){
+      try{ ms.metadata = null; }catch(err){}
+      try{ ms.playbackState = 'none'; }catch(err){}
+      return;
+    }
+    if(typeof MediaMetadata === 'function'){
+      ms.metadata = new MediaMetadata({
+        title: a.s.ar,
+        artist: a.s.listen[a.i].t,
+        album: 'خطة',
+        artwork: [
+          { src:'./icon-192.png', sizes:'192x192', type:'image/png' },
+          { src:'./icon-512.png', sizes:'512x512', type:'image/png' }
+        ]
+      });
+    }
+    var set = function(act, fn){ try{ ms.setActionHandler(act, fn); }catch(err){} };
+    set('play', function(){ qAudioPlay(); });
+    set('pause', function(){ qAudioPause(); });
+    set('stop', function(){ qAudioPause(); try{ a.el.currentTime = 0; }catch(err){} qAudioSave(true); });
+    set('seekto', function(d){
+      if(!d || typeof d.seekTime !== 'number') return;
+      if(d.fastSeek && a.el && typeof a.el.fastSeek === 'function'){
+        try{ a.el.fastSeek(d.seekTime); qAudioPaint(); qMediaPos(true); return; }catch(err){}
+      }
+      qAudioApplySeek(d.seekTime);
+    });
+    set('seekbackward', function(d){ qAudioApplySeek(Math.max(0, (a.el.currentTime || 0) - ((d && d.seekOffset) || 10))); });
+    set('seekforward', function(d){ qAudioApplySeek((a.el.currentTime || 0) + ((d && d.seekOffset) || 10)); });
+    try{ ms.playbackState = (!a.el.paused && !a.el.ended) ? 'playing' : 'paused'; }catch(err){}
+  }catch(err){}
+  qMediaPos(true);
+}
+function qMediaPos(force){
+  if(!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
+  var a = qAudio, e = a.el;
+  if(!e) return;
+  var now = Date.now();
+  if(!force && now - (a.posAt || 0) < 900) return;
+  a.posAt = now;
+  var dur = qAudioDur(e);
+  try{
+    if(dur > 0 && isFinite(e.currentTime) && e.currentTime >= 0){
+      navigator.mediaSession.setPositionState({
+        duration: dur,
+        playbackRate: e.playbackRate || 1,
+        position: Math.min(e.currentTime, dur)
+      });
+    }
+  }catch(err){}
+}
+function qAudioBind(el){
+  el.addEventListener('loadedmetadata', function(){
+    qAudioFlushPending();
+    qAudioPaint(); qMediaSync();
+    if(qAudio.resumeAfterMeta){ qAudio.resumeAfterMeta = false; qAudioPlay(true); }
+  });
+  el.addEventListener('durationchange', function(){ qAudioFlushPending(); qAudioPaint(); qMediaPos(true); });
+  el.addEventListener('progress', function(){ qAudioFlushPending(); qAudioPaint(); });
+  el.addEventListener('canplay', function(){ qAudioFlushPending(); qAudioReady(); qAudioPaint(); });
+  el.addEventListener('timeupdate', function(){ qAudioPaint(); qMediaPos(false); qAudioSave(false); });
+  el.addEventListener('seeking', function(){ qAudioPaint(); });
+  el.addEventListener('seeked', function(){ qAudioPaint(); qMediaPos(true); qAudioSave(true); });
+  el.addEventListener('playing', function(){ qAudioReady(); qAudio.userPaused = false; qAudioPaint(); qMediaSync(); });
+  el.addEventListener('pause', function(){ qAudioReady(); qAudioPaint(); qMediaSync(); qAudioSave(true); });
+  el.addEventListener('ended', function(){
+    qAudioReady(); qAudio.wasPlaying = false;
+    qAudioPaint(); qMediaSync(); qAudioSave(true);
+    if(typeof window.qSwFlushReload === 'function') window.qSwFlushReload();
+  });
+  el.addEventListener('waiting', function(){ if(!qAudio.err && !el.paused) qAudioWait(); });
+  el.addEventListener('error', function(){ if(el.error) qAudioFail(); });
+}
+function qAudioStart(s,i,opt){
   var a = qAudio;
   if(!s || !s.listen[i]) return;
+  opt = opt || {};
   if(!a.el){
     a.el = document.createElement('audio');
     a.el.preload = 'none'; a.el.hidden = true;
+    a.el.setAttribute('playsinline','');
     document.getElementById('qaRoot').appendChild(a.el);
-    ['loadedmetadata','durationchange','timeupdate','seeked'].forEach(function(ev){ a.el.addEventListener(ev,qAudioPaint); });
-    ['playing','pause','ended'].forEach(function(ev){ a.el.addEventListener(ev,function(){
-      if(ev === 'playing' ? !a.el.paused : (a.el.paused || a.el.ended)) qAudioReady();
-      qAudioPaint();
-    }); });
-    a.el.addEventListener('waiting',function(){ if(!a.err && !a.el.paused) qAudioWait(); });
-    a.el.addEventListener('error',function(){ if(a.el.error) qAudioFail(); });
+    qAudioBind(a.el);
   }
-  if(a.s !== s || a.i !== i || a.err){
+  var same = (a.s === s && a.i === i && !a.err);
+  if(!same){
     a.seq++; qAudioReady();
-    a.el.pause(); a.s = s; a.i = i;
+    try{ a.el.pause(); }catch(err){}
+    a.s = s; a.i = i; a.pending = null; a.dragging = false; a.dragEl = null; a.dragT = 0;
     a.el.src = s.listen[i].u;
-    a.el.load();
-  }else if(!a.el.paused && !a.el.ended) return;
-  qAudioMount(); qAudioPlay();
+    try{ a.el.load(); }catch(err){}
+  }
+  if(opt.restore){
+    a.pending = Math.max(0, +opt.restore.t || 0);
+    a.dragT = a.pending; a.dragging = false;
+  }
+  qAudioMount(); qMediaSync();
+  if(opt.restore && !opt.restore.play){ a.userPaused = true; qAudioPaint(); return; }
+  if(same && !opt.restore && !a.el.paused && !a.el.ended) return;
+  qAudioPlay(!!opt.soft);
 }
 document.addEventListener('click',function(e){
   var b = e.target.closest('[data-qa]');
@@ -7587,18 +7786,70 @@ document.addEventListener('click',function(e){
   if(k === 'toggle'){
     if(a.err) qAudioStart(a.s,a.i);
     else if(a.el.paused || a.el.ended) qAudioPlay();
-    else { a.seq++; a.el.pause(); qAudioReady(); qAudioPaint(); }
+    else qAudioPause();
   }else if(k === 'jump'){
     if(!document.querySelector('.qread [data-qa-panel="'+a.s.n+'"]')) qReadOpen(a.s.n,true);
     else document.querySelector('.qread .qlisten').scrollIntoView({block:'center'});
   }
 });
+/* ---------- السحب على الشريط ---------- */
+function qSeekEl(el){ return !!(el && el.classList && el.classList.contains('qa-seek')); }
+document.addEventListener('pointerdown', function(e){
+  var el = e.target;
+  if(!qSeekEl(el) || el.disabled) return;
+  var a = qAudio;
+  a.dragging = true; a.dragEl = el; a.dragT = +el.value;
+  try{ el.setPointerCapture(e.pointerId); }catch(err){}
+}, true);
+document.addEventListener('pointerup', function(e){
+  var a = qAudio;
+  if(!a.dragging) return;
+  var el = e.target;
+  if(qSeekEl(el)) a.dragT = +el.value;
+  a.dragging = false; a.dragEl = null;
+  clearTimeout(a.seekTimer); a.seekTimer = null;
+  qAudioApplySeek(a.dragT);
+}, true);
+document.addEventListener('pointercancel', function(){
+  var a = qAudio;
+  if(!a.dragging) return;
+  a.dragging = false; a.dragEl = null;
+  qAudioPaint();
+}, true);
 document.addEventListener('input',function(e){
-  var el = e.target, a = qAudio.el;
-  if(el.classList.contains('qa-seek') && a && !el.disabled){
-    try{ a.currentTime = +el.value; qAudioPaint(); }catch(err){}
-  }
+  var el = e.target;
+  if(!qSeekEl(el) || el.disabled) return;
+  var a = qAudio;
+  if(!a.el) return;
+  a.dragging = true; a.dragEl = el; a.dragT = +el.value;
+  qAudioPaint();
+  /* بنقدّم الصوت وانت لسه بتسحب، بس مش مع كل بكسل */
+  clearTimeout(a.seekTimer);
+  a.seekTimer = setTimeout(function(){ if(a.dragging) qAudioApplySeek(a.dragT); }, 140);
 });
+document.addEventListener('change',function(e){
+  var el = e.target;
+  if(!qSeekEl(el) || el.disabled) return;
+  var a = qAudio;
+  a.dragging = false; a.dragEl = null; a.dragT = +el.value;
+  clearTimeout(a.seekTimer); a.seekTimer = null;
+  qAudioApplySeek(a.dragT);
+});
+/* ---------- الرجوع للتطبيق ---------- */
+document.addEventListener('visibilitychange', function(){
+  var a = qAudio;
+  if(!a.el) return;
+  if(document.hidden){
+    a.wasPlaying = !a.el.paused && !a.el.ended;
+    qAudioSave(true);
+    return;
+  }
+  qAudioPaint(); qMediaSync(); qMediaPos(true);
+  /* لو المتصفح وقفها وحدها وانت بره، بنكمّل من نفس المكان */
+  if(a.wasPlaying && a.el.paused && !a.el.ended && !a.userPaused && !a.err) qAudioPlay(true);
+  a.wasPlaying = false;
+});
+window.addEventListener('pagehide', function(){ qAudioSave(true); });
 /* تفسير الميسر: بنعرض نفس نص المصدر من غير تعديل، بعد التأكد من اكتماله. */
 var QTAF_EDITION = 'ar.muyassar', QTAF_KEY = 'khitta.tafsir.muyassar.v1.', qTafMem = {}, qTafPending = {};
 function qTafValid(n, arr){
@@ -9828,6 +10079,7 @@ if(S.account && S.account.id && !S.vault[S.account.id]){ S.vault[S.account.id] =
 sbRecoveryCheck();
 catchInit();
 render();
+qAudioRestore();
 if(S.account) sbProvision(S.account.id);
 khPushBoot();
 rmBoot();
