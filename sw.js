@@ -10,8 +10,8 @@
    لازم تغيّر رقم SHELL_CACHE. غيّره بس لو عدّلت منطق الـ sw.js نفسه.
    كل المسارات نسبية (./) عشان يشتغل تحت /Khitta/ على GitHub Pages. */
 
-var SHELL_CACHE = 'khitta-shell-v1';
-var AUDIO_CACHE = 'khitta-audio-v1';
+var SHELL_CACHE = 'khitta-shell-v2';
+var AUDIO_CACHE = 'khitta-audio-v2';
 
 var SHELL = [
   './index.html',
@@ -210,6 +210,9 @@ function streamIntoCache(e, cache, key, res){
     return res;
   }
 
+  /* v2: الرد اللي بيروح للمشغّل من غير Content-Length. الهيدر ده صح على النسخة
+     المحفوظة لأنها الملف كامل، لكن على ستريم لسه بيتنزّل بيكسر التشغيل في كروم. */
+  var liveHeaders = { 'Content-Type': headers['Content-Type'], 'Accept-Ranges': 'bytes' };
   var forCache = new Response(parts[1], { status: 200, statusText: 'OK', headers: headers });
   e.waitUntil(cache.put(key, forCache).then(function(){ return trimAudio(cache); }).catch(function(){
     /* متصفح مش بيعرف يخزّن body جاي من stream: بننزّلها تاني ونخزّنها كاملة */
@@ -221,7 +224,7 @@ function streamIntoCache(e, cache, key, res){
           .then(function(){ return trimAudio(cache); });
       }).catch(function(){ return null; });
   }));
-  return new Response(parts[0], { status: 200, statusText: 'OK', headers: headers });
+  return new Response(parts[0], { status: 200, statusText: 'OK', headers: liveHeaders });
 }
 
 function sliceCached(hit, range){
