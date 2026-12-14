@@ -1291,6 +1291,7 @@ table.grid tr.mtrow .ev{font-size:9px}
    v25 — بنر رجب: تنبيه مرة واحدة فوق الصفحة، بيتقفل بالإكس (نص الآية من api.alquran.cloud)
    v26 — رأس الصفحة: التقويم الميلادي والهجري، وبنر رجب بيتجدد كل فتحة، وموعظة صوتية جوه البنر
    v27 — ورقة الأسبوع بقت بوستر للطباعة: رأس ملوّن وشريط تقدم، والورد تنبيه واحد في الآخر، وسطر التاريخ بيظهر أول فتحة في اليوم
+   v28 — تسجيل الفتح بقى مضمون: بيحاول كل فتحة، وبيرجع يحاول لو الشبكة وقعت، والأرقام ما بتتعدّش مرتين
    ===================================================================== */
 
 var KEY = 'khitta.v2';
@@ -1477,7 +1478,10 @@ var sbStatus = { state:'idle', err:'', at:0 };
 var ownerUI = { open:false, busy:false, err:'', data:null, pass:'', pending:'', accountId:'' };
 var ownerUsers = { state:'idle', err:'', users:[], activityToday:'' };   /* idle | loading | ok | error */
 var ownerUsersRun = 0;
-var sbSeenAttempted = false;
+var sbSeenDone = {};        /* الحسابات اللي اتسجل فتحها في الفتحة دي */
+var sbSeenDay = '';         /* اليوم اللي اتسجل فيه آخر فتح */
+var sbSeenInFlight = {};
+var SB_SEEN_Q = 'khitta.seen.q';   /* فتحات لسه ما وصلتش للسيرفر — بتتعاد أول فتحة جاية */
 
 function sbTokens(accId){
   try{ var raw = localStorage.getItem(SB_STORE + accId); return raw ? JSON.parse(raw) : null; }
@@ -1575,15 +1579,80 @@ function sbWriteProfile(accId, tok){
     body:{ user_id: tok.uid, name: name, track: track, subjects: subs }
   }).then(function(){ sbMarkWrote(accId, track, name, subs); return true; });
 }
-/* مرة واحدة في الفتحة دي، ومن غير ما نستنى نتيجة التحديث. */
-function sbStampLastSeen(accId, tok){
-  if(sbSeenAttempted || !navigator.onLine || !tok.uid || !S.account || S.account.id !== accId) return;
-  sbSeenAttempted = true;
+/* ---------- تسجيل الفتح (v28): محاولة، وإعادة محاولة، وطابور محلي ----------
+   اللي كان بيحصل: محاولة واحدة في الفتحة، القفل بيتقفل قبل ما الطلب يرجع،
+   وأي غلط بيتبلع في صمت. فأي فتحة تفشل (نت وقع، توكن لسه بيتهيّأ، مهلة ٥ ثواني)
+   كانت بتضيع للأبد. دلوقتي: بنقفل بعد النجاح بس، بنعيد المحاولة مرة، ولو فشلت
+   بنسيبها في طابور على التليفون وبنحاول تاني مع أول لمسة أو أول فتحة جاية. */
+function sbSeenQueue(){
   try{
-    sbFetch('/rest/v1/rpc/khitta_stamp_last_seen', {
-      method:'POST', headers:{ 'Authorization':'Bearer ' + tok.at }, body:{}, ms:5000
-    }).catch(function(){});
+    var raw = localStorage.getItem(SB_SEEN_Q);
+    var a = raw ? JSON.parse(raw) : [];
+    if(!Array.isArray(a)) return [];
+    return a.filter(function(x){ return typeof x === 'string' && x; });
+  }catch(e){ return []; }
+}
+function sbSeenQueueSet(a){
+  try{
+    if(a && a.length) localStorage.setItem(SB_SEEN_Q, JSON.stringify(a.slice(-20)));
+    else localStorage.removeItem(SB_SEEN_Q);
   }catch(e){}
+}
+function sbSeenQueueAdd(accId){
+  var a = sbSeenQueue();
+  if(a.indexOf(accId) < 0){ a.push(accId); sbSeenQueueSet(a); }
+}
+function sbSeenQueueDrop(accId){
+  var a = sbSeenQueue();
+  if(a.indexOf(accId) < 0) return;
+  sbSeenQueueSet(a.filter(function(x){ return x !== accId; }));
+}
+function sbSeenFresh(accId){
+  return !!(sbSeenDone[accId] && sbSeenDay === todayYmd());
+}
+function sbStampLastSeen(accId, tok, retried){
+  accId = accId || (S.account && S.account.id);
+  if(!accId) return Promise.resolve(false);
+  var acc = sbAcct(accId);
+  if(!acc || !acc.sb) return Promise.resolve(false);
+  if(sbSeenFresh(accId)) return Promise.resolve(true);
+  if(sbSeenInFlight[accId]) return sbSeenInFlight[accId];
+  var t = tok || sbTokens(accId);
+  if(!tok && navigator.onLine && t && t.rt && (!t.at || !t.uid || !t.exp || (t.exp - Date.now() < 90000))){
+    /* التوكن خلص أو قرب يخلص: بنسيب مسار التجهيز العادي يجدده وبعدها يسجل الفتح */
+    return sbProvision(accId).then(function(x){ return !!x; });
+  }
+  if(!navigator.onLine || !t || !t.at || !t.uid){
+    sbSeenQueueAdd(accId);          /* مش بنضيّع الفتحة — بنسيبها في الطابور */
+    return Promise.resolve(false);
+  }
+  var job = sbFetch('/rest/v1/rpc/khitta_stamp_last_seen', {
+    method:'POST', headers:{ 'Authorization':'Bearer ' + t.at }, body:{}, ms:6000
+  }).then(function(){
+    sbSeenDone[accId] = true; sbSeenDay = todayYmd();
+    sbSeenQueueDrop(accId);
+    return true;
+  }).catch(function(){
+    sbSeenQueueAdd(accId);
+    if(!retried){
+      setTimeout(function(){
+        if(sbSeenFresh(accId)) return;
+        sbStampLastSeen(accId, null, true);
+      }, 4000);
+    }
+    return false;
+  });
+  sbSeenInFlight[accId] = job;
+  job.then(function(){ if(sbSeenInFlight[accId] === job) delete sbSeenInFlight[accId]; },
+           function(){ if(sbSeenInFlight[accId] === job) delete sbSeenInFlight[accId]; });
+  return job;
+}
+/* بنحاول تاني مع أول لمسة، وأول ما التطبيق يرجع للشاشة (بعد ما يقفل شوية) */
+function sbSeenRetry(){
+  var id = S.account && S.account.id;
+  if(!id) return;
+  if(sbSeenFresh(id)) return;
+  sbStampLastSeen(id);
 }
 function sbProvision(accId){
   accId = accId || (S.account && S.account.id);
@@ -6102,8 +6171,10 @@ function ownerActivityBlock(){
   var opened = 0, notBack = 0, users = ownerUsers.users;
   users.forEach(function(u){
     var seen = ownerCairoDay(u.last_seen_at);
-    if(seen === today) opened++;
-    if(!seen || seen === ownerCairoDay(u.created_at)) notBack++;
+    var joined = ownerCairoDay(u.created_at) || String(u.at || '').slice(0,10);
+    if(seen === today){ opened++; return; }         /* فتح النهاردة — ما بيتحسبش «ما رجعش» كمان */
+    if(joined && joined >= today) return;           /* سجل النهاردة — «ما رجعش» مش بتتنطبق عليه */
+    if(!seen || seen === joined) notBack++;
   });
   return '<section class="ownactivity" aria-label="نشاط الحسابات">'+
     '<h3>نشاط الحسابات</h3><div class="ownactivity-grid">'+
@@ -10397,6 +10468,13 @@ catchInit();
 render();
 qAudioRestore();
 if(S.account) sbProvision(S.account.id);
+document.addEventListener('pointerdown', sbSeenRetry, true);
+document.addEventListener('touchstart', sbSeenRetry, true);
+document.addEventListener('keydown', sbSeenRetry, true);
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState !== 'visible') return;
+  sbSeenRetry();
+});
 khPushBoot();
 rmBoot();
 window.addEventListener('online', function(){ if(S.account) sbProvision(S.account.id); });
