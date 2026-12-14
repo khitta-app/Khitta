@@ -691,7 +691,7 @@ table.grid .ev.done{color:#8a938e;text-decoration:line-through}
   html{color-scheme:light}
   body{background:#fff}
   main{padding:0 !important;min-height:0 !important}
-  .ptoolbar,.toast,#focusRoot,.rb-head,.undobar{display:none !important}
+  .ptoolbar,.toast,#focusRoot,.rb-head,.undobar,.askovl{display:none !important}
   .sheet{box-shadow:none;border-radius:0;margin:0;max-width:none;overflow:visible}
   .sh-band{padding:6px 10px 5px}
   .sh-logo{font-size:21px}
@@ -1053,6 +1053,17 @@ html,body{touch-action:pan-x pan-y}
   stroke-linecap:round;stroke-linejoin:round}
 .mact:active{opacity:1;color:var(--accent);background:var(--accent-soft)}
 .mact.del:active{color:var(--warn);background:var(--warn-soft)}
+/* ---------- v22: البلوك ما يتداخلش، والسؤال بيظهر جوه التطبيق ---------- */
+.askovl{position:fixed;inset:0;z-index:95;display:none;align-items:flex-end;justify-content:center;
+  background:rgba(10,14,12,.44);padding:14px 14px calc(16px + env(safe-area-inset-bottom))}
+.askovl.on{display:flex}
+.askcard{width:100%;max-width:480px;background:var(--surface);border:1px solid var(--line);
+  border-radius:18px;padding:16px 15px 14px;box-shadow:0 14px 44px rgba(0,0,0,.24)}
+.ask-h{font-size:15.5px;font-weight:800}
+.ask-b{font-size:13px;line-height:1.9;color:var(--ink-2);margin-top:8px}
+.ask-b b{color:var(--ink);font-weight:800}
+.ask-o{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.ask-o .btn{min-height:46px;font-size:14px}
 /* ============ v23: التلاوة والتفسير جوه التطبيق ============ */
 .qa-panel[hidden],.qa-dock[hidden],.qa-problem[hidden],.qa-seekrow[hidden],.qt-note[hidden]{display:none}
 .qa-panel{flex:1 0 100%;min-width:0;background:var(--surface);border:1px solid var(--line);
@@ -1227,6 +1238,7 @@ html,body{touch-action:pan-x pan-y}
 <div id="focusRoot"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="undobar" id="undoBar" role="status" aria-live="polite"></div>
+<div class="askovl" id="askOvl" role="dialog" aria-modal="true"></div>
 <script>
 'use strict';
 /* =====================================================================
@@ -2212,6 +2224,7 @@ function setNote(text){
 /* نقل مادة لبكرة لو مفيش وقت النهاردة */
 function bumpTomorrow(subId){
   var t = addDays(todayYmd(), 1);
+  if(ownedDay(t)) return false;   /* v22: بكرة بيده — مش بننقل عليه حاجة */
   var blocks = (S.plan.blocks[t] || []).slice();
   if(!blocks.length) return false;
   if(blocks.some(function(b){ return b.sub === subId; })) return true;
@@ -2235,6 +2248,14 @@ function skipBlock(key){
   var b = null;
   for(var i=0;i<list.length;i++){ if(list[i].id === key) b = list[i]; }
   if(!b) return;
+  if(ownedDay(t)){
+    /* v22: يومه هو — بنشيل بس، مفيش إعادة توزيع ولا نقل لبكرة */
+    S.plan.blocks[t] = list.filter(function(x){ return x.id !== key; });
+    delete S.done[key];
+    buzz(12); save(); render(); backToPlace();
+    toast('شيلت البلوك من يومك');
+    return;
+  }
   var sub = byId(b.sub);
   S.plan.blocks[t] = list.filter(function(x){ return x.id !== key; });
   var fresh = replanToday(true);
@@ -2995,6 +3016,12 @@ function endGroupSession(){
     setNote('خلصتوا البلوك مع بعض. الشلة كمّلت، وإنت كمان.');
     return;
   }
+  if(ownedDay(t)){
+    /* v22: يومه هو — مفيش بلوك بينزل فيه من عندنا، حتى بلوك جلسة الشلة */
+    S.room.session = null;
+    setNote('خلصتوا البلوك مع بعض. الشلة كمّلت، وإنت كمان.');
+    return;
+  }
   if(!S.plan.blocks[t]) S.plan.blocks[t] = [];
   S.plan.blocks[t].push(block);
   S.plan.blocks[t].sort(function(a,b){ return a.start - b.start; });
@@ -3307,11 +3334,15 @@ function emergView(){
       '<div class="card"><div class="pick">'+ hrChips +'</div></div>'+
     '</section>'+
     '<button class="btn btn-primary btn-block" style="margin-top:6px" data-act="emergbuild">اعمل خطة الطوارئ</button>'+
-    '<div class="foot-note">هيبدل بلوكات النهاردة كلها ببلوكات قصيرة على الأهم، ويسيب وقت الصلاة زي ما هو.</div>'+
+    '<div class="foot-note">'+(ownedDay(todayYmd())
+      ? 'اليوم ده بيدك — خطة الطوارئ مش هتلمسه. حط بلوكاتك إنت، أو جرّبها يوم تاني.'
+      : 'هيبدل بلوكات النهاردة كلها ببلوكات قصيرة على الأهم، ويسيب وقت الصلاة زي ما هو.')+'</div>'+
   '</div>';
 }
 function buildEmergency(){
   var e = ensureEmerg(), t = todayYmd(), now = nowMin();
+  /* v22: اليوم اللي بقى بيده مش بنحط فيه بلوكات من عندنا */
+  if(ownedDay(t)){ toast('اليوم ده بيدك — مش هحط فيه بلوكات من عندي'); return; }
   var end = Math.min(now + e.hours*60, sleepMin() - 45);
   if(end <= now + 20){ toast('مفيش وقت كفاية النهاردة — نام والباقي بكرة'); return; }
   var focusSub = byId(e.sub) || mostUrgent();
@@ -7232,6 +7263,10 @@ function lessonTasksFor(day){
 function checkRow(b, isNext){
   var done = !!S.done[b.id];
   var cu = b.carry ? 'من إمبارح' : (b.catch ? catchTag(b) : (b.kind ? '' : backlogTag(b.sub)));
+  /* v22: في يومه هو، كل بلوك بيتعدّل أو بيتشال بإيده */
+  var mineNow = ownedDay(todayYmd());
+  var canEdit = (b.manual || (mineNow && !b.kind && !b.carry && !b.catch));
+  var canDrop = (!canEdit && mineNow && !!b.kind && !b.carry && !b.catch);
   var hasTime = (typeof b.start === 'number' && b.start > 0);
   return '<div class="blk'+(done ? ' is-done' : '')+(isNext ? ' next' : '')+'">'+
     '<button class="blk-main" data-act="toggle" data-key="'+esc(b.id)+'" aria-pressed="'+done+'">'+
@@ -7239,9 +7274,11 @@ function checkRow(b, isNext){
       (hasTime ? '<span class="blk-time">'+clock(b.start)+'</span>' : '')+
       (cu ? '<span class="catchup">'+esc(cu)+'</span>' : '')+
     '</button>'+
-    (b.manual
+    (canEdit
       ? '<button class="mact" data-act="manedit" data-key="'+esc(b.id)+'" aria-label="تعديل البلوك">'+ICON.edit+'</button>'
-      : ((done || b.carry || b.catch) ? '' : '<button class="ibtn" data-act="pickstudy" data-key="'+esc(b.id)+'" aria-label="ابدأ">'+ICON.play+'</button>'))+
+      : (canDrop
+        ? '<button class="mact del" data-act="mandel" data-key="'+esc(b.id)+'" aria-label="امسح البلوك">'+ICON.trash+'</button>'
+        : ((done || b.carry || b.catch) ? '' : '<button class="ibtn" data-act="pickstudy" data-key="'+esc(b.id)+'" aria-label="ابدأ">'+ICON.play+'</button>')))+ 
   '</div>';
 }
 
@@ -9000,6 +9037,7 @@ function catchPlace(){
     if(x.missedDay && x.missedDay >= from) from = addDays(x.missedDay, 1);
     for(var i=0;i<10;i++){
       var day = addDays(from, i);
+      if(ownedDay(day)) continue;   /* v22: اليوم ده بيده — المتراكم ما بيتحطش فيه */
       if(catchPlacedOn(day).length >= catchCap()) continue;
       if(capStudyOn(day) >= capOf()) continue;   /* اليوم وصل سقفه */
       var slots = catchFree(day);
@@ -9928,7 +9966,8 @@ document.addEventListener('keydown', function(e){
    اليوم بيتعلّم في S.owned[day] وبيتحفظ في نفس الستوريدج (khitta.v2)،
    والخطة بعد كده بتسيبه زي ما هو: مفيش rebuild ولا replan ولا سقف بيلمسه.
    ===================================================================== */
-var mForm = { open:false, id:'', sub:'', start:'', len:BLOCK };
+var MAN_DEF_LEN = 60;
+var mForm = { open:false, id:'', sub:'', start:'', len:MAN_DEF_LEN };
 var MAN_LENS = [30, 45, 60, 90, 120];
 
 function ownedDay(day){
@@ -9941,6 +9980,12 @@ function markOwned(day){
   Object.keys(S.owned).forEach(function(d){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < cut) delete S.owned[d];
   });
+  /* v22: أول ما اليوم يبقى بيده، أي حاجة من المتراكم كانت اتحطت فيه بترجع مستنية */
+  try{
+    catchArr().forEach(function(x){
+      if(!x.done && x.place && x.place.day === day) x.place = null;
+    });
+  }catch(e){}
 }
 function manLenWord(n){
   n = Math.round(+n) || 0;
@@ -9951,12 +9996,95 @@ function manLenWord(n){
   if(n === 120) return 'ساعتين';
   return ar(n) + ' دقيقة';
 }
-function manDefaultStart(){
-  var fr = [];
-  try{ fr = catchFree(todayYmd()); }catch(e){ fr = []; }
-  if(fr.length) return fr[0].start;
-  var m = Math.max(dayStart(), nowMin() + 10);
-  return Math.min(m, sleepMin() - BLOCK);
+/* v22 — البلوكات ما تتداخلش، والأوقات مش بتتحط لوحدها */
+function planBlocksFor(day){
+  return ((S.plan && S.plan.blocks && S.plan.blocks[day]) || []);
+}
+function blocksClash(a, b){
+  if(typeof a.start !== 'number' || typeof a.end !== 'number') return false;
+  if(typeof b.start !== 'number' || typeof b.end !== 'number') return false;
+  return a.start < b.end && a.end > b.start;
+}
+function clashList(arr, id){
+  var me = null;
+  arr.forEach(function(b){ if(b.id === id) me = b; });
+  if(!me) return [];
+  return arr.filter(function(b){ return b.id !== id && blocksClash(me, b); })
+            .sort(function(a, b){ return a.start - b.start; });
+}
+/* البلوكات اللي أنا (التطبيق) حاططها في اليوم */
+function appBlocksOn(day){
+  var now = nowMin();
+  return planBlocksFor(day).filter(function(b){
+    if(b.manual) return false;
+    if(S.done[b.id]) return false;
+    if(typeof b.end === 'number' && b.end <= now) return false;
+    return true;
+  });
+}
+/* أول فسحة في اليوم تكفي بلوك بطوله، من بعد الوقت اللي إحنا فيه */
+function freeSlotFor(day, arr, moving, notBefore){
+  var len = Math.max(10, Math.round((moving.end - moving.start) || BLOCK));
+  var busy = [];
+  arr.forEach(function(b){
+    if(b.id === moving.id) return;
+    if(typeof b.start !== 'number' || typeof b.end !== 'number') return;
+    busy.push([b.start, b.end]);
+  });
+  busyWindows(day).forEach(function(w){ busy.push(w); });
+  var limit = sleepMin();
+  var cur = Math.max(dayStart(), notBefore || 0);
+  cur = Math.ceil(cur / 5) * 5;
+  var guard = 0;
+  while(cur + len <= limit && guard++ < 400){
+    var hit = 0;
+    busy.forEach(function(w){ if(cur < w[1] && cur + len > w[0]) hit = Math.max(hit, w[1]); });
+    if(hit > 0){ cur = Math.max(cur + 5, Math.ceil(hit / 5) * 5); continue; }
+    return { start:cur, end:cur + len };
+  }
+  return null;
+}
+function manCountWord(n){
+  if(n === 1) return 'بلوك واحد';
+  if(n === 2) return 'بلوكين';
+  if(n <= 10) return ar(n) + ' بلوكات';
+  return ar(n) + ' بلوك';
+}
+/* سؤال جوه التطبيق — بلوكين في نفس الوقت */
+var ASK = null;
+function askClose(){
+  ASK = null;
+  var el = document.getElementById('askOvl');
+  if(el){ el.className = 'askovl'; el.innerHTML = ''; }
+}
+function askShow(title, body, opts, cb){
+  var el = document.getElementById('askOvl');
+  if(!el) return;
+  ASK = { cb:cb };
+  el.innerHTML = '<div class="askcard">'+
+    '<div class="ask-h">'+esc(title)+'</div>'+
+    '<div class="ask-b">'+body+'</div>'+
+    '<div class="ask-o">'+opts.map(function(o, i){
+      return '<button class="btn '+(o.cls || 'btn-ghost')+'" data-ask="'+i+'">'+esc(o.label)+'</button>';
+    }).join('')+'</div></div>';
+  el.className = 'askovl on';
+}
+document.addEventListener('click', function(e){
+  var el = (e.target && e.target.closest) ? e.target.closest('[data-ask]') : null;
+  if(!el) return;
+  var i = +el.getAttribute('data-ask'), a = ASK;
+  askClose();
+  if(a && a.cb) a.cb(i);
+});
+function clashAsk(cand, other, cb){
+  var body = 'اللي بتضيفه من <b>'+clock(cand.start)+'</b> لـ <b>'+clock(cand.end)+'</b>، '+
+    'وفيه بلوك تاني في نفس الوقت: <b>'+esc(itemName(other))+'</b> من <b>'+clock(other.start)+'</b> لـ <b>'+clock(other.end)+'</b>.<br>'+
+    'أعمل إيه في اللي موجود؟';
+  askShow('الوقت ده مشغول', body, [
+    { label:'امسح اللي موجود', cls:'btn-primary' },
+    { label:'حرّكه لوقت فاضي' },
+    { label:'إلغاء' }
+  ], cb);
 }
 function manOpen(id){
   ensurePlan();
@@ -9968,7 +10096,8 @@ function manOpen(id){
               len:Math.max(10, (+b.len || (b.end - b.start) || BLOCK)) };
   }else{
     var subs = subjectsList();
-    mForm = { open:true, id:'', sub:(subs[0] || {}).id || '', start:hhmm(manDefaultStart()), len:BLOCK };
+    /* v22: مفيش وقت بنحطه لوحده — هو اللي يكتب الوقت */
+    mForm = { open:true, id:'', sub:(subs[0] || {}).id || '', start:'', len:MAN_DEF_LEN };
   }
   render();
 }
@@ -9982,13 +10111,13 @@ function manFormHtml(){
     return '<button type="button" class="'+(n === +mForm.len ? 'on' : '')+'" data-act="manlen" data-n="'+n+'">'+
       manLenWord(n)+'</button>';
   }).join('');
-  var s0 = toMin(mForm.start);
+  var s0 = String(mForm.start || '').trim() ? toMin(mForm.start) : NaN;
   var endTxt = isNaN(s0) ? '' : ('من ' + clock(s0) + ' لـ ' + clock(s0 + (+mForm.len || BLOCK)));
   return '<div class="card mform">'+
     '<div class="mform-h">'+(mForm.id ? 'عدّل بلوكك' : 'ضيف بلوك بنفسك')+'</div>'+
     '<div class="mform-sub">'+(mForm.id
       ? 'البلوك ده بإيدك — غيّر المادة أو الوقت زي ما تحب.'
-      : 'اختار المادة والوقت، وهو بينزل في مكانه في يومك.')+'</div>'+
+      : 'اختار المادة والوقت بنفسك — مفيش وقت بيتحط لوحده.')+'</div>'+
     (subs.length
       ? '<div class="fl">المادة</div><div class="pick mpick">'+chips+'</div>'
       : '<div class="fl">المادة</div><div class="mform-sub" style="color:var(--warn)">محتاج مادة الأول من تبويب المواد.</div>')+
@@ -10019,33 +10148,83 @@ function manSave(){
   if(inp && inp.value) mForm.start = inp.value;
   var sub = byId(mForm.sub);
   if(!sub){ toast('اختار مادة الأول'); return; }
+  if(!String(mForm.start || '').trim()){ toast('اكتب وقت البداية'); return; }
   var st = toMin(mForm.start);
   if(isNaN(st)){ toast('اكتب وقت البداية'); return; }
   var len = Math.max(10, Math.min(240, Math.round(+mForm.len) || BLOCK));
   var end = st + len;
   if(end > 24 * 60){ toast('البلوك بيخلص بعد نص الليل — قصّره شوية'); return; }
-  if(!S.plan || !S.plan.blocks) S.plan = { madeAt:t, blocks:{}, replanAt:0 };
-  var arr = (S.plan.blocks[t] || []).slice();
-  var wasEdit = !!mForm.id;
-  if(wasEdit){
-    var hit = false;
-    arr.forEach(function(b){
-      if(b.id !== mForm.id) return;
-      b.sub = sub.id; b.start = st; b.end = end; b.len = len; hit = true;
-    });
-    if(!hit){ mForm.open = false; mForm.id = ''; render(); toast('البلوك مش موجود'); return; }
-  }else{
-    arr.push({ id:t+'|m|'+uid(), sub:sub.id, manual:true, lesson:'', ch:'', lname:'', back:false,
-               start:st, end:end, len:len });
+  /* v22: أول ما اليوم يبقى بيده، بنسأله يعمل إيه في البلوكات اللي أنا حاططها */
+  var appN = ownedDay(t) ? 0 : appBlocksOn(t).length;
+  if(appN){
+    askShow('اليوم ده بقى بيدك',
+      'فيه <b>'+manCountWord(appN)+'</b> أنا حاططهم في يومك. '+
+      'أشيلهم عشان تحط إنت اللي عايزه، ولا أسيبهم؟',
+      [{ label:'شيلهم', cls:'btn-primary' }, { label:'سيبهم' }],
+      function(i){ manCommit(t, sub, st, len, end, i === 0); });
+    return;
   }
-  arr.sort(function(a, b){ return a.start - b.start; });
-  S.plan.blocks[t] = arr;
-  markOwned(t);
-  S.stale = false;
-  mForm.open = false; mForm.id = '';
-  save(); render();
-  toast(wasEdit ? 'اتعدّل' : 'تمام — اليوم ده بقى بيدك');
-  buzz(12);
+  manCommit(t, sub, st, len, end, false);
+}
+function manCommit(t, sub, st, len, end, drop){
+  var wasEdit = !!mForm.id;
+  var arr = planBlocksFor(t).slice();
+  if(drop){
+    var gone = {};
+    appBlocksOn(t).forEach(function(b){ gone[b.id] = 1; });
+    arr = arr.filter(function(b){ return !gone[b.id]; });
+  }
+  var id = mForm.id || (t + '|m|' + uid());
+  var cand = { id:id, sub:sub.id, manual:true, lesson:'', ch:'', lname:'', back:false,
+               start:st, end:end, len:len };
+  var ix = -1;
+  arr.forEach(function(b, i){ if(b.id === id) ix = i; });
+  if(ix >= 0) arr[ix] = cand; else arr.push(cand);
+  manSettle(t, arr, id, function(ok, out){
+    if(!ok) return;   /* إلغاء: الفورم بيفضل مفتوح زي ما هو */
+    out.sort(function(a, b){ return a.start - b.start; });
+    if(!S.plan || !S.plan.blocks) S.plan = { madeAt:t, blocks:{}, replanAt:0 };
+    S.plan.blocks[t] = out;
+    markOwned(t);
+    S.stale = false;
+    mForm.open = false; mForm.id = '';
+    save(); render();
+    toast(wasEdit ? 'اتعدّل' : 'تمام — اليوم ده بقى بيدك');
+    buzz(12);
+  });
+}
+/* التداخل بيتحل واحد واحد: يا يمسح اللي موجود، يا يحريكه لوقت فاضي، يا يلغي */
+function manSettle(t, arr, id, cb){
+  var me = null;
+  arr.forEach(function(b){ if(b.id === id) me = b; });
+  var clash = me ? clashList(arr, id)[0] : null;
+  if(!clash){ cb(true, arr); return; }
+  clashAsk(me, clash, function(what){
+    if(what === 2){ cb(false, arr); return; }
+    if(what === 0){
+      delete S.done[clash.id];
+      manSettle(t, arr.filter(function(b){ return b.id !== clash.id; }), id, cb);
+      return;
+    }
+    var slot = freeSlotFor(t, arr, clash, me.end);
+    if(!slot){
+      askShow('مفيش وقت فاضي',
+        'مفيش فسحة النهاردة تكفي <b>'+esc(itemName(clash))+'</b> ('+manLenWord(clash.end - clash.start)+').',
+        [{ label:'امسحه', cls:'btn-primary' }, { label:'إلغاء' }],
+        function(i){
+          if(i !== 0){ cb(false, arr); return; }
+          delete S.done[clash.id];
+          manSettle(t, arr.filter(function(b){ return b.id !== clash.id; }), id, cb);
+        });
+      return;
+    }
+    arr.forEach(function(b){
+      if(b.id !== clash.id) return;
+      b.start = slot.start; b.end = slot.end; b.len = slot.end - slot.start;
+    });
+    toast('حرّكت «'+itemName(clash)+'» لـ '+clock(slot.start));
+    manSettle(t, arr, id, cb);
+  });
 }
 function manDelete(id){
   var t = todayYmd();
@@ -10085,7 +10264,7 @@ document.addEventListener('input', function(e){
   mForm.start = el.value;
   var n = document.getElementById('manEnd');
   if(!n) return;
-  var s = toMin(el.value);
+  var s = String(el.value || '').trim() ? toMin(el.value) : NaN;
   n.textContent = isNaN(s) ? '' : ('من ' + clock(s) + ' لـ ' + clock(s + (+mForm.len || BLOCK)));
 });
 
