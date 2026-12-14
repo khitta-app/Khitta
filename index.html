@@ -3871,10 +3871,27 @@ document.addEventListener('click', function(e){
   if(!el) return;
   if(el.getAttribute('data-act') === 'pwaoff'){ S.pwaHint = false; save(); render(); }
 });
+/* ---------- أوفلاين: العامل المساعد (sw.js) ----------
+   التسجيل بيشيك على أي نسخة جديدة كل ما التطبيق يرجع للمقدمة، والـ sw.js نفسه
+   مش بيتقرا من كاش المتصفح (updateViaCache:'none')، ولما نسخة جديدة تمسك
+   التحكم الصفحة بتعمل reload مرة واحدة عشان تشتغل على أحدث index.html. */
 if('serviceWorker' in navigator && location.protocol !== 'file:'){
-  window.addEventListener('load', function(){
-    navigator.serviceWorker.register('service-worker.js').catch(function(){});
-  });
+  (function(){
+    var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function(){
+      if(reloaded) return;
+      reloaded = true;
+      if(hadController){ try{ location.reload(); }catch(e){} }
+    });
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('sw.js', { scope:'./', updateViaCache:'none' }).then(function(reg){
+        function poke(){ if(document.visibilityState === 'visible'){ try{ reg.update(); }catch(e){} } }
+        try{ reg.update(); }catch(e){}
+        document.addEventListener('visibilitychange', poke);
+        window.addEventListener('online', poke);
+      }).catch(function(){});
+    });
+  })();
 }
 
 /* =====================================================================
@@ -9053,7 +9070,7 @@ function khPushBlocks(){
 function khPushReg(){
   if(!navigator.serviceWorker) return Promise.reject(new Error('nosw'));
   if(navigator.serviceWorker.ready) return navigator.serviceWorker.ready;
-  return navigator.serviceWorker.register('service-worker.js');
+  return navigator.serviceWorker.register('sw.js', { scope:'./', updateViaCache:'none' });
 }
 function khPushSub(){ return khPushReg().then(function(reg){ return reg.pushManager.getSubscription(); }); }
 function khPushPaint(){ try{ render(); }catch(e){} }
