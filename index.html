@@ -751,10 +751,10 @@ table.grid .ev.done{color:#8a938e;text-decoration:line-through}
 html,body{touch-action:pan-x pan-y}
 
 /* 1) التبويبات الستة كلهم على شاشة ٣٦٠ من غير سحب */
-.tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;overflow:visible;
+.tabs{display:flex;gap:3px;overflow:visible;
   margin:0 -6px;padding:0 0 10px;mask-image:none;-webkit-mask-image:none}
-.tabs button{min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;
-  font-size:10.5px;padding:6px 0;border-radius:12px}
+.tabs button{flex:1 1 auto;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;
+  font-size:10.5px;padding:6px 2px;border-radius:12px;white-space:nowrap}
 
 /* 2) حذف ٤٤×٤٤ وبعيد عن الخانة اللي جنبه */
 .del{width:44px;height:44px;border-radius:12px;margin-inline-start:6px}
@@ -1167,6 +1167,22 @@ table.grid tr.mtrow .ev{font-size:9px}
 .rb-play-ic{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
   border-radius:50%;background:#fff;color:#0e7c66;font-size:11px;flex:0 0 auto}
 .rb-play[data-on="1"] .rb-play-ic{font-size:10px}
+
+/* ============ v29: تبويب «ظبط يومك» ============ */
+.setcard{margin:6px 0 12px;padding:15px 14px 13px}
+.setadd{display:flex;align-items:stretch;gap:8px;margin-top:10px}
+.setadd .dinput{flex:1;min-width:0;min-height:46px;font-size:14px;text-align:right;padding:0 12px}
+.setadd .btn{flex:0 0 auto;min-height:46px;padding:0 16px;font-size:14px;font-weight:700}
+.setlist{margin:2px 0 4px}
+.setrow{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);padding:2px 0}
+.setrow:last-child{border-bottom:0}
+.setnum{font-size:12px;font-weight:800;color:var(--muted);flex:0 0 18px;text-align:center;font-variant-numeric:tabular-nums}
+.setname{flex:1;min-width:0;font-size:14.5px;line-height:1.5;padding:11px 2px;overflow-wrap:anywhere}
+.setempty{font-size:12.5px;color:var(--muted);line-height:1.7;padding:14px 4px;text-align:center}
+.setok{min-height:52px;font-size:16px;font-weight:800;margin-top:16px;border-radius:16px}
+.setghost{min-height:46px;margin-top:12px;font-size:14px}
+.setdone .mytasks{margin-top:10px}
+.setdone .mform-sub{margin-bottom:2px}
 </style>
 </head>
 <body>
@@ -6576,6 +6592,7 @@ document.addEventListener('input', function(e){
 /* ---------- 1) تبويبات فوق ---------- */
 var TABS = [
   { k:'today',    n:'النهاردة' },
+  { k:'day',      n:'ظبط يومك' },
   { k:'week',     n:'المهام' },
   { k:'lessons',  n:'الدروس' },
   { k:'subjects', n:'المواد' },
@@ -6607,7 +6624,8 @@ function tabIntoView(){
 }
 function header(){
   var t = S.tab, title = 'النهاردة', sub = 'خطة يومك، خطوة واحدة في المرة', back = false;
-  if(t === 'more'){ title = 'المزيد'; sub = 'كل حاجة تانية بعيد عن يومك'; }
+  if(t === 'day'){ title = 'ظبط يومك'; sub = 'مهامك بإيدك، وبالترتيب اللي تحبه'; }
+  else if(t === 'more'){ title = 'المزيد'; sub = 'كل حاجة تانية بعيد عن يومك'; }
   else if(t === 'week'){ title = 'المهام'; sub = 'الأسبوع كله في مكان واحد'; }
   else if(t === 'subjects'){ title = 'موادك'; sub = 'المواد اللي بتذاكرها'; }
   else if(t === 'lessons'){ title = 'دروسك'; sub = 'مواعيدك الثابتة في الأسبوع'; }
@@ -7409,7 +7427,7 @@ function todayView(){
     '<section class="sect" style="margin-top:16px">'+
       '<div class="sect-h"><h2>يومك</h2><span class="muted small">'+(c.total ? (c.done + ' من ' + c.total) : '')+'</span></div>'+
       myTasksBlock(todayYmd())+
-      manBar(todayYmd())+
+      setEntry(todayYmd())+
       '<div class="tl">'+dayList()+'</div>'+
     '</section>'+
     adhLine('quiet')+
@@ -8307,6 +8325,7 @@ function renderMain(){
   else if(S.tab === 'quran') body = quranView();
   else if(S.tab === 'adh') body = adhView();
   else if(S.tab === 'settings') body = settingsView();
+  else if(S.tab === 'day') body = daySetupView();
   else if(S.tab === 'room'){ body = roomView(); }
   else if(S.tab === 'deen') body = deenView();
   else if(S.tab === 'tafsir') body = tafsirView();
@@ -10224,7 +10243,6 @@ function myTasksBlock(day){
   if(!ownedDay(day)) return '';
   var list = myTasks(day);
   if(!list.length) return '';
-  var n = list.length;
   return '<div class="mytasks">'+ list.map(function(b, i){
     var done = !!S.done[b.id];
     return '<div class="blk mytask'+(done ? ' is-done' : '')+'">'+
@@ -10233,12 +10251,6 @@ function myTasksBlock(day){
           '<span class="num">'+ar(String(i + 1))+'</span>'+
           '<span class="mtname">'+esc(myTaskText(b))+'</span></span>'+
       '</button>'+
-      '<button class="mact" data-act="mtup" data-key="'+esc(b.id)+'" aria-label="طلّعها فوق"'+(i === 0 ? ' disabled' : '')+'>'+
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 12l6-6 6 6"/></svg></button>'+
-      '<button class="mact" data-act="mtdown" data-key="'+esc(b.id)+'" aria-label="نزّلها تحت"'+(i === n - 1 ? ' disabled' : '')+'>'+
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M6 12l6 6 6-6"/></svg></button>'+
-      '<button class="mact" data-act="mtedit" data-key="'+esc(b.id)+'" aria-label="غيّر الاسم">'+ICON.edit+'</button>'+
-      '<button class="mact del" data-act="mtdel" data-key="'+esc(b.id)+'" aria-label="امسح المهمة">'+ICON.trash+'</button>'+
     '</div>';
   }).join('')+'</div>';
 }
@@ -10333,7 +10345,7 @@ function pickCard(day){
   }).join('');
   return '<div class="card pickcard">'+
     '<div class="mform-h">اختار مهام النهاردة</div>'+
-    '<div class="mform-sub">اللي تختاره بيتحوّل لمهام من غير أوقات، بالترتيب اللي تشوفه. اليوم كله هيبقى بيدك، والتطبيق مش هيحط فيه حاجة من عنده.</div>'+
+    '<div class="mform-sub">اللي تختاره بينزل في قايمة «ظبط يومك» — ترتبه زي ما تحب وتدوس «موافق».</div>'+
     (sug.length
       ? '<div class="fl">من خطتك</div>'+rows
       : '<div class="mform-sub" style="color:var(--warn)">مفيش اقتراحات من الخطة — اكتب مهامك بنفسك.</div>')+
@@ -10366,21 +10378,20 @@ function pickCommit(){
   PICK.extra.forEach(function(x){ out.push(x); });
   if(!out.length){ toast('اختار مهمة أو اكتب واحدة'); return; }
   PICK = { open:false, on:{}, extra:[], text:'' };
-  takeOver(t, out);
-  toast('تمام — يومك بقى بيدك');
+  out.forEach(function(txt){
+    txt = String(txt || '').replace(/\s+/g, ' ').trim();
+    if(!txt) return;
+    if(txt.length > 120) txt = txt.slice(0, 120);
+    SET.items.push({ id:'', text:txt });
+  });
+  SET.pick = false;
+  render();
+  toast('نزلت في القايمة — دوس «موافق» لما تخلص');
   buzz(14);
 }
-/* اليوم بقى بيده: مهامه بس، وبلوكات الخطة بتخرج منه */
-function takeOver(day, texts){
-  if(!S.plan || !S.plan.blocks) S.plan = { madeAt:day, blocks:{}, replanAt:0 };
-  planBlocksFor(day).forEach(function(b){ delete S.done[b.id]; });
-  S.plan.blocks[day] = texts.map(function(txt, i){
-    return { id:day + '|t|' + uid(), manual:true, untimed:true,
-             text:String(txt || '').trim(), sub:'', ord:i + 1 };
-  });
-  markOwned(day); S.stale = false;
-  save(); render();
-}
+/* اليوم بقى بيده: مهامه بس، وبلوكات الخطة بتخرج منه.
+   المسار الوحيد بقى setCommit (زرار «موافق») — اتشال takeOver القديم
+   عشان مايبقاش فيه نسختين بيتكتبوا في نفس الحاجة. */
 /* ---- ترتيب/تعديل/مسح مهمة ---- */
 function myTaskMove(key, dir){
   var t = todayYmd(), list = myTasks(t), i = -1;
@@ -10445,7 +10456,7 @@ document.addEventListener('click', function(e){
   if(act === 'pickadd'){ pickAdd(); return; }
   if(act === 'pickx'){ PICK.extra.splice(+el.getAttribute('data-i'), 1); render(); return; }
   if(act === 'pickok'){ pickCommit(); return; }
-  if(act === 'pickcancel'){ PICK = { open:false, on:{}, extra:[], text:'' }; render(); return; }
+  if(act === 'pickcancel'){ PICK = { open:false, on:{}, extra:[], text:'' }; SET.pick = false; render(); return; }
   if(act === 'mansave'){ manSave(); return; }
   if(act === 'mancancel'){ mForm = { open:false, id:'', text:'' }; render(); return; }
   if(act === 'mtedit'){ manOpen(key); return; }
@@ -10460,6 +10471,187 @@ document.addEventListener('input', function(e){
   var a = el.getAttribute('data-act');
   if(a === 'mantext'){ mForm.text = el.value; return; }
   if(a === 'picktext'){ PICK.text = el.value; return; }
+});
+/* =====================================================================
+   v29 — تبويب «ظبط يومك»
+   الطالب بيكتب مهامه بإيده، يرتبها زي ما هو عايز، ويدوس «موافق» فتتحوّل
+   لخطة النهاردة المرقّمة اللي بيشطب منها واحدة واحدة. نفس منطق يوم
+   الطالب اللي كان جوه تبويب النهاردة (S.owned + البلوكات untimed) اتنقل
+   هنا، والنهاردة بقى فيه مدخل صغير للتبويب. الصلوات ما اتلمستش.
+   ===================================================================== */
+var SET = { day:'', init:false, mode:'edit', text:'', items:[], pick:false };
+
+function setTodayItems(){
+  return myTasks(todayYmd()).map(function(b){ return { id:b.id, text:myTaskText(b) }; });
+}
+/* أول ما التبويب يفتح: بنقرا خطة النهاردة اللي محفوظة، مرة واحدة في اليوم */
+function setReset(force){
+  var t = todayYmd();
+  if(!force && SET.init && SET.day === t) return;
+  SET.day = t;
+  SET.init = true;
+  SET.items = setTodayItems();
+  SET.text = '';
+  SET.pick = false;
+  SET.mode = (ownedDay(t) && SET.items.length) ? 'done' : 'edit';
+}
+function setEdit(){
+  SET.items = setTodayItems();
+  SET.text = '';
+  SET.pick = false;
+  SET.mode = 'edit';
+  render();
+}
+function setAdd(){
+  var inp = document.getElementById('setText');
+  var txt = (inp && typeof inp.value === 'string') ? inp.value : SET.text;
+  txt = String(txt || '').replace(/\s+/g, ' ').trim();
+  if(!txt){ toast('اكتب اسم المهمة'); return; }
+  if(txt.length > 120) txt = txt.slice(0, 120);
+  SET.items.push({ id:'', text:txt });
+  SET.text = '';
+  render();
+  var again = document.getElementById('setText');
+  if(again){ try{ again.focus(); }catch(e){} }
+  buzz(10);
+}
+function setMove(i, dir){
+  var j = i + dir;
+  if(!(i >= 0) || j < 0 || j >= SET.items.length) return;
+  var a = SET.items[i];
+  SET.items[i] = SET.items[j];
+  SET.items[j] = a;
+  render();
+  buzz(8);
+}
+function setDel(i){
+  if(!(i >= 0) || i >= SET.items.length) return;
+  var gone = SET.items.splice(i, 1)[0];
+  render();
+  undoOffer('المهمة اتشالت', function(){
+    SET.items.splice(Math.min(i, SET.items.length), 0, gone);
+    render();
+  });
+  buzz(10);
+}
+function setPickOpen(){
+  var t = todayYmd();
+  ensurePlan();
+  PICK = { open:true, on:{}, extra:[], text:'' };
+  appSuggestions(t).forEach(function(b){ PICK.on[b.id] = 1; });
+  SET.pick = true;
+  render();
+}
+/* «موافق»: القايمة اللي رتبها بقت خطة النهاردة */
+function setCommit(){
+  var t = todayYmd();
+  if(!SET.items.length){ toast('ضيف مهمة الأول'); return; }
+  ensurePlan();
+  var arr = planBlocksFor(t).slice(), old = {}, keep = [];
+  arr.forEach(function(b){ if(isUntimed(b)) old[b.id] = b; });
+  SET.items.forEach(function(it, i){
+    var b = (it.id && old[it.id]) ? old[it.id] : null;
+    if(!b) b = { id:t + '|t|' + uid(), manual:true, untimed:true, sub:'' };
+    b.manual = true; b.untimed = true; b.text = it.text; b.ord = i + 1;
+    keep.push(b);
+  });
+  arr.forEach(function(b){ if(isUntimed(b) && keep.indexOf(b) < 0) delete S.done[b.id]; });
+  S.plan.blocks[t] = keep;   /* اليوم بقى بيده: بلوكات الخطة بتخرج منه */
+  markOwned(t);
+  S.stale = false;
+  SET.items = keep.map(function(b){ return { id:b.id, text:b.text }; });
+  SET.mode = 'done';
+  SET.pick = false;
+  save(); render();
+  toast('تمام — دي خطة النهاردة');
+  buzz(14);
+}
+function setRows(){
+  if(!SET.items.length){
+    return '<div class="setempty">لسه مفيش مهام. اكتب أول مهمة فوق ودوس «ضيف».</div>';
+  }
+  var n = SET.items.length;
+  return '<div class="setlist">'+ SET.items.map(function(it, i){
+    return '<div class="setrow">'+
+      '<span class="setnum">'+ar(String(i + 1))+'</span>'+
+      '<span class="setname">'+esc(it.text)+'</span>'+
+      '<button class="mact" data-act="setup" data-i="'+i+'" aria-label="طلّعها فوق"'+(i === 0 ? ' disabled' : '')+'>'+
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 12l6-6 6 6"/></svg></button>'+
+      '<button class="mact" data-act="setdown" data-i="'+i+'" aria-label="نزّلها تحت"'+(i === n - 1 ? ' disabled' : '')+'>'+
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M6 12l6 6 6-6"/></svg></button>'+
+      '<button class="mact del" data-act="setdel" data-i="'+i+'" aria-label="امسح المهمة">'+ICON.trash+'</button>'+
+    '</div>';
+  }).join('')+'</div>';
+}
+/* المدخل القصير من النهاردة */
+function setEntry(day){
+  return '<div class="manrow">'+
+    '<button class="manadd" data-act="gotab" data-tab="day">'+ICON.plus+'ظبط يومك</button>'+
+    (myTasks(day).length ? '<span class="mantag">'+ICON.lock+'مهامك اللي كتبتها</span>' : '')+
+  '</div>';
+}
+function daySetupView(){
+  setReset();
+  var t = todayYmd();
+  var open = '<div class="wrap">'+
+    '<div class="dayhead">'+esc(daySentence())+'</div>';
+  if(SET.pick){
+    return open + pickCard(t) +
+      '<div class="foot-note">اللي تختاره بينزل في القايمة — لسه محتاج تدوس «موافق».</div>'+
+    '</div>';
+  }
+  if(SET.mode === 'done'){
+    return open +
+      '<div class="card setcard setdone">'+
+        '<div class="mform-h">تمام — دي قايمة النهاردة</div>'+
+        '<div class="mform-sub">علّم على اللي خلصته واحدة واحدة. تقدر ترجع تعدّل أو ترتّب تاني في أي وقت.</div>'+
+        myTasksBlock(t)+
+      '</div>'+
+      '<button class="btn btn-ghost btn-block setghost" data-act="setedit">عدّل القايمة أو رتّبها</button>'+
+      '<button class="btn btn-primary btn-block setok" data-act="settoday">افتح النهاردة</button>'+
+      '<div class="foot-note">القايمة محفوظة على تليفونك، وهتلاقيها زي ما هي لما ترجع.</div>'+
+    '</div>';
+  }
+  var sug = appSuggestions(t);
+  return open +
+    '<div class="card setcard">'+
+      '<div class="mform-h">'+(SET.items.length ? 'مهامك النهاردة' : 'اكتب مهامك بإيدك')+'</div>'+
+      '<div class="mform-sub">اسم المهمة وبس — مفيش وقت ولا مدة. رتّبها زي ما تحب، وبعدين دوس «موافق».</div>'+
+      '<div class="setadd">'+
+        '<input class="dinput" id="setText" type="text" data-act="settext" value="'+esc(SET.text)+'" '+
+          'placeholder="مثال: مراجعة فصل التفاعلات" aria-label="اسم المهمة" autocomplete="off"/>'+
+        '<button class="btn btn-primary" data-act="setadd">ضيف</button>'+
+      '</div>'+
+    '</div>'+
+    setRows()+
+    (sug.length ? '<button class="btn btn-ghost btn-block setghost" data-act="setpick">ضيف من مهام خطتك</button>' : '')+
+    '<button class="btn btn-primary btn-block setok" data-act="setok">موافق</button>'+
+    '<div class="foot-note">لما تدوس «موافق» القايمة دي تبقى خطة يومك في تبويب النهاردة، وتشطب منها واحدة واحدة. الصلوات زي ما هي.</div>'+
+  '</div>';
+}
+document.addEventListener('click', function(e){
+  var el = (e.target && e.target.closest) ? e.target.closest('[data-act]') : null;
+  if(!el) return;
+  var act = el.getAttribute('data-act');
+  if(act === 'setadd'){ setAdd(); return; }
+  if(act === 'setup'){ setMove(+el.getAttribute('data-i'), -1); return; }
+  if(act === 'setdown'){ setMove(+el.getAttribute('data-i'), 1); return; }
+  if(act === 'setdel'){ setDel(+el.getAttribute('data-i')); return; }
+  if(act === 'setok'){ setCommit(); return; }
+  if(act === 'setedit'){ setEdit(); return; }
+  if(act === 'setpick'){ setPickOpen(); return; }
+  if(act === 'settoday'){ S.tab = 'today'; save(); render(); window.scrollTo(0,0); return; }
+});
+document.addEventListener('input', function(e){
+  var el = e.target;
+  if(el && el.getAttribute && el.getAttribute('data-act') === 'settext'){ SET.text = el.value; }
+});
+document.addEventListener('keydown', function(e){
+  if(e.key !== 'Enter') return;
+  var el = e.target;
+  if(!el || el.id !== 'setText') return;
+  e.preventDefault();
+  setAdd();
 });
 /* ---------------- boot ---------------- */
 if(S.account && S.account.id && !S.vault[S.account.id]){ S.vault[S.account.id] = profileSnapshot(); save(); }
