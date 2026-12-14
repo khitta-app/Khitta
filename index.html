@@ -661,6 +661,9 @@ table.grid thead th{background:#0e7c66;color:#fff;font-size:9.5px;font-weight:80
 table.grid thead th.hr{background:#0a5c4c;font-size:9px}
 table.grid thead th .ddate{display:block;font-size:8px;font-weight:700;color:rgba(255,255,255,.72);margin-top:2px}
 table.grid thead th.today{background:#16a37f}
+.sheet.blank table.grid thead th{font-size:11.5px;padding:8px 4px;letter-spacing:.2px}
+.sheet.blank .sh-week{align-self:center}
+.sheet.blank .sh-week .sh-range{font-size:13.5px;margin-top:0}
 table.grid tbody th{background:#f4f7f6;font-size:9.5px;font-weight:800;color:#3a423e;
   width:7.5%;white-space:nowrap;font-variant-numeric:tabular-nums;padding:3px 4px}
 table.grid td{height:30px}
@@ -6693,14 +6696,14 @@ function sheetRowPx(rows){
 function printView(){
   var days = weekDays(), t = todayYmd(), pg = sheetProgress(), G = sheetGridData();
   var head = '<tr><th class="hr">الوقت</th>' + G.cols.map(function(col){
-    var isT = col.d === t;
+    var isT = !sheetBlank && col.d === t;
     return '<th class="' + (isT ? 'today' : '') + '">' + DAYS[col.dow] +
-      '<span class="ddate">' + fmtDayShort(col.d) + '</span></th>';
+      (sheetBlank ? '' : '<span class="ddate">' + fmtDayShort(col.d) + '</span>') + '</th>';
   }).join('') + '</tr>';
   var body = G.hours.map(function(hm2){
     var cells = G.cols.map(function(col){
       var list = G.cell[col.ci + '|' + hm2] || [];
-      var isT = col.d === t;
+      var isT = !sheetBlank && col.d === t;
       var inner = list.map(function(it){
         return '<span class="ev' + (it.done ? ' done' : '') + '"><i style="background:' + it.c + '"></i>' + esc(it.t) + '</span>';
       }).join('');
@@ -6722,16 +6725,18 @@ function printView(){
       '<button class="btn '+(sheetBlank?'btn-ghost':'btn-primary')+'" style="flex:1;min-height:38px;font-size:12.5px" data-act="sheetmode" data-mode="week">جدولي</button>'+
       '<button class="btn '+(sheetBlank?'btn-primary':'btn-ghost')+'" style="flex:1;min-height:38px;font-size:12.5px" data-act="sheetmode" data-mode="blank">جدول فاضي</button>'+
     '</div>'+
-    '<div class="sheet">'+
+    '<div class="sheet'+(sheetBlank ? ' blank' : '')+'">'+
       '<div class="sh-band">'+
         '<div class="sh-brand"><span class="sh-logo">خطة</span><span class="sh-tag">يومك مبني على صلاتك ونومك</span></div>'+
-        '<div class="sh-week"><span class="sh-wk">الأسبوع</span>'+
-          '<span class="sh-range">من '+fmtDay(days[0])+'</span>'+
-          '<span class="sh-range">لـ '+fmtDay(days[6])+'</span></div>'+
+        (sheetBlank
+          ? '<div class="sh-week"><span class="sh-range">جدول أسبوعي</span></div>'
+          : '<div class="sh-week"><span class="sh-wk">الأسبوع</span>'+
+            '<span class="sh-range">من '+fmtDay(days[0])+'</span>'+
+            '<span class="sh-range">لـ '+fmtDay(days[6])+'</span></div>')+
         (nm ? '<div class="sh-who">الطالب: <b>'+esc(nm)+'</b></div>' : '')+
       '</div>'+
       '<div class="sh-hero">'+
-        '<div class="sh-hero-w">أسبوعك من '+fmtDay(days[0])+' لـ '+fmtDay(days[6])+'</div>'+
+        '<div class="sh-hero-w">'+(sheetBlank ? 'أسبوعك' : 'أسبوعك من '+fmtDay(days[0])+' لـ '+fmtDay(days[6]))+'</div>'+
         '<div class="sh-hero-m">'+esc(SHEET_MOTTO)+'</div>'+
       '</div>'+
       '<div class="sh-goal"><b>هدفي الأسبوع ده:</b><i></i></div>'+
@@ -6835,18 +6840,23 @@ function sheetDraw(g, L){
     g.fillText('الطالب: ' + nm, W - F(18), F(106));
   }
   g.textAlign = 'left';
-  g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = '800 ' + F(12) + 'px ' + SHEET_FONT;
-  g.fillText('الأسبوع', F(18), F(34));
-  g.fillStyle = '#ffffff'; g.font = '800 ' + F(20) + 'px ' + SHEET_FONT;
-  g.fillText('من ' + fmtDay(G.days[0]), F(18), F(62));
-  g.fillText('لـ ' + fmtDay(G.days[6]), F(18), F(90));
+  if(sheetBlank){
+    g.fillStyle = '#ffffff'; g.font = '800 ' + F(21) + 'px ' + SHEET_FONT;
+    g.fillText('جدول أسبوعي', F(18), F(64));
+  }else{
+    g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = '800 ' + F(12) + 'px ' + SHEET_FONT;
+    g.fillText('الأسبوع', F(18), F(34));
+    g.fillStyle = '#ffffff'; g.font = '800 ' + F(20) + 'px ' + SHEET_FONT;
+    g.fillText('من ' + fmtDay(G.days[0]), F(18), F(62));
+    g.fillText('لـ ' + fmtDay(G.days[6]), F(18), F(90));
+  }
   g.textAlign = 'right';
 
   /* ---------- الهيرو + الهدف ---------- */
   g.fillStyle = '#ffffff'; g.fillRect(0, L.bandH, W, L.heroH + L.goalH);
   var hb = L.bandH + F(30);
   g.fillStyle = '#10211c'; g.font = '800 ' + F(26) + 'px ' + SHEET_FONT;
-  var hero = 'أسبوعك من ' + fmtDay(G.days[0]) + ' لـ ' + fmtDay(G.days[6]);
+  var hero = sheetBlank ? 'أسبوعك' : 'أسبوعك من ' + fmtDay(G.days[0]) + ' لـ ' + fmtDay(G.days[6]);
   g.fillText(hero, W - F(18), hb);
   var heroW = g.measureText(hero).width;
   g.fillStyle = '#0a5c4c'; g.font = '800 ' + F(18) + 'px ' + SHEET_FONT;
@@ -6891,7 +6901,7 @@ function sheetDraw(g, L){
 
   /* خلفية اليوم الحالي */
   G.cols.forEach(function(col, i){
-    if(col.d !== G.t) return;
+    if(sheetBlank || col.d !== G.t) return;
     g.fillStyle = '#f2faf6';
     g.fillRect(colLeft(i), top + headH, dayW, L.rows * rowH);
   });
@@ -6902,14 +6912,19 @@ function sheetDraw(g, L){
   g.fillStyle = '#ffffff'; g.font = '800 ' + F(15) + 'px ' + SHEET_FONT;
   g.fillText('الوقت', W - F(10), top + F(25));
   G.cols.forEach(function(col, i){
-    if(col.d === G.t){ g.fillStyle = '#16a37f'; g.fillRect(colLeft(i), top, dayW, headH); }
+    if(!sheetBlank && col.d === G.t){ g.fillStyle = '#16a37f'; g.fillRect(colLeft(i), top, dayW, headH); }
   });
   G.cols.forEach(function(col, i){
     var xr = colLeft(i) + dayW - F(8);
-    g.fillStyle = '#ffffff'; g.font = '800 ' + F(17) + 'px ' + SHEET_FONT;
-    g.fillText(DAYS[col.dow], xr, top + F(19));
-    g.fillStyle = 'rgba(255,255,255,0.75)'; g.font = '700 ' + F(12) + 'px ' + SHEET_FONT;
-    g.fillText(fmtDayShort(col.d), xr, top + F(34));
+    if(sheetBlank){
+      g.fillStyle = '#ffffff'; g.font = '800 ' + F(19) + 'px ' + SHEET_FONT;
+      g.fillText(DAYS[col.dow], xr, top + F(27));
+    }else{
+      g.fillStyle = '#ffffff'; g.font = '800 ' + F(17) + 'px ' + SHEET_FONT;
+      g.fillText(DAYS[col.dow], xr, top + F(19));
+      g.fillStyle = 'rgba(255,255,255,0.75)'; g.font = '700 ' + F(12) + 'px ' + SHEET_FONT;
+      g.fillText(fmtDayShort(col.d), xr, top + F(34));
+    }
   });
 
   /* عمود الساعات */
