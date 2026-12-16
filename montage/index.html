@@ -169,6 +169,7 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
   <div class="row">
     <button class="btn primary" id="pick">اختار فيديو من الجاليري</button>
     <button class="btn" id="play" disabled>شغّل</button>
+    <button class="btn small ghost" id="mute">صوت مقفول</button>
     <input type="file" id="file" accept="video/*">
   </div>
   <div class="timebar">
@@ -186,6 +187,7 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
   <div class="foot">
     <button class="btn small" id="addseg" disabled>+ ضيف مقطع</button>
     <button class="btn small ghost" id="clearsegs" disabled>امسح الكل</button>
+    <button class="btn small ghost" id="capsall">إخفاء الكلام</button>
   </div>
 </section>
 
@@ -356,6 +358,8 @@ function scaleK() { return QUAL.w / 720; }
 var BG = { mode: "original", image: 0, blur: 44, color: "#14102e" };
 var CAP = { pos: "bottom", offset: 0 };
 var FIT = { mode: "reels" };
+var CAPS = { on: true, muted: true };
+try { var cs = JSON.parse(localStorage.getItem("reel_caps") || "null"); if (cs) { CAPS.on = cs.on !== false; } } catch (e) {}
 try { var fj = JSON.parse(localStorage.getItem("reel_fit") || "null"); if (fj && fj.mode) FIT.mode = fj.mode; } catch (e) {}
 try { var cj = JSON.parse(localStorage.getItem("reel_cap") || "null"); if (cj) { CAP.pos = cj.pos || "bottom"; CAP.offset = cj.offset || 0; } } catch (e) {}
 try { var bgj = JSON.parse(localStorage.getItem("reel_bg") || "null"); if (bgj) { BG.mode = bgj.mode || BG.mode; BG.image = bgj.image || 0; BG.blur = bgj.blur || 24; BG.color = bgj.color || BG.color; } } catch (e) {}
@@ -704,6 +708,8 @@ function drawHeadline(rel, segLen) {
 }
 
 function drawStrip(rel, segLen) {
+  var sg0 = activeSeg();
+  if (!CAPS.on || (sg0 && sg0.caps === false)) return;
   var list = getBeats(), beat = null;
   for (var i = 0; i < list.length; i++) {
     var next = (i + 1 < list.length) ? list[i + 1].start : segLen;
@@ -730,7 +736,17 @@ function drawStrip(rel, segLen) {
   }
   ctx.restore();
 
-  if (!beat) return;
+  if (!beat) {
+    if (!S.exporting) {
+      ctx.save();
+      ctx.direction = "rtl"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = font(30, 700);
+      ctx.fillStyle = "rgba(255,255,255,0.42)";
+      ctx.fillText("مفيش كلام هنا — ضيف نص من كارت المقطع", W / 2, STRIP_TOP + 92);
+      ctx.restore();
+    }
+    return;
+  }
   var kicker = (beat.kicker || "").trim();
   var cap = (beat.caption || "").trim();
   if (!kicker && !cap) return;
@@ -1186,11 +1202,21 @@ function renderSegments() {
     var cs = CHIP[seg.state] || CHIP.idle;
     chip.className = "chip " + cs.c; chip.textContent = cs.t;
     var sp = document.createElement("span"); sp.className = "sp";
+    var addt = document.createElement("button");
+    addt.className = "btn small"; addt.type = "button"; addt.textContent = "+ نص";
+    addt.addEventListener("click", function (e) {
+      e.stopPropagation();
+      seg.beats = seg.beats || [];
+      var last = seg.beats.slice().sort(function (a, b) { return a.start - b.start; })[seg.beats.length - 1];
+      seg.beats.push({ start: last ? Math.round((last.start + 4) * 10) / 10 : 0, headline: "", kicker: "", caption: "" });
+      if (seg.id !== activeId) selectSegment(seg.id, false);
+      renderBeats(); renderSegments(); forceRedraw = true;
+    });
     var del = document.createElement("button");
     del.className = "bdel"; del.type = "button"; del.textContent = "✕";
     del.setAttribute("aria-label", "امسح المقطع");
     del.addEventListener("click", function (e) { e.stopPropagation(); removeSegment(seg.id); });
-    top.appendChild(nm); top.appendChild(chip); top.appendChild(sp); top.appendChild(del);
+    top.appendChild(nm); top.appendChild(chip); top.appendChild(sp); top.appendChild(addt); top.appendChild(del);
 
     var track = document.createElement("div"); track.className = "track mini";
     var fill = document.createElement("div"); fill.className = "fill";
@@ -1234,7 +1260,11 @@ function renderSegments() {
     var c2 = document.createElement("input"); c2.type = "checkbox"; c2.checked = seg.autoLight === true;
     c2.addEventListener("change", function () { seg.autoLight = c2.checked; forceRedraw = true; });
     l2.appendChild(c2); l2.appendChild(document.createTextNode("تظبيط تلقائي"));
-    opts.appendChild(l1); opts.appendChild(l2);
+    var l3 = document.createElement("label"); l3.className = "sw";
+    var c3b = document.createElement("input"); c3b.type = "checkbox"; c3b.checked = seg.caps !== false;
+    c3b.addEventListener("change", function () { seg.caps = c3b.checked; forceRedraw = true; });
+    l3.appendChild(c3b); l3.appendChild(document.createTextNode("إظهار الكلام"));
+    opts.appendChild(l1); opts.appendChild(l2); opts.appendChild(l3);
     card.appendChild(opts);
 
     var sl = document.createElement("div"); sl.className = "sliders";
@@ -1284,9 +1314,17 @@ function updateTimeUI() {
     $("seek").value = String(Math.round(p * 1000));
   }
 }
+function toggleMute() {
+  CAPS.muted = !CAPS.muted;
+  video.muted = CAPS.muted;
+  $("mute").textContent = CAPS.muted ? "صوت مقفول" : "الصوت شغال";
+}
+$("mute").addEventListener("click", toggleMute);
+
 function playPause() {
   if (!S.ready) return;
   var s = activeSeg();
+  if (CAPS.muted) { CAPS.muted = false; video.muted = false; $("mute").textContent = "الصوت شغال"; }
   var a = s ? s.start : 0, b = s ? s.end : S.dur;
   if (video.paused) {
     if (video.currentTime < a || video.currentTime >= b - 0.05) video.currentTime = a;
@@ -1294,7 +1332,16 @@ function playPause() {
   } else video.pause();
 }
 $("play").addEventListener("click", playPause);
-video.addEventListener("play", function () { $("play").textContent = "وقف"; });
+$("capsall").addEventListener("click", function () {
+  CAPS.on = !CAPS.on;
+  try { localStorage.setItem("reel_caps", JSON.stringify(CAPS)); } catch (e) {}
+  this.textContent = CAPS.on ? "إخفاء الكلام" : "إظهار الكلام";
+  forceRedraw = true;
+});
+video.addEventListener("play", function () {
+  $("play").textContent = "وقف";
+  if (!CAPS.muted && video.muted) video.muted = false;
+});
 video.addEventListener("pause", function () { $("play").textContent = "شغّل"; });
 video.addEventListener("timeupdate", function () {
   var s = activeSeg();
@@ -1880,6 +1927,7 @@ function ensureAudio() {
   var AC = window.AudioContext || window.webkitAudioContext;
   audioCtx = new AC();
   srcNode = audioCtx.createMediaElementSource(video);
+  try { srcNode.connect(audioCtx.destination); } catch (e) {}
 }
 
 var MANUAL_CAP = false;
@@ -2003,7 +2051,6 @@ async function runQueue() {
       seg.note = String((e && e.message) || e).slice(0, 40);
     }
     expSeg = null;
-    video.muted = true;
     renderSegments();
   }
 
