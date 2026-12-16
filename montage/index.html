@@ -876,10 +876,16 @@ function drawStrip(rel, segLen) {
   }
   if (cap) {
     ctx.font = font(chosen.size, 900);
-    ctx.fillStyle = "rgba(255,255,255,0.97)";
-    ctx.shadowColor = "rgba(0,0,0,0.45)"; ctx.shadowBlur = 12; ctx.shadowOffsetY = 2;
     var y0 = top + kH + (kicker ? kGap : 0);
     var lh = chosen.size * 1.2;
+    /* soft dark edge first, then the white fill: readable over a bright mosque
+       wall without turning into a box behind the text */
+    ctx.lineJoin = "round"; ctx.miterLimit = 2;
+    ctx.strokeStyle = "rgba(8,5,20,0.62)"; ctx.lineWidth = Math.max(3, chosen.size * 0.09);
+    ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3;
+    for (var k0 = 0; k0 < chosen.lines.length; k0++) ctx.strokeText(chosen.lines[k0], cx, y0 + lh * (k0 + 0.5));
+    ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    ctx.fillStyle = "#ffffff";
     for (var k = 0; k < chosen.lines.length; k++) {
       ctx.fillText(chosen.lines[k], cx, y0 + lh * (k + 0.5));
     }
@@ -1832,6 +1838,7 @@ async function transcribeRange(a, b, label, pctFrom, pctTo, onWindow) {
       var e = (c.timestamp && c.timestamp[1] != null ? c.timestamp[1] : w.length / TX.sr) + wins[i][0] / TX.sr + a;
       return { text: c.text || "", timestamp: [s, e] };
     });
+    window.__lastChunks = (window.__lastChunks || []).concat(offset);
     if (onWindow) { try { onWindow(winStart, winEnd, offset); } catch (e) {} }
     offset.forEach(function (c) { out.push(c); });
   }
@@ -1865,6 +1872,56 @@ function isWordLevel(chunks) {
   return words / chunks.length <= 1.6;
 }
 
+/* speech edges from the decoded audio: the model's word timestamps are good to
+   about 0.1-0.2s, the waveform is exact, so every cue edge is pulled onto the
+   nearest real speech edge when one is close enough. */
+var ON = null;
+function audioEdges() {
+  if (ON) return ON;
+  if (!TX.audio || !TX.sr) return null;
+  var sr = TX.sr, buf = TX.audio, hop = Math.max(1, Math.round(sr * 0.01));
+  var n = Math.floor(buf.length / hop), f = new Float32Array(n), i, k, s;
+  for (i = 0; i < n; i++) {
+    s = 0;
+    var e0 = Math.min(buf.length, (i + 1) * hop);
+    for (k = i * hop; k < e0; k++) s += buf[k] * buf[k];
+    f[i] = Math.sqrt(s / Math.max(1, e0 - i * hop));
+  }
+  var peak = 0;
+  for (i = 0; i < n; i++) if (f[i] > peak) peak = f[i];
+  var thr = Math.max(0.010, peak * 0.14);
+  var ons = [], offs = [];
+  for (i = 1; i < n; i++) {
+    var t = i * 0.01;
+    if (f[i] > thr && f[i - 1] <= thr && (!ons.length || t - ons[ons.length - 1] > 0.12)) ons.push(t);
+    if (f[i] <= thr && f[i - 1] > thr && (!offs.length || t - offs[offs.length - 1] > 0.12)) offs.push(t);
+  }
+  ON = { ons: ons, offs: offs, peak: peak };
+  return ON;
+}
+
+function snapTo(list, t, maxD) {
+  if (!list || !list.length) return t;
+  var lo = 0, hi = list.length - 1, best = null, bd = maxD;
+  while (lo <= hi) {
+    var mid = (lo + hi) >> 1;
+    var d = list[mid] - t;
+    if (Math.abs(d) < bd) { bd = Math.abs(d); best = list[mid]; }
+    if (d < 0) lo = mid + 1; else hi = mid - 1;
+  }
+  /* neighbours of the insertion point */
+  for (var j = Math.max(0, lo - 1); j <= Math.min(list.length - 1, lo + 1); j++) {
+    var dd = Math.abs(list[j] - t);
+    if (dd < bd) { bd = dd; best = list[j]; }
+  }
+  return best == null ? t : best;
+}
+
+/* short phrases (2-5 words). A cue starts on the first word's own timestamp and
+   ends on the last word's own timestamp, so it appears when the phrase is said
+   and clears the moment it is finished. */
+var CUE_MAX_WORDS = 5, CUE_MAX_SEC = 3.4, CUE_MIN_WORDS = 2;
+
 function cuesFromWords(chunks, a, b) {
   var words = [];
   (chunks || []).forEach(function (c) {
@@ -1873,21 +1930,46 @@ function cuesFromWords(chunks, a, b) {
     var st = c.timestamp && c.timestamp[0] != null ? c.timestamp[0] : null;
     var en = c.timestamp && c.timestamp[1] != null ? c.timestamp[1] : null;
     t.split(/\s+/).filter(Boolean).forEach(function (w) {
-      words.push({ w: w, s: st, e: en });
+      words.push({ w: w, s: st, e: en, p: /[،,؛;.؟?!…:]$/.test(w) });
     });
   });
-  /* one cue per word: it appears on the word's own timestamp and clears when the word ends.
-     words too short to read (1-2 letters) ride along with the next word. */
-  var cues = [], carry = null;
+  var cues = [], cur = [];
+  function flush() {
+    if (!cur.length) return;
+    var s = cur[0].s, e = cur[cur.length - 1].e;
+    if (e == null || e <= s) e = s + Math.min(2.6, 0.36 * cur.length + 0.35);
+    cues.push({ start: s, end: e, text: cur.map(function (x) { return x.w; }).join(" ") });
+    cur = [];
+  }
   for (var i = 0; i < words.length; i++) {
     var w = words[i];
-    if (w.s == null) continue;
-    var text = w.w;
-    if (carry) { text = carry.w + " " + text; w.s = carry.s; carry = null; }
-    if (text.replace(/\s/g, "").length <= 2 && i + 1 < words.length) { carry = { w: text, s: w.s }; continue; }
-    cues.push({ start: clamp(w.s, a, b), end: clamp(w.e != null ? w.e : w.s + 0.5, a, b), text: text });
+    if (w.s == null) { if (cur.length) cur.push(w); continue; }
+    cur.push(w);
+    var dur = (cur[cur.length - 1].e || w.s) - cur[0].s;
+    if (cur.length >= CUE_MAX_WORDS || (w.p && cur.length >= CUE_MIN_WORDS) || dur >= CUE_MAX_SEC) flush();
   }
-  if (carry) cues.push({ start: clamp(carry.s, a, b), end: clamp(carry.s + 0.6, a, b), text: carry.w });
+  flush();
+  /* a one-word tail joins the phrase before it instead of flashing on its own */
+  if (cues.length >= 2) {
+    var last = cues[cues.length - 1];
+    if (last.text.split(/\s+/).filter(Boolean).length < CUE_MIN_WORDS) {
+      var prev = cues[cues.length - 2];
+      prev.text = prev.text + " " + last.text;
+      prev.end = last.end;
+      cues.pop();
+    }
+  }
+  var edges = audioEdges();
+  for (var k = 0; k < cues.length; k++) {
+    var cu = cues[k];
+    if (edges) {
+      cu.start = snapTo(edges.ons, cu.start, 0.20);
+      cu.end = snapTo(edges.offs, cu.end, 0.18);
+    }
+    cu.start = clamp(cu.start, a, b);
+    cu.end = clamp(cu.end, cu.start + 0.25, b);
+    if (k > 0 && cues[k - 1].end > cu.start) cues[k - 1].end = cu.start;
+  }
   return cues;
 }
 
@@ -1895,9 +1977,16 @@ function beatsFromChunks(chunks, a, b) {
   var out = [];
   if (isWordLevel(chunks)) {
     cuesFromWords(chunks, a, b).forEach(function (c) {
-      out.push({ start: Math.round((c.start - a) * 100) / 100, headline: "", kicker: "", caption: c.text, end: c.end });
+      out.push({
+        start: Math.round((c.start - a) * 100) / 100,
+        end: Math.round((c.end - a) * 100) / 100,
+        headline: "", kicker: "", caption: c.text
+      });
     });
-    for (var k = 1; k < out.length; k++) if (out[k].start <= out[k - 1].start) out[k].start = Math.round((out[k - 1].start + 0.2) * 100) / 100;
+    for (var k = 1; k < out.length; k++) {
+      if (out[k].start < out[k - 1].start) out[k].start = out[k - 1].start;
+      if (out[k - 1].end != null && out[k - 1].end > out[k].start) out[k - 1].end = out[k].start;
+    }
     return out;
   }
   var pieces = [];
@@ -1920,7 +2009,11 @@ function beatsFromChunks(chunks, a, b) {
   for (var i2 = 0; i2 < pieces.length; i2++) {
     var p2 = pieces[i2];
     if (p2.text.length < 12 && i2 + 1 < pieces.length) { pieces[i2 + 1].text = p2.text + " " + pieces[i2 + 1].text; pieces[i2 + 1].start = p2.start; continue; }
-    out.push({ start: Math.round((p2.start - a) * 100) / 100, headline: "", kicker: "", caption: p2.text });
+    out.push({
+      start: Math.round((p2.start - a) * 100) / 100,
+      end: Math.round((p2.end - a) * 100) / 100,
+      headline: "", kicker: "", caption: p2.text
+    });
   }
   for (var k2 = 1; k2 < out.length; k2++) if (out[k2].start <= out[k2 - 1].start) out[k2].start = Math.round((out[k2 - 1].start + 0.2) * 100) / 100;
   return out;
