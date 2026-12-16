@@ -1,5 +1,6 @@
 <!doctype html>
 <!-- Khitta reader 2026-12-13: separate source basmala and ayah numbers -->
+<!-- 2026-12-16: v30 — fits tablets and large screens: proportional scaling + fluid column -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"/>
@@ -1183,6 +1184,21 @@ table.grid tr.mtrow .ev{font-size:9px}
 .setghost{min-height:46px;margin-top:12px;font-size:14px}
 .setdone .mytasks{margin-top:10px}
 .setdone .mform-sub{margin-bottom:2px}
+/* ============ v30 — شاشات كبيرة: تابلت ولابتوب ============ */
+/* الشاشة الكبيرة كانت بتعرض نفس مقاس التليفون في نص الشاشة، فالكلام يبان صغير.
+   دلوقتي المقاس بيكبر مع عرض الشاشة (zoom) والعمود بيملا العرض لحد مقاس مريح للقراية. */
+:root{--shell:520px;--z:1}
+html{zoom:var(--z)}
+.wrap{max-width:var(--shell)}
+.cta-fixed .in{max-width:var(--shell)}
+.ptoolbar{max-width:var(--shell)}
+.qa-dock-in{max-width:calc(var(--shell) - 36px)}
+.askcard{max-width:calc(var(--shell) - 40px)}
+main{min-height:calc(100vh / var(--z))}
+@media (min-width:600px){ :root{--shell:600px;--z:1.15} }
+@media (min-width:900px){ :root{--shell:660px;--z:1.25} }
+@media (min-width:1200px){ :root{--shell:700px;--z:1.35} }
+@media (min-width:1600px){ :root{--shell:740px;--z:1.45} }
 </style>
 </head>
 <body>
