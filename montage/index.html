@@ -73,7 +73,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
 .banner{display:none;font-size:12.5px;border-radius:11px;padding:9px 11px;margin:0 0 10px;border:1px solid;line-height:1.55}
 .banner.show{display:block}
 .banner.warn{color:#ffd9a6;background:rgba(240,180,106,.09);border-color:rgba(240,180,106,.35)}
-.banner.err{color:#ffc2c2;background:rgba(255,120,120,.09);border-color:rgba(255,120,120,.35)}
+.banner.err{color:#ffe6c2;background:rgba(233,200,129,.08);border-color:rgba(233,200,129,.35)}
 .banner.ok{color:#bdf0d2;background:rgba(111,211,154,.08);border-color:rgba(111,211,154,.3)}
 h2{font-size:14px;margin:0 0 10px;font-weight:700;display:flex;align-items:center;gap:8px}
 h2 .n{font-size:11px;color:#cfc4ff;background:rgba(139,108,255,.2);border:1px solid rgba(139,108,255,.35);border-radius:7px;padding:1px 7px;font-weight:600}
@@ -83,7 +83,7 @@ h2 .n{font-size:11px;color:#cfc4ff;background:rgba(139,108,255,.2);border:1px so
 .bhead input[type=number]{width:84px;text-align:center;padding:6px 8px;font-size:13px}
 .bhead .u{font-size:11.5px;color:var(--dim2)}
 .bhead .sp{flex:1}
-.bdel{appearance:none;border:1px solid var(--line);background:transparent;color:#ffb3b3;border-radius:8px;width:30px;height:30px;font-size:14px;cursor:pointer;line-height:1}
+.bdel{appearance:none;border:1px solid var(--line);background:transparent;color:var(--dim);border-radius:8px;width:30px;height:30px;font-size:14px;cursor:pointer;line-height:1}
 .bh{font-weight:700;font-size:15px;margin-bottom:7px}
 .brow{display:flex;gap:7px}
 .brow .bk{flex:0 0 38%;font-size:12.5px;letter-spacing:.5px}
@@ -119,7 +119,7 @@ video#src{width:84px;border-radius:9px;background:#000;flex:0 0 auto}
 .chip.asr{color:#cfc4ff;border-color:rgba(139,108,255,.45);background:rgba(139,108,255,.12)}
 .chip.exp{color:#ffe0a8;border-color:rgba(233,200,129,.45);background:rgba(233,200,129,.1)}
 .chip.warn{color:#ffd9a6;border-color:rgba(240,180,106,.4)}
-.chip.fail{color:#ffc2c2;border-color:rgba(255,120,120,.4)}
+.chip.fail{color:#ffd9a6;border-color:rgba(240,180,106,.4)}
 .track.mini{height:34px;margin:6px 0 4px}
 .track.mini .h{width:22px;height:26px;margin-top:-13px}
 .seg a.dl{margin-top:8px;justify-content:center}
@@ -132,6 +132,10 @@ video#src{width:84px;border-radius:9px;background:#000;flex:0 0 auto}
 .sliders input[type=range]{width:100%;height:20px;flex:none}
 .sliders input[type=range]::-webkit-slider-runnable-track{height:3px}
 .sliders input[type=range]::-webkit-slider-thumb{width:12px;height:12px;margin-top:-4.5px}
+.qrow{display:flex;gap:8px;align-items:center;margin:0 0 10px;flex-wrap:wrap}
+.qlab{font-size:12px;color:var(--dim);margin-left:2px}
+.btn.q{opacity:.65}
+.btn.q.on{opacity:1;background:linear-gradient(160deg,#8b6cff,#5b3fd6);border-color:rgba(160,130,255,.5)}
 </style>
 </head>
 
@@ -192,6 +196,11 @@ video#src{width:84px;border-radius:9px;background:#000;flex:0 0 auto}
 
 <section>
   <h2><span class="n">3</span> التصدير</h2>
+  <div class="qrow">
+    <span class="qlab">جودة التصدير</span>
+    <button class="btn small q" id="q720">720×1280 · أسرع</button>
+    <button class="btn small q" id="q1080">1080×1920 · أنضف</button>
+  </div>
   <button class="btn gold" id="export" style="width:100%;justify-content:center" disabled>ابدأ التصدير</button>
   <div class="prog" id="prog"><i id="progfill"></i></div>
   <div class="exstate" id="exstate"></div>
@@ -217,8 +226,17 @@ video#src{width:84px;border-radius:9px;background:#000;flex:0 0 auto}
       <video id="src" playsinline muted preload="metadata"></video>
       <div class="meta" id="meta">مفيش فيديو.</div>
     </div>
+    <label class="lbl" style="margin-top:12px">نص البيل فوق (سيبـه فاضي ومش هيظهر)</label>
+    <input type="text" id="pilltext" placeholder="مثال: سيرة النبي ﷺ" value="">
+    <div class="opts" style="margin-top:14px">
+      <label class="sw"><input type="checkbox" id="bandon"> غطّي الكتابة القديمة</label>
+    </div>
+    <label class="lbl" style="margin-top:6px">ارتفاع الشريط</label>
+    <input type="range" id="bandh" min="3" max="45" value="12" step="1" style="width:100%">
+    <label class="lbl" style="margin-top:8px">مكان الشريط (فوق / تحت)</label>
+    <input type="range" id="bandy" min="0" max="100" value="12" step="1" style="width:100%">
     <div style="margin-top:12px">
-      <label class="lbl">تكبير الشخص داخل الكارت</label>
+      <label class="lbl">تكبير الشخص داخل الكادر</label>
       <input type="range" id="zoom" min="100" max="220" value="100" step="1" style="width:100%">
       <label class="lbl" style="margin-top:10px">تحريك الكادر لفوق / لتحت</label>
       <input type="range" id="focus" min="0" max="100" value="18" step="1" style="width:100%">
@@ -230,11 +248,11 @@ video#src{width:84px;border-radius:9px;background:#000;flex:0 0 auto}
 "use strict";
 /* ---------- basics ---------- */
 var W = 720, H = 1280;
-var CARD = { x: 14, y: 372, w: 692, h: 546, r: 18 };
-var STRIP_H = 140;
+var CARD = { x: 0, y: 0, w: 720, h: 1280, r: 0 };
+var STRIP_H = 214;
 var STRIP_TOP = CARD.y + CARD.h - STRIP_H;   // 778
-var RAMP_TOP = CARD.y + Math.round(CARD.h * 0.63); // 716
-var PROG = { x: 36, y: 1242, w: 648, h: 9 };
+var RAMP_TOP = CARD.y + CARD.h - 300;
+var PROG = { x: 36, y: 1244, w: 648, h: 9 };
 var GOLD = "#e9c881";
 
 var $ = function (id) { return document.getElementById(id); };
@@ -281,9 +299,13 @@ var grain = (function () {
 })();
 var grainPat = ctx.createPattern(grain, "repeat");
 
+var QUAL = { w: 720, h: 1280 };
+try { if (localStorage.getItem("reel_quality") === "1080") { QUAL.w = 1080; QUAL.h = 1920; } } catch (e) {}
+function scaleK() { return QUAL.w / 720; }
+
 var S = {
   ready: false, dur: 0, trimA: 0, trimB: 0, playing: false, exporting: false,
-  zoom: 1, focus: 0.18,
+  zoom: 1, focus: 0.18, band: false, bandY: 0.12, bandH: 0.12,
   seg: { status: "idle", inst: null, stride: 1, avg: 0, lastTs: 0, frames: 0, personFrac: 0, empty: 0, fallback: false },
   exp: { state: "idle", mime: "", bytes: 0, url: "" },
   errors: []
@@ -430,15 +452,16 @@ function drawPerson() {
   var wantBg = !seg || seg.bg !== false;
   var masked = wantBg && S.seg.status === "ready" && !S.seg.fallback && S.seg.frames > 0;
 
+  var k = scaleK();
   if (masked) {
     ctx.save();
     roundRect(ctx, CARD.x, CARD.y, CARD.w, CARD.h, CARD.r); ctx.clip();
-    ctx.globalAlpha = 0.5; ctx.filter = "blur(22px)";
+    ctx.globalAlpha = 0.5; ctx.filter = "blur(" + (22 * k).toFixed(1) + "px)";
     ctx.drawImage(mc, r.dx, r.dy + 16, r.dw, r.dh);
     ctx.restore();
   }
 
-  pctx.setTransform(1, 0, 0, 1, 0, 0);
+  pctx.setTransform(k, 0, 0, k, 0, 0);
   pctx.globalCompositeOperation = "source-over";
   pctx.clearRect(0, 0, CARD.w, CARD.h);
   pctx.filter = lookFilter(seg);
@@ -457,7 +480,7 @@ function drawPerson() {
     pctx.globalCompositeOperation = "destination-in";
     pctx.imageSmoothingEnabled = true;
     pctx.imageSmoothingQuality = "high";
-    pctx.filter = "blur(3px)";
+    pctx.filter = "blur(" + (3 * k).toFixed(1) + "px)";
     pctx.drawImage(mc, r.dx - CARD.x, r.dy - CARD.y, r.dw, r.dh);
     pctx.filter = "none";
     pctx.globalCompositeOperation = "source-over";
@@ -478,19 +501,30 @@ function drawPerson() {
 }
 
 function applyAutoFrame() {
-  if (S.maskTopFrac == null || S.autoFramed) return;
+  if (S.autoFramed || !S.maskBox) return;
+  var b = S.maskBox;
   var vw = video.videoWidth || 720, vh = video.videoHeight || 1280;
-  var sc = Math.max(CARD.w / vw, CARD.h / vh) * S.zoom;
-  var dh = vh * sc;
-  if (Math.abs(CARD.h - dh) < 2) S.focus = 0.5;
-  else S.focus = clamp((26 - S.maskTopFrac * dh) / (CARD.h - dh), 0, 1);
+  var s0 = Math.max(W / vw, H / vh);
+  var personH = Math.max(0.12, b.bottom - b.top) * vh;   /* source px */
+  var targetTop = 0.27 * H, targetH = 0.73 * H;
+  var s = targetH / personH;
+  var zoom = clamp(s / s0, 1, 3);
+  s = s0 * zoom;
+  var dh = vh * s;
+  var focus = 0.5;
+  if (Math.abs(H - dh) > 2) focus = clamp((targetTop - b.top * dh) / (H - dh), 0, 1);
+  S.zoom = Math.round(zoom * 100) / 100;
+  S.focus = focus;
   S.autoFramed = true;
+  $("zoom").value = String(Math.round(S.zoom * 100));
   $("focus").value = String(Math.round(S.focus * 100));
   forceRedraw = true;
 }
 
 function drawPill() {
-  var label = "سيرة النبي", glyph = "ﷺ";
+  var raw = (typeof PILL_TEXT === "string" ? PILL_TEXT : "").trim();
+  if (!raw) return;
+  var label = raw.replace(/\s*\uFDFA\s*$/, ""), glyph = raw.indexOf("\uFDFA") >= 0 ? "\uFDFA" : "";
   var fs = 33, gs = 21, padX = 22, icon = 26, gapIcon = 13, gapG = 7;
   ctx.font = font(fs, 700);
   var tw = ctx.measureText(label).width;
@@ -642,13 +676,41 @@ function drawProgress(p) {
 </script>
 
 <script>
+function applyQuality() {
+  var k = scaleK();
+  canvas.width = QUAL.w; canvas.height = QUAL.h;
+  ctx = canvas.getContext("2d", { alpha: false });
+  grainPat = ctx.createPattern(grain, "repeat");
+  pc.width = Math.round(CARD.w * k); pc.height = Math.round(CARD.h * k);
+  if ($("q720")) $("q720").classList.toggle("on", QUAL.w === 720);
+  if ($("q1080")) $("q1080").classList.toggle("on", QUAL.w === 1080);
+  forceRedraw = true;
+  drawFrame();
+}
+
 function drawFrame() {
+  var k = scaleK();
+  ctx.setTransform(k, 0, 0, k, 0, 0);
   var segLen = Math.max(0.1, S.trimB - S.trimA);
   var rel = clamp((video.currentTime || 0) - S.trimA, 0, segLen);
   drawBackdrop();
   drawCardBase();
   if (!S.ready || !video.videoWidth) { drawGrain(0.05, "overlay"); return; }
   if (video.readyState >= 2) drawPerson();
+  if (S.band) {
+    var bh = clamp(S.bandH, 0.03, 0.6) * H, by = clamp(S.bandY, 0, 1) * H - bh / 2;
+    var bg2 = ctx.createLinearGradient(0, by, 0, by + bh);
+    bg2.addColorStop(0, "rgba(20,14,46,0)");
+    bg2.addColorStop(0.18, "rgba(20,14,46,0.99)");
+    bg2.addColorStop(0.82, "rgba(20,14,46,0.99)");
+    bg2.addColorStop(1, "rgba(20,14,46,0)");
+    ctx.fillStyle = bg2;
+    ctx.fillRect(0, Math.max(0, by - 26), W, bh + 52);
+  }
+
+  var tg = ctx.createLinearGradient(0, 0, 0, 430);
+  tg.addColorStop(0, "rgba(9,7,22,0.62)"); tg.addColorStop(0.55, "rgba(9,7,22,0.22)"); tg.addColorStop(1, "rgba(9,7,22,0)");
+  ctx.fillStyle = tg; ctx.fillRect(0, 0, W, 430);
   drawGrain(0.055, "overlay");
   drawPill();
   drawHeadline(rel, segLen);
@@ -719,15 +781,16 @@ function buildMask(res) {
   var bg = 0, best = -1;
   for (i = 0; i < 256; i++) if (hist[i] > best) { best = hist[i]; bg = i; }
 
-  var n = 0, total = mw * mh, minY = mh;
+  var n = 0, total = mw * mh, minY = mh, maxY = -1, minX = mw, maxX = -1;
   for (y = 0; y < mh; y++) {
     for (x = 0; x < mw; x++) {
       i = y * mw + x;
       var a = (data[i] === bg) ? 0 : 255;
       out[i * 4 + 3] = a;
-      if (a) { n++; if (y < minY) minY = y; }
+      if (a) { n++; if (y < minY) minY = y; if (y > maxY) maxY = y; if (x < minX) minX = x; if (x > maxX) maxX = x; }
     }
   }
+  S.maskBox = n ? { top: minY / mh, bottom: (maxY + 1) / mh, left: minX / mw, right: (maxX + 1) / mw } : null;
   S.maskTopFrac = n ? minY / mh : null;
   var frac = n / total;
   if (frac > 0.92) {  /* polarity guess was wrong: flip */
@@ -776,14 +839,8 @@ function maybeSegment() {
 </script>
 
 <script>
-var DEFAULT_BEATS = [
-  { start: 0,    headline: "سيرة الرسول",          kicker: "THE ANSWER",   caption: "من أهم الأمور...\nنتعرف سيرة الرسول" },
-  { start: 9.5,  headline: "كيف تحب شخصًا؟",        kicker: "THE QUESTION", caption: "وأنت لا تعرف سيرته؟" },
-  { start: 19,   headline: "أغلب الناس تعرف القليل", kicker: "THE PROBLEM",  caption: "الشيء اليسير" },
-  { start: 28.6, headline: "وباقي أزواجه؟",         kicker: "",             caption: "حب فاتر... ضعيف" },
-  { start: 38.2, headline: "معرفة سطحية",           kicker: "",             caption: "لكن لما تعرف سِتّه" },
-  { start: 47.8, headline: "وأخلاقه",               kicker: "THE FIX",      caption: "" }
-];
+var DEFAULT_BEATS = [];
+var PILL_TEXT = "";
 
 var segments = [], activeId = null, segSeq = 0;
 var CHIP = {
@@ -805,11 +862,7 @@ function getBeats() {
   if (!s || !s.beats) return [];
   return s.beats.slice().sort(function (a, b) { return a.start - b.start; });
 }
-function seedBeats(len) {
-  var out = DEFAULT_BEATS.filter(function (b) { return b.start < Math.max(3, len - 0.6); }).map(copyBeats);
-  if (!out.length) out = [{ start: 0, headline: "", kicker: "", caption: "" }];
-  return out;
-}
+function seedBeats(len) { return []; }
 
 var BANNERS = [];
 function showBanner(kind, text) {
@@ -1115,6 +1168,21 @@ $("clear").addEventListener("click", function () {
   var s = activeSeg(); if (!s) return;
   s.beats = []; renderBeats(); forceRedraw = true;
 });
+
+function setQuality(w) {
+  if (S.exporting) return;
+  QUAL.w = w; QUAL.h = Math.round(w * 16 / 9);
+  try { localStorage.setItem("reel_quality", String(w)); } catch (e) {}
+  applyQuality();
+}
+$("q720").addEventListener("click", function () { setQuality(720); });
+$("q1080").addEventListener("click", function () { setQuality(1080); });
+$("pilltext").addEventListener("input", function () { PILL_TEXT = this.value; forceRedraw = true; });
+try { PILL_TEXT = localStorage.getItem("reel_pill") || ""; $("pilltext").value = PILL_TEXT; } catch (e) {}
+$("pilltext").addEventListener("change", function () { try { localStorage.setItem("reel_pill", this.value); } catch (e) {} });
+$("bandon").addEventListener("change", function () { S.band = this.checked; forceRedraw = true; });
+$("bandh").addEventListener("input", function () { S.bandH = parseInt(this.value, 10) / 100; forceRedraw = true; });
+$("bandy").addEventListener("input", function () { S.bandY = parseInt(this.value, 10) / 100; forceRedraw = true; });
 </script>
 
 <script>
@@ -1209,7 +1277,7 @@ async function loadASR() {
   throw lastErr || new Error("ASR load failed");
 }
 
-async function transcribeRange(a, b, label, pctFrom, pctTo) {
+async function transcribeRange(a, b, label, pctFrom, pctTo, onWindow) {
   await loadAudio();
   var pipe = TX.pipe || await loadASR();
   var seg = audioRange(a, b);
@@ -1223,6 +1291,13 @@ async function transcribeRange(a, b, label, pctFrom, pctTo) {
     if (rmsOf(w) < 0.003) continue;
     var r = await pipe(w, { language: "ar", task: "transcribe", return_timestamps: true, temperature: 0 });
     var chunks = (r.chunks && r.chunks.length) ? r.chunks : [{ text: r.text || "", timestamp: [0, w.length / TX.sr] }];
+    var winStart = a + wins[i][0] / TX.sr, winEnd = a + wins[i][1] / TX.sr;
+    if (onWindow) {
+      var local = chunks.map(function (c) {
+        return { text: c.text || "", timestamp: [winStart, winEnd] };
+      });
+      try { onWindow(winStart, winEnd, local); } catch (e) {}
+    }
     chunks.forEach(function (c) {
       var s = (c.timestamp && c.timestamp[0] != null ? c.timestamp[0] : 0) + wins[i][0] / TX.sr + a;
       var e = (c.timestamp && c.timestamp[1] != null ? c.timestamp[1] : w.length / TX.sr) + wins[i][0] / TX.sr + a;
@@ -1311,6 +1386,38 @@ async function transcribeAll() {
   }
 }
 $("txall").addEventListener("click", transcribeAll);
+
+async function autoTranscribe() {
+  if (!S.ready || TX.busy) return;
+  TX.busy = true;
+  $("txall").disabled = true;
+  segments = []; activeId = null; renderSegments(); renderBeats();
+  try {
+    await transcribeRange(0, S.dur, "الفيديو", 2, 98, function (a, b, chunks) {
+      var list = beatsFromChunks(chunks, a, b);
+      if (!list.length) return;
+      var seg = {
+        id: ++segSeq, start: Math.round(a * 10) / 10, end: Math.round(Math.min(S.dur, b) * 10) / 10,
+        beats: list, state: "idle", asrOk: true, url: "", mime: "", size: 0, name: "", note: "",
+        bg: true, autoLight: true, b: 0, s: 0, c: 0
+      };
+      segments.push(seg);
+      if (!activeId) activeId = seg.id;
+      renderSegments(); renderBeats();
+      forceRedraw = true;
+    });
+    if (!segments.length) throw new Error("مفيش كلام واضح في الصوت");
+    txState("النص اتكتب من صوت الفيديو: " + segments.length + " مقطع. راجع الكلمات وصحّح اللي غلط.", 100);
+  } catch (e) {
+    var msg = String((e && e.message) || e);
+    txState("التفريغ مشتغلش على المتصفح ده (" + msg.slice(0, 70) + "). ضيف المقاطع بنفسك واكتب الكابشن.", -1);
+    showBanner("warn", "مش قادر أفرّغ الصوت على المتصفح ده، فمفيش كابشن تلقائي. تقدر تضيف مقاطع وتكتب النص بنفسك.");
+  } finally {
+    TX.busy = false;
+    $("txall").disabled = false;
+  }
+}
+
 </script>
 
 <script>
@@ -1353,11 +1460,10 @@ video.addEventListener("loadedmetadata", function () {
   $("txall").disabled = false;
   renderMeta();
   try { video.currentTime = 0.05; } catch (e) {}
-  /* start with one segment so the design shows up right away */
-  if (!segments.length && S.dur > 2) addSegment(0, Math.min(S.dur, 60));
-  else { renderSegments(); updateTimeUI(); }
+  renderSegments(); updateTimeUI();
   forceRedraw = true;
   initSeg().then(function () { forceRedraw = true; maybeSegment(); drawFrame(); });
+  autoTranscribe();
 });
 
 video.addEventListener("error", function () {
@@ -1395,7 +1501,7 @@ function tick() {
   renderBeats();
   renderSegments();
   renderMeta();
-  drawFrame();
+  applyQuality();
   requestAnimationFrame(tick);
   if (document.fonts && document.fonts.load) {
     Promise.all([document.fonts.load("900 60px KufiReel"), document.fonts.load("700 33px KufiReel")])
@@ -1410,19 +1516,62 @@ function tick() {
 var rec = null, chunks = [], audioCtx = null, srcNode = null, destNode = null;
 var expLen = 0, expSeg = null, expTimer = null;
 
+var MIME_LIST = [
+  "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+  "video/mp4;codecs=h264,aac",
+  "video/mp4",
+  "video/webm;codecs=vp9,opus",
+  "video/webm;codecs=vp8,opus",
+  "video/webm"
+];
+var PICKED = null;
+
 function pickMime() {
-  var list = [
-    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-    "video/mp4;codecs=h264,aac",
-    "video/mp4",
-    "video/webm;codecs=vp9,opus",
-    "video/webm;codecs=vp8,opus",
-    "video/webm"
-  ];
-  for (var i = 0; i < list.length; i++) {
-    try { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {}
+  if (PICKED !== null) return PICKED;
+  for (var i = 0; i < MIME_LIST.length; i++) {
+    try { if (MediaRecorder.isTypeSupported(MIME_LIST[i])) return MIME_LIST[i]; } catch (e) {}
   }
   return "";
+}
+
+/* some Chrome builds claim MP4 support but write audio only.
+   Record a 300ms probe and check the file really has a picture. */
+async function probeMime() {
+  if (PICKED !== null) return PICKED;
+  for (var i = 0; i < MIME_LIST.length; i++) {
+    var m = MIME_LIST[i];
+    try { if (!MediaRecorder.isTypeSupported(m)) continue; } catch (e) { continue; }
+    try {
+      var st = canvas.captureStream(10);
+      var r = new MediaRecorder(st, { mimeType: m, videoBitsPerSecond: 2000000 });
+      var parts = [];
+      r.ondataavailable = function (e) { if (e.data && e.data.size) parts.push(e.data); };
+      var stopped = new Promise(function (res) { r.onstop = res; });
+      r.start();
+      await new Promise(function (res) { setTimeout(res, 320); });
+      r.stop();
+      await stopped;
+      st.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+      if (!parts.length) continue;
+      var blob = new Blob(parts, { type: m.split(";")[0] });
+      var url = URL.createObjectURL(blob);
+      var v = document.createElement("video");
+      v.muted = true; v.src = url;
+      var ok = await new Promise(function (res) {
+        var to = setTimeout(function () { res(false); }, 2500);
+        v.onloadedmetadata = function () { clearTimeout(to); res(v.videoWidth > 0); };
+        v.onerror = function () { clearTimeout(to); res(false); };
+      });
+      URL.revokeObjectURL(url);
+      if (ok) { PICKED = m; return m; }
+    } catch (e) {}
+  }
+  PICKED = "";
+  try {
+    if (MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")) PICKED = "video/webm;codecs=vp8,opus";
+    else if (MediaRecorder.isTypeSupported("video/webm")) PICKED = "video/webm";
+  } catch (e) {}
+  return PICKED;
 }
 
 function exState(msg) { $("exstate").textContent = msg; }
@@ -1457,19 +1606,22 @@ function exportSegment(seg) {
         if (at) stream.addTrack(at);
       } catch (e) {}
       var mime = pickMime();
-      var opts = { videoBitsPerSecond: 7000000, audioBitsPerSecond: 128000 };
+      var kpx = (QUAL.w * QUAL.h) / (720 * 1280);
+      var opts = { videoBitsPerSecond: Math.round(7000000 * kpx), audioBitsPerSecond: 128000 };
       if (mime) opts.mimeType = mime;
       chunks = [];
       try { rec = new MediaRecorder(stream, opts); }
       catch (e) { reject(e); return; }
       rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
       rec.onerror = function (e) { reject(e.error || new Error("recorder error")); };
-      rec.onstop = function () {
+      rec.onstop = async function () {
         try { srcNode.disconnect(destNode); } catch (e) {}
         if (!chunks.length) { reject(new Error("empty recording")); return; }
         var type = (chunks[0].type || rec.mimeType || "video/webm").split(";")[0];
         var blob = new Blob(chunks, { type: type });
         var ext = type.indexOf("mp4") >= 0 ? "mp4" : "webm";
+        var pic = await blobHasPicture(blob);
+        if (!pic) { reject(new Error("التسجيل طلع من غير صورة على المتصفح ده")); return; }
         seg.url = URL.createObjectURL(blob);
         seg.mime = type;
         seg.size = blob.size;
@@ -1487,6 +1639,23 @@ function exportSegment(seg) {
         exState("بيتصدّر مقطع " + segmentIndex(expSeg) + " من " + segments.length + " · " + Math.round(pct * 100) + "% · باقي " + fmt(expLen - el));
       }, 400);
     });
+  });
+}
+
+
+function blobHasPicture(blob) {
+  return new Promise(function (res) {
+    var url = URL.createObjectURL(blob);
+    var v = document.createElement("video");
+    v.muted = true; v.src = url;
+    var to = setTimeout(function () { URL.revokeObjectURL(url); res(false); }, 3000);
+    v.onloadedmetadata = function () {
+      clearTimeout(to);
+      var ok = v.videoWidth > 0 && v.videoHeight > 0;
+      URL.revokeObjectURL(url);
+      res(ok);
+    };
+    v.onerror = function () { clearTimeout(to); URL.revokeObjectURL(url); res(false); };
   });
 }
 
@@ -1518,6 +1687,9 @@ async function runQueue() {
   video.pause();
   try { ensureAudio(); if (audioCtx.state === "suspended") await audioCtx.resume(); }
   catch (e) { showBanner("warn", "مش قادر أوصل لصوت الفيديو، المقاطع هتتصدّر من غير صوت."); }
+
+  exState("بيفحص صيغة التسجيل…");
+  await probeMime();
 
   for (var i = 0; i < todo.length; i++) {
     var seg = todo[i];
