@@ -251,7 +251,7 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
     <button class="btn small bgm" data-mode="audio">ريلز من غير صورة</button>
     <button class="btn small bgm" data-mode="original">زي ما هي</button>
     <button class="btn small bgm" data-mode="blur">مموّه</button>
-    <button class="btn small bgm" data-mode="image">مجلس</button>
+    <button class="btn small bgm" data-mode="image">خلفية متحركة</button>
     <button class="btn small bgm" data-mode="color">لون</button>
   </div>
   <div class="qrow" style="margin-top:10px">
@@ -280,10 +280,10 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
       <input type="range" id="bgblur" min="2" max="60" value="24" style="width:100%">
     </div>
     <div style="display:none" id="imgwrap">
-      <label class="lbl" style="margin-top:8px">اختار خلفية</label>
+      <label class="lbl" style="margin-top:8px">اختار الخلفية</label>
       <div id="imgrow" class="thumbs"></div>
-      <label class="sw" id="cyclerow" style="display:none;margin-top:10px"><input type="checkbox" id="bgcycle"> بدّل الخلفية كل مقطع</label>
-      <p class="note" id="audionote" style="display:none">الوضع ده بياخد الصوت بس: مفيش صورة من الفيديو خالص، خلفية المجلس بتتحرك ببطء (زوم/بان هادي) والكلام بيتكتب فوقها بكلمة بكلمة. من غير إزالة خلفية ومن غير أي تحميل موديل.</p>
+      <label class="sw" id="cyclerow" style="display:none;margin-top:10px"><input type="checkbox" id="bgcycle"> غيّر الخلفية مع الوقت (كل ٩ ثواني)</label>
+      <p class="note" id="audionote" style="display:none">الوضع ده بياخد الصوت بس: مفيش صورة من الفيديو خالص. الخلفية مرسومة على الكانفس: بتتحرك ببطء (زوم/بان/إضاءة) وبتتغيّر كل ٩ ثواني بمزج هادي، والكلام بيتكتب فوقها بكلمة بكلمة. من غير إزالة خلفية، ومن غير صور تتحمّل، ومن غير أي موديل.</p>
     </div>
     <div id="colorrow" style="display:none;margin-top:8px">
       <label class="lbl">اللون</label>
@@ -339,14 +339,16 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
 </details>
 
 <script>
-var BG_IMAGES = [
-  { n: "قبة", src: "bg-1.jpg" },
-  { n: "أقواس", src: "bg-2.jpg" },
-  { n: "أعمدة", src: "bg-3.jpg" },
-  { n: "مجلس", src: "bg-4.jpg" },
-  { n: "مشربية", src: "bg-5.jpg" },
-  { n: "نقش", src: "bg-6.jpg" }
+/* animated backgrounds drawn on the canvas: no image files, no downloads,
+   same motion in the preview and in the export */
+var BG_STYLES = [
+  { id: "grad", n: "تدرّج متحرك" },
+  { id: "pattern", n: "زخرفة" },
+  { id: "mosque", n: "مسجد" },
+  { id: "bokeh", n: "نجوم" },
+  { id: "beams", n: "ضوء" }
 ];
+var BG_IMAGES = BG_STYLES;
 </script>
 
 <script>
@@ -408,35 +410,17 @@ var QUAL = { w: 720, h: 1280 };
 try { if (localStorage.getItem("reel_quality") === "1080") { QUAL.w = 1080; QUAL.h = 1920; } } catch (e) {}
 function scaleK() { return QUAL.w / 720; }
 
-var BG = { mode: "original", image: 0, blur: 44, color: "#14102e", cycle: false };
+var BG = { mode: "original", image: 0, blur: 44, color: "#14102e", cycle: true };
 var CAP = { pos: "bottom", offset: 0 };
 var FIT = { mode: "reels" };
 var CAPS = { on: true, muted: true };
 try { var cs = JSON.parse(localStorage.getItem("reel_caps") || "null"); if (cs) { CAPS.on = cs.on !== false; } } catch (e) {}
 try { var fj = JSON.parse(localStorage.getItem("reel_fit") || "null"); if (fj && fj.mode) FIT.mode = fj.mode; } catch (e) {}
 try { var cj = JSON.parse(localStorage.getItem("reel_cap") || "null"); if (cj) { CAP.pos = cj.pos || "bottom"; CAP.offset = cj.offset || 0; } } catch (e) {}
-try { var bgj = JSON.parse(localStorage.getItem("reel_bg") || "null"); if (bgj) { BG.mode = bgj.mode || BG.mode; BG.image = bgj.image || 0; BG.blur = bgj.blur || 24; BG.color = bgj.color || BG.color; BG.cycle = bgj.cycle === true; } } catch (e) {}
+try { var bgj = JSON.parse(localStorage.getItem("reel_bg") || "null"); if (bgj) { BG.mode = bgj.mode || BG.mode; BG.image = bgj.image || 0; BG.blur = bgj.blur || 24; BG.color = bgj.color || BG.color; BG.cycle = bgj.cycle !== false; } } catch (e) {}
 var bgSmall = document.createElement("canvas"); bgSmall.width = 120; bgSmall.height = 214;
 var bgSmallX = bgSmall.getContext("2d");
-/* images are separate files, loaded after first paint (see boot) */
-var BG_LOADED = false;
-function loadBgImages() {
-  if (BG_LOADED || typeof BG_IMAGES === "undefined") return;
-  BG_LOADED = true;
-  BG_IMAGES.forEach(function (o) {
-    if (!o.img) { o.img = new Image(); o.img.decoding = "async"; }
-    o.img.onload = function () { window.forceRedraw = true; };
-    o.img.onerror = function () { o.err = true; };
-    if (!o.img.getAttribute("src")) o.img.src = o.src;
-    if (o.thumb && !o.thumb.getAttribute("src")) o.thumb.src = o.src;
-  });
-}
-function bgImg(i) {
-  if (typeof BG_IMAGES === "undefined" || !BG_IMAGES.length) return null;
-  var o = BG_IMAGES[((i % BG_IMAGES.length) + BG_IMAGES.length) % BG_IMAGES.length];
-  return o && o.img && o.img.complete && o.img.naturalWidth ? o.img : null;
-}
-
+function bgImg(i) { return null; }   /* no image files any more: see c2 */
 var S = {
   ready: false, dur: 0, trimA: 0, trimB: 0, playing: false, exporting: false,
   zoom: 1, focus: 0.18, band: false, bandY: 0.12, bandH: 0.12,
@@ -502,58 +486,199 @@ function imageOverlays() {
   ctx.fillStyle = b; ctx.fillRect(0, H - 440, W, 440);
 }
 
-/* ---- "ريلز من غير صورة": still images with a slow Ken Burns move ---- */
+/* ---------- animated backgrounds (drawn, not photos) ----------
+   Every style is a pure function of p (0..1 through the segment), so the
+   preview and the exported file move identically and nothing can stutter. */
+function stGradient(p) {
+  var g = ctx.createLinearGradient(0, 0, W * 0.35, H);
+  g.addColorStop(0, "#1d1447"); g.addColorStop(0.5, "#130d2c"); g.addColorStop(1, "#0a0718");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  var cx1 = W * (0.30 + 0.12 * Math.sin(p * 2.0)), cy1 = H * (0.26 + 0.07 * Math.cos(p * 1.7));
+  var r1 = ctx.createRadialGradient(cx1, cy1, 0, cx1, cy1, H * 0.56);
+  r1.addColorStop(0, "rgba(122,88,240,0.55)"); r1.addColorStop(1, "rgba(122,88,240,0)");
+  ctx.fillStyle = r1; ctx.fillRect(0, 0, W, H);
+  var cx2 = W * (0.74 - 0.10 * Math.cos(p * 1.5)), cy2 = H * (0.60 + 0.09 * Math.sin(p * 1.9));
+  var r2 = ctx.createRadialGradient(cx2, cy2, 0, cx2, cy2, H * 0.44);
+  r2.addColorStop(0, "rgba(233,200,129,0.20)"); r2.addColorStop(1, "rgba(233,200,129,0)");
+  ctx.fillStyle = r2; ctx.fillRect(0, 0, W, H);
+}
+
+function star8(cx, cy, R, r) {
+  ctx.beginPath();
+  for (var k = 0; k < 16; k++) {
+    var ang = (Math.PI / 8) * k - Math.PI / 2, rad = (k % 2) ? r : R;
+    var x = cx + Math.cos(ang) * rad, y = cy + Math.sin(ang) * rad;
+    if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+  }
+  ctx.closePath(); ctx.stroke();
+}
+function stPattern(p) {
+  var g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#150f36"); g.addColorStop(1, "#090615");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.rotate(0.05 + 0.10 * p);
+  var s = 1.02 + 0.07 * p;
+  ctx.scale(s, s);
+  ctx.translate(-W / 2, -H / 2 + (p - 0.5) * 26);
+  var cell = 150, i, j;
+  for (i = -2; i < W / cell + 2; i++) {
+    for (j = -2; j < H / cell + 2; j++) {
+      ctx.strokeStyle = "rgba(233,200,129,0.17)";
+      ctx.lineWidth = 2.2;
+      star8(i * cell + ((j % 2) ? cell / 2 : 0), j * cell, 50, 21);
+      ctx.strokeStyle = "rgba(139,108,255,0.14)";
+      ctx.lineWidth = 1.6;
+      star8(i * cell + ((j % 2) ? cell / 2 : 0), j * cell, 21, 9);
+    }
+  }
+  ctx.restore();
+  var vg = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.20, W / 2, H * 0.45, H * 0.75);
+  vg.addColorStop(0, "rgba(9,6,21,0)"); vg.addColorStop(1, "rgba(9,6,21,0.75)");
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+}
+
+function stMosque(p) {
+  var g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#0d0922"); g.addColorStop(0.55, "#1a1136"); g.addColorStop(1, "#090615");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  var glowA = 0.15 + 0.05 * Math.sin(p * Math.PI * 2);
+  var glow = ctx.createRadialGradient(W / 2, H * 0.56, 0, W / 2, H * 0.56, H * 0.52);
+  glow.addColorStop(0, "rgba(233,200,129," + glowA.toFixed(3) + ")");
+  glow.addColorStop(1, "rgba(233,200,129,0)");
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  var pan = (p - 0.5) * 30;
+  for (var k = 0; k < 3; k++) {
+    var sc = 1 + k * 0.30, aw = 290 * sc, ah = 500 * sc;
+    var x = W / 2 + pan * (1 + k * 0.35) - aw / 2, y = H * 0.74 - ah;
+    ctx.strokeStyle = "rgba(233,200,129," + (0.26 - k * 0.07).toFixed(3) + ")";
+    ctx.lineWidth = 3 - k * 0.6;
+    ctx.beginPath();
+    ctx.moveTo(x, y + ah);
+    ctx.lineTo(x, y + ah * 0.36);
+    ctx.quadraticCurveTo(x, y, x + aw / 2, y - ah * 0.07);
+    ctx.quadraticCurveTo(x + aw, y, x + aw, y + ah * 0.36);
+    ctx.lineTo(x + aw, y + ah);
+    ctx.stroke();
+  }
+  var fg = ctx.createLinearGradient(0, H * 0.70, 0, H);
+  fg.addColorStop(0, "rgba(10,7,22,0)"); fg.addColorStop(1, "rgba(10,7,22,0.85)");
+  ctx.fillStyle = fg; ctx.fillRect(0, H * 0.70, W, H * 0.30);
+}
+
+var dotGold = null, dotViolet = null;
+function makeDot(color) {
+  var c = document.createElement("canvas"); c.width = c.height = 96;
+  var g = c.getContext("2d");
+  var rg = g.createRadialGradient(48, 48, 0, 48, 48, 48);
+  rg.addColorStop(0, color); rg.addColorStop(0.45, color.replace(/[\d.]+\)$/, "0.35)"));
+  rg.addColorStop(1, color.replace(/[\d.]+\)$/, "0)"));
+  g.fillStyle = rg; g.fillRect(0, 0, 96, 96);
+  return c;
+}
+function stBokeh(p) {
+  if (!dotGold) { dotGold = makeDot("rgba(233,200,129,0.55)"); dotViolet = makeDot("rgba(150,120,255,0.5)"); }
+  var g = ctx.createLinearGradient(0, 0, W * 0.4, H);
+  g.addColorStop(0, "#170f3a"); g.addColorStop(1, "#08061a");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  var seed = 7;
+  function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  for (var i = 0; i < 34; i++) {
+    var bx = rnd() * W, by = rnd() * H, r = 18 + rnd() * 58;
+    var drift = (p - 0.5) * (40 + rnd() * 90);
+    var y = (by + drift + H) % H;
+    var d = (i % 3 === 0) ? dotGold : dotViolet;
+    ctx.globalAlpha = 0.35 + 0.35 * Math.abs(Math.sin(i + p * 2));
+    ctx.drawImage(d, bx - r, y - r, r * 2, r * 2);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function stBeams(p) {
+  var g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#0e0a24"); g.addColorStop(1, "#0a0718");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (var k = 0; k < 4; k++) {
+    var off = ((p * 1.2 + k * 0.28) % 1.6) - 0.3;
+    var x = off * W;
+    ctx.save();
+    ctx.translate(x, H / 2);
+    ctx.rotate(-0.42);
+    var lg = ctx.createLinearGradient(-90, 0, 90, 0);
+    var a = k % 2 ? 0.10 : 0.16;
+    lg.addColorStop(0, "rgba(233,200,129,0)");
+    lg.addColorStop(0.5, "rgba(233,200,129," + a + ")");
+    lg.addColorStop(1, "rgba(233,200,129,0)");
+    ctx.fillStyle = lg;
+    ctx.fillRect(-90, -H, 180, H * 2);
+    ctx.restore();
+  }
+  var vg = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.22, W / 2, H * 0.45, H * 0.78);
+  vg.addColorStop(0, "rgba(10,7,24,0)"); vg.addColorStop(1, "rgba(10,7,24,0.7)");
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+}
+
+var STYLE_DRAW = { grad: stGradient, pattern: stPattern, mosque: stMosque, bokeh: stBokeh, beams: stBeams };
+
+function styleIndex(i) {
+  var n = BG_STYLES.length || 1;
+  return ((i % n) + n) % n;
+}
+function drawStyleBackdrop(i, p, alpha) {
+  var st = BG_STYLES[styleIndex(i)];
+  var fn = st && STYLE_DRAW[st.id];
+  if (!fn) { ctx.fillStyle = "#0b0818"; ctx.fillRect(0, 0, W, H); return; }
+  ctx.save();
+  if (alpha != null && alpha < 1) ctx.globalAlpha = clamp(alpha, 0, 1);
+  fn(clamp(p, 0, 1));
+  ctx.restore();
+}
+
+/* thumbnails are rendered from the same code, so they can never go stale */
+var thumbSrc = document.createElement("canvas");
+function renderStyleThumb(i, cv) {
+  if (!thumbSrc.width) { thumbSrc.width = W; thumbSrc.height = H; }
+  var keep = ctx;
+  ctx = thumbSrc.getContext("2d");
+  try { drawStyleBackdrop(i, 0.42, 1); } catch (e) {}
+  ctx = keep;
+  var g = cv.getContext("2d");
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.drawImage(thumbSrc, 0, 0, cv.width, cv.height);
+}
+
+/* ---- "ريلز من غير صورة": the style set with a slow move ---- */
 function segOrder() {
   for (var i = 0; i < segments.length; i++) if (segments[i].id === activeId) return i;
   return 0;
 }
 function audioBgIndex() {
   if (!BG.cycle) return BG.image;
-  return segOrder() % (BG_IMAGES && BG_IMAGES.length ? BG_IMAGES.length : 1);
+  return segOrder() % (BG_STYLES.length || 1);
 }
-/* p: 0..1 through the segment. Linear on purpose: no easing overshoot, no jitter. */
-function drawKenBurns(img, p, alpha) {
-  if (!img) return false;
-  var s0 = Math.max(W / img.naturalWidth, H / img.naturalHeight);
-  var z = 1.06 + 0.10 * clamp(p, 0, 1);
-  var dw = img.naturalWidth * s0 * z, dh = img.naturalHeight * s0 * z;
-  var dx = (W - dw) * (0.42 + 0.16 * clamp(p, 0, 1));
-  var dy = (H - dh) * (0.52 - 0.12 * clamp(p, 0, 1));
-  ctx.save();
-  if (alpha != null && alpha < 1) ctx.globalAlpha = clamp(alpha, 0, 1);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(img, dx, dy, dw, dh);
-  ctx.restore();
-  return true;
-}
+/* one style per block of BG_BLOCK seconds, slow move inside each block,
+   cross-fade on the boundary: the background changes over time but never jumps */
+var BG_BLOCK = 9, BG_FADE = 1.2;
 function drawAudioBackdrop(rel, segLen) {
-  var p = clamp(rel / Math.max(0.2, segLen), 0, 1);
-  var curI = audioBgIndex();
-  var cur = bgImg(curI);
-  var drawn = false;
-  if (!drawn && BG.cycle && rel < 0.9) {
-    var prev = bgImg(curI - 1);
-    if (prev && prev !== cur) {
-      drawn = drawKenBurns(cur, p, 1) || drawn;
-      /* cross-fade from the previous segment's background */
-      drawn = drawKenBurns(prev, 1, 1 - smooth(rel / 0.9)) || drawn;
-    }
+  var n = BG_STYLES.length || 1;
+  var base = audioBgIndex();
+  var block = BG.cycle ? Math.floor(rel / BG_BLOCK) : 0;
+  var inBlock = BG.cycle ? rel - block * BG_BLOCK : rel;
+  var span = BG.cycle ? BG_BLOCK : Math.max(0.2, segLen);
+  var p = clamp(inBlock / span, 0, 1);
+  var curI = styleIndex(base + block);
+  drawStyleBackdrop(curI, p, 1);
+  if (BG.cycle && block > 0 && inBlock < BG_FADE) {
+    drawStyleBackdrop(styleIndex(curI - 1), 1, 1 - smooth(inBlock / BG_FADE));
   }
-  if (!drawn) drawn = drawKenBurns(cur, p, 1);
-  if (!drawn) { ctx.fillStyle = "#140f2e"; ctx.fillRect(0, 0, W, H); }
   imageOverlays();
 }
 
 function drawBackdrop(rel, segLen) {
   var mode = BG.mode;
   if (mode === "image") {
-    var img = bgImg(BG.image);
-    if (img) {
-      var s = Math.max(W / img.naturalWidth, H / img.naturalHeight);
-      var dw = img.naturalWidth * s, dh = img.naturalHeight * s;
-      ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
-    } else { ctx.fillStyle = "#140f2e"; ctx.fillRect(0, 0, W, H); }
+    drawStyleBackdrop(BG.image, clamp((rel || 0) / Math.max(0.2, segLen || 1), 0, 1), 1);
     imageOverlays();
     return;
   }
@@ -1598,19 +1723,25 @@ function renderSegments() {
 }
 
 /* ---------- transport ---------- */
-$("seek").addEventListener("input", function () {
+function seekToValue(v) {
   var s = activeSeg();
-  if (!s) return;
-  var t = s.start + (parseInt(this.value, 10) / 1000) * (s.end - s.start);
-  try { video.currentTime = clamp(t, s.start, Math.max(s.start, s.end - 0.05)); } catch (e) {}
+  var a = s ? s.start : 0, b = s ? s.end : (S.dur || 0);
+  if (!b) return;
+  var t = a + clamp(v, 0, 1) * (b - a);
+  try { video.currentTime = clamp(t, a, Math.max(a, b - 0.05)); } catch (e) {}
   forceRedraw = true;
-});
+  $("tnow").textContent = fmt(video.currentTime || 0);
+}
+/* works with no segment at all (whole video) and with the active segment */
+$("seek").addEventListener("input", function () { seekToValue(parseInt(this.value, 10) / 1000); });
+$("seek").addEventListener("change", function () { seekToValue(parseInt(this.value, 10) / 1000); });
 function updateTimeUI() {
   var s = activeSeg();
   $("tnow").textContent = fmt(video.currentTime || 0);
   $("tdur").textContent = fmt(S.dur);
-  if (document.activeElement !== $("seek") && s) {
-    var p = clamp(((video.currentTime || 0) - s.start) / Math.max(0.1, s.end - s.start), 0, 1);
+  if (document.activeElement !== $("seek")) {
+    var a = s ? s.start : 0, b = s ? s.end : (S.dur || 0);
+    var p = clamp(((video.currentTime || 0) - a) / Math.max(0.1, b - a), 0, 1);
     $("seek").value = String(Math.round(p * 1000));
   }
 }
@@ -1730,11 +1861,13 @@ function setBgMode(m) {
   if (typeof BG_IMAGES === "undefined") return;
   var row = $("imgrow");
   BG_IMAGES.forEach(function (o, i) {
-    var im = document.createElement("img");
-    im.className = "thumb"; im.alt = o.n; im.loading = "lazy"; im.decoding = "async";
-    im.addEventListener("click", function () { BG.image = i; saveBg(); syncBgUI(); forceRedraw = true; drawFrame(); });
-    o.thumb = im;
-    row.appendChild(im);
+    var cv = document.createElement("canvas");
+    cv.className = "thumb"; cv.width = 58; cv.height = 103;
+    cv.title = o.n;
+    cv.addEventListener("click", function () { BG.image = i; saveBg(); syncBgUI(); forceRedraw = true; drawFrame(); });
+    try { renderStyleThumb(i, cv); } catch (e) {}
+    o.thumb = cv;
+    row.appendChild(cv);
   });
   document.querySelectorAll(".bgm").forEach(function (b) {
     b.addEventListener("click", function () { setBgMode(b.getAttribute("data-mode")); });
@@ -2463,10 +2596,6 @@ function clearVideo() {
   applyQuality();
   segLine(BG.mode === "audio" ? "off" : "idle");
   requestAnimationFrame(tick);
-  /* backgrounds are separate files: start them only after the first paint */
-  requestAnimationFrame(function () {
-    requestAnimationFrame(function () { setTimeout(loadBgImages, 0); });
-  });
   if (document.fonts && document.fonts.load) {
     Promise.all([document.fonts.load("900 60px KufiReel"), document.fonts.load("700 33px KufiReel")])
       .then(function () { forceRedraw = true; drawFrame(); })
