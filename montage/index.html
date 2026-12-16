@@ -208,6 +208,11 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
     <button class="btn small bgm" data-mode="image">صورة</button>
     <button class="btn small bgm" data-mode="color">لون</button>
   </div>
+  <div class="qrow" style="margin-top:10px">
+    <span class="qlab">الكادر</span>
+    <button class="btn small fitm" data-fit="reels">ريلز</button>
+    <button class="btn small fitm" data-fit="full">من غير قص</button>
+  </div>
   <div class="exstate" id="segstate" style="display:none"></div>
   <div class="qrow" style="margin-top:10px">
     <span class="qlab">مكان الكابشن</span>
@@ -350,6 +355,8 @@ function scaleK() { return QUAL.w / 720; }
 
 var BG = { mode: "original", image: 0, blur: 44, color: "#14102e" };
 var CAP = { pos: "bottom", offset: 0 };
+var FIT = { mode: "reels" };
+try { var fj = JSON.parse(localStorage.getItem("reel_fit") || "null"); if (fj && fj.mode) FIT.mode = fj.mode; } catch (e) {}
 try { var cj = JSON.parse(localStorage.getItem("reel_cap") || "null"); if (cj) { CAP.pos = cj.pos || "bottom"; CAP.offset = cj.offset || 0; } } catch (e) {}
 try { var bgj = JSON.parse(localStorage.getItem("reel_bg") || "null"); if (bgj) { BG.mode = bgj.mode || BG.mode; BG.image = bgj.image || 0; BG.blur = bgj.blur || 24; BG.color = bgj.color || BG.color; } } catch (e) {}
 var bgSmall = document.createElement("canvas"); bgSmall.width = 120; bgSmall.height = 214;
@@ -452,6 +459,15 @@ function drawBackdrop() {
     return;
   }
   if (mode === "color") { ctx.fillStyle = BG.color; ctx.fillRect(0, 0, W, H); return; }
+  if (mode === "original" && FIT.mode === "full" && S.bgReady) {
+    ctx.imageSmoothingEnabled = true;
+    var z2 = 1.14, bw2 = W * z2, bh2 = H * z2;
+    ctx.drawImage(bgSmall, (W - bw2) / 2, (H - bh2) / 2, bw2, bh2);
+    var bv = ctx.createRadialGradient(W / 2, H * 0.46, H * 0.28, W / 2, H * 0.46, H * 0.78);
+    bv.addColorStop(0, "rgba(0,0,0,0)"); bv.addColorStop(1, "rgba(0,0,0,0.34)");
+    ctx.fillStyle = bv; ctx.fillRect(0, 0, W, H);
+    return;
+  }
   ctx.fillStyle = "#0b0818"; ctx.fillRect(0, 0, W, H);
 }
 
@@ -493,6 +509,11 @@ function drawCardBase() {
 <script>
 function personRect() {
   var vw = video.videoWidth || 720, vh = video.videoHeight || 1280;
+  if (FIT.mode === "full") {
+    var sc = Math.min(CARD.w / vw, CARD.h / vh);
+    var w2 = vw * sc, h2 = vh * sc;
+    return { dx: CARD.x + (CARD.w - w2) / 2, dy: CARD.y + (CARD.h - h2) / 2, dw: w2, dh: h2 };
+  }
   var s = Math.max(CARD.w / vw, CARD.h / vh) * S.zoom;
   s = Math.max(s, CARD.w / vw, CARD.h / vh);   /* never leave a gap: always cover */
   var dw = vw * s, dh = vh * s;
@@ -783,7 +804,7 @@ function drawFrame() {
   ctx.setTransform(k, 0, 0, k, 0, 0);
   var segLen = Math.max(0.1, S.trimB - S.trimA);
   var rel = clamp((video.currentTime || 0) - S.trimA, 0, segLen);
-  if (BG.mode === "blur" && !S.bgReady) buildBlurBackdrop();
+  if ((BG.mode === "blur" || FIT.mode === "full") && !S.bgReady) buildBlurBackdrop();
   drawBackdrop();
   if (!S.ready || !video.videoWidth) return;
   if (video.readyState >= 2) drawPerson();
@@ -1373,6 +1394,20 @@ function syncCapUI() {
   });
   $("capoffset").addEventListener("input", function () { CAP.offset = parseInt(this.value, 10) || 0; saveCap(); forceRedraw = true; });
   syncCapUI();
+})();
+
+function syncFitUI() { document.querySelectorAll(".fitm").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-fit") === FIT.mode); }); }
+(function initFitUI() {
+  document.querySelectorAll(".fitm").forEach(function (b) {
+    b.addEventListener("click", function () {
+      FIT.mode = b.getAttribute("data-fit");
+      try { localStorage.setItem("reel_fit", JSON.stringify(FIT)); } catch (e) {}
+      syncFitUI();
+      if (FIT.mode === "full" && !S.bgReady) buildBlurBackdrop();
+      forceRedraw = true;
+    });
+  });
+  syncFitUI();
 })();
 </script>
 
