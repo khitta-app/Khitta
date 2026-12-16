@@ -590,15 +590,24 @@ function drawBackdrop(rel, segLen) {
   ctx.fillStyle = "#0b0818"; ctx.fillRect(0, 0, W, H);
 }
 
+/* The blur is for the real background only. The person is never blurred: his
+   layer is drawn sharp on top of this. The backdrop is built from the frame's
+   own edge strips (where the background is), stretched and softened, so there
+   is never a blurred copy of him sitting behind him. */
 function buildBlurBackdrop() {
   if (!S.ready || video.readyState < 2 || !video.videoWidth) return;
   var vw = video.videoWidth, vh = video.videoHeight;
-  var s = Math.max(bgSmall.width / vw, bgSmall.height / vh);
-  var dw = vw * s, dh = vh * s;
+  var bw = bgSmall.width, bh = bgSmall.height;
+  var ex = Math.max(2, Math.round(vw * 0.07)), ey = Math.max(2, Math.round(vh * 0.07));
+  var hw = bw / 2, hh = bh / 2;
   bgSmallX.setTransform(1, 0, 0, 1, 0, 0);
-  bgSmallX.clearRect(0, 0, bgSmall.width, bgSmall.height);
-  bgSmallX.filter = "blur(" + (BG.blur / 4).toFixed(1) + "px)";
-  bgSmallX.drawImage(video, (bgSmall.width - dw) / 2, (bgSmall.height - dh) / 2, dw, dh);
+  bgSmallX.clearRect(0, 0, bw, bh);
+  bgSmallX.imageSmoothingEnabled = true;
+  bgSmallX.filter = "blur(" + Math.max(3, BG.blur / 5).toFixed(1) + "px)";
+  bgSmallX.drawImage(video, 0, 0, ex, vh, -6, -6, hw + 12, bh + 12);
+  bgSmallX.drawImage(video, vw - ex, 0, ex, vh, hw - 6, -6, hw + 12, bh + 12);
+  bgSmallX.drawImage(video, 0, 0, vw, ey, -6, -6, bw + 12, hh + 12);
+  bgSmallX.drawImage(video, 0, vh - ey, vw, ey, -6, hh - 6, bw + 12, hh + 12);
   bgSmallX.filter = "none";
   S.bgReady = true;
   forceRedraw = true;
