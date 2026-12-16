@@ -60,6 +60,9 @@ self.addEventListener('activate', function(e){
 /* ------------------------------------------------------------------ fetch */
 self.addEventListener('fetch', function(e){
   var req = e.request;
+  var p = '';
+  try{ p = new URL(req.url).pathname; }catch(err){}
+  if(p.indexOf('/montage/') !== -1){ e.respondWith(fetch(req)); return; }
   if(req.method !== 'GET') return;
 
   var url;
