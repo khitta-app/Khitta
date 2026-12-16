@@ -15,7 +15,7 @@
   --ok:#6fd39a;--warn:#f0b46a;--err:#ff8b8b;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;overflow-x:hidden;touch-action:pan-y;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+html,body{margin:0;padding:0;overflow-x:hidden;touch-action:pan-y;-webkit-text-size-adjust:100%}
 body{
   background:radial-gradient(120% 70% at 50% -10%,#1d1446 0%,#0a0818 55%) fixed,#0a0818;
   color:var(--ink);
@@ -33,9 +33,7 @@ section{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,25
 .stage{padding:0;overflow:hidden;background:#07060f}
 canvas#out{display:block;width:100%;height:auto;aspect-ratio:720/1280;background:#07060f}
 .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);font-size:13.5px;padding:24px;pointer-events:none}
-.stagewrap{position:relative;touch-action:pan-y}
-section.stage{touch-action:pan-y}
-canvas#out{touch-action:pan-y}
+.stagewrap{position:relative}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .btn{
   appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--ink);
@@ -62,9 +60,9 @@ textarea{resize:vertical;line-height:1.5}
 input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:26px;background:transparent}
 input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:3px;background:rgba(255,255,255,.14)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;margin-top:-6px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
-.track{position:relative;height:46px;border-radius:12px;background:linear-gradient(180deg,#191235,#100c26);border:1px solid var(--line);margin:8px 0 2px;touch-action:none;overflow:hidden;direction:ltr}
+.track{position:relative;height:46px;border-radius:12px;background:linear-gradient(180deg,#191235,#100c26);border:1px solid var(--line);margin:8px 0 2px;overflow:hidden;direction:ltr}
 .track .fill{position:absolute;top:0;bottom:0;left:0;width:0;background:linear-gradient(180deg,rgba(139,108,255,.34),rgba(139,108,255,.18));border-inline:1px solid rgba(139,108,255,.55)}
-.track .h{position:absolute;top:50%;width:26px;height:34px;margin-top:-17px;border-radius:8px;background:#efeaff;border:1px solid rgba(255,255,255,.6);box-shadow:0 3px 10px rgba(0,0,0,.55);display:grid;place-items:center;cursor:grab;touch-action:none}
+.track .h{position:absolute;top:50%;width:26px;height:34px;margin-top:-17px;border-radius:8px;background:#efeaff;border:1px solid rgba(255,255,255,.6);box-shadow:0 3px 10px rgba(0,0,0,.55);display:grid;place-items:center;cursor:grab}
 .track .h::after{content:"";width:2px;height:14px;border-radius:2px;background:#8b6cff;box-shadow:4px 0 0 #8b6cff,-4px 0 0 #8b6cff}
 .track .h:active{cursor:grabbing}
 .tick{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.07)}
@@ -2145,29 +2143,7 @@ function clearVideo() {
   }
 })();
 
-/* pinch-zoom + double-tap only. One-finger scrolling is never touched. */
-document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
-document.addEventListener("gesturechange", function (e) { e.preventDefault(); }, { passive: false });
-document.addEventListener("gestureend", function (e) { e.preventDefault(); }, { passive: false });
-var __lastTap = 0, __tapMoved = false, __tapX = 0, __tapY = 0;
-document.addEventListener("touchstart", function (e) {
-  if (e.touches && e.touches.length > 1) { e.preventDefault(); __tapMoved = true; return; }
-  __tapMoved = false;
-  var t = e.touches && e.touches[0];
-  if (t) { __tapX = t.clientX; __tapY = t.clientY; }
-}, { passive: false });
-document.addEventListener("touchmove", function (e) {
-  if (e.touches && e.touches.length > 1) { e.preventDefault(); return; }
-  var t = e.touches && e.touches[0];
-  if (t && (Math.abs(t.clientX - __tapX) > 10 || Math.abs(t.clientY - __tapY) > 10)) __tapMoved = true;
-}, { passive: false });
-document.addEventListener("touchend", function (e) {
-  if (__tapMoved) { __lastTap = 0; return; }   /* that was a scroll, not a tap */
-  var now = Date.now();
-  if (now - __lastTap < 320) e.preventDefault();
-  __lastTap = now;
-}, { passive: false });
-document.addEventListener("dblclick", function (e) { e.preventDefault(); }, { passive: false });
+/* no touch handlers at all: one-finger scroll and pinch-zoom both stay native. */
 </script>
 
 <script>
