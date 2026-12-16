@@ -255,6 +255,11 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
     <button class="btn small bgm" data-mode="color">لون</button>
   </div>
   <div class="qrow" style="margin-top:10px">
+    <span class="qlab">شكل الفيديو</span>
+    <button class="btn small laym" data-lay="card">بطاقة</button>
+    <button class="btn small laym" data-lay="full">ملء الشاشة</button>
+  </div>
+  <div class="qrow" style="margin-top:10px">
     <span class="qlab">الكادر</span>
     <button class="btn small fitm" data-fit="reels">ريلز</button>
     <button class="btn small fitm" data-fit="full">من غير قص</button>
@@ -282,6 +287,9 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
     <div style="display:none" id="imgwrap">
       <label class="lbl" style="margin-top:8px">اختار الخلفية</label>
       <div id="imgrow" class="thumbs"></div>
+      <label class="sw" style="margin-top:10px"><input type="checkbox" id="bgmotion"> حركة الخلفية (لما تتقفل تبقى ثابتة)</label>
+      <label class="lbl" style="margin-top:8px">تمويه الخلفية</label>
+      <input type="range" id="bgblur2" min="0" max="26" value="0" step="1" style="width:100%">
       <label class="sw" id="cyclerow" style="display:none;margin-top:10px"><input type="checkbox" id="bgcycle"> غيّر الخلفية مع الوقت (كل ٩ ثواني)</label>
       <p class="note" id="audionote" style="display:none">الوضع ده بياخد الصوت بس: مفيش صورة من الفيديو خالص. الخلفية مرسومة على الكانفس: بتتحرك ببطء (زوم/بان/إضاءة) وبتتغيّر كل ٩ ثواني بمزج هادي، والكلام بيتكتب فوقها بكلمة بكلمة. من غير إزالة خلفية، ومن غير صور تتحمّل، ومن غير أي موديل.</p>
     </div>
@@ -328,7 +336,6 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
     <label class="lbl" style="margin-top:12px">نص البيل فوق (سيبـه فاضي ومش هيظهر)</label>
     <input type="text" id="pilltext" placeholder="مثال: سيرة النبي ﷺ" value="">
 
-    <input type="range" id="bandy" min="0" max="100" value="12" step="1" style="width:100%">
     <div style="margin-top:12px">
       <label class="lbl">تكبير الشخص داخل الكادر</label>
       <input type="range" id="zoom" min="100" max="130" value="100" step="1" style="width:100%">
@@ -408,16 +415,33 @@ var grainPat = ctx.createPattern(grain, "repeat");
 
 var QUAL = { w: 720, h: 1280 };
 try { if (localStorage.getItem("reel_quality") === "1080") { QUAL.w = 1080; QUAL.h = 1920; } } catch (e) {}
-function scaleK() { return QUAL.w / 720; }
+var PREVIEW_K = 0.62;   /* the preview canvas is smaller than the export; same drawing code */
+function scaleK() { return canvas.width / 720; }
 
-var BG = { mode: "original", image: 0, blur: 44, color: "#14102e", cycle: true };
+/* card layout = the reel frame from the reference; full = the old full-bleed */
+function applyLayout() {
+  if (LAYOUT.mode === "card") {
+    CARD.x = 24; CARD.y = 352; CARD.w = 672; CARD.h = 778; CARD.r = 28;
+    PROG.x = 36; PROG.y = 1242; PROG.w = 648; PROG.h = 6;
+  } else {
+    CARD.x = 0; CARD.y = 0; CARD.w = 720; CARD.h = 1280; CARD.r = 0;
+    PROG.x = 36; PROG.y = 1244; PROG.w = 648; PROG.h = 9;
+  }
+  STRIP_H = 214;
+  STRIP_TOP = CARD.y + CARD.h - STRIP_H;
+  if (pc) { pc.width = Math.round(CARD.w * scaleK()); pc.height = Math.round(CARD.h * scaleK()); }
+}
+
+var BG = { mode: "original", image: 0, blur: 44, color: "#14102e", cycle: true, motion: true, bgBlur: 0 };
+var LAYOUT = { mode: "card" };
+try { var lj = JSON.parse(localStorage.getItem("reel_layout") || "null"); if (lj && lj.mode) LAYOUT.mode = lj.mode; } catch (e) {}
 var CAP = { pos: "bottom", offset: 0 };
 var FIT = { mode: "reels" };
 var CAPS = { on: true, muted: true };
 try { var cs = JSON.parse(localStorage.getItem("reel_caps") || "null"); if (cs) { CAPS.on = cs.on !== false; } } catch (e) {}
 try { var fj = JSON.parse(localStorage.getItem("reel_fit") || "null"); if (fj && fj.mode) FIT.mode = fj.mode; } catch (e) {}
 try { var cj = JSON.parse(localStorage.getItem("reel_cap") || "null"); if (cj) { CAP.pos = cj.pos || "bottom"; CAP.offset = cj.offset || 0; } } catch (e) {}
-try { var bgj = JSON.parse(localStorage.getItem("reel_bg") || "null"); if (bgj) { BG.mode = bgj.mode || BG.mode; BG.image = bgj.image || 0; BG.blur = bgj.blur || 24; BG.color = bgj.color || BG.color; BG.cycle = bgj.cycle !== false; } } catch (e) {}
+try { var bgj = JSON.parse(localStorage.getItem("reel_bg") || "null"); if (bgj) { BG.mode = bgj.mode || BG.mode; BG.image = bgj.image || 0; BG.blur = bgj.blur || 24; BG.color = bgj.color || BG.color; BG.cycle = bgj.cycle !== false; BG.motion = bgj.motion !== false; BG.bgBlur = bgj.bgBlur || 0; } } catch (e) {}
 var bgSmall = document.createElement("canvas"); bgSmall.width = 120; bgSmall.height = 214;
 var bgSmallX = bgSmall.getContext("2d");
 function bgImg(i) { return null; }   /* no image files any more: see c2 */
@@ -478,6 +502,7 @@ function roundRect(c, x, y, w, h, r) {
 
 /* darkening for caption legibility lives on the background only */
 function imageOverlays() {
+  if (LAYOUT.mode === "card") return;
   var t = ctx.createLinearGradient(0, 0, 0, 440);
   t.addColorStop(0, "rgba(8,6,20,0.74)"); t.addColorStop(1, "rgba(8,6,20,0)");
   ctx.fillStyle = t; ctx.fillRect(0, 0, W, 440);
@@ -635,6 +660,24 @@ function drawStyleBackdrop(i, p, alpha) {
   ctx.restore();
 }
 
+/* background blur level + still/animated, applied to the background layer only */
+var bgLayer = null;
+function paintStyle(i, p, alpha) {
+  var pp = BG.motion ? p : 0.5;
+  var blur = BG.bgBlur || 0;
+  if (!blur) { drawStyleBackdrop(i, pp, alpha); return; }
+  if (!bgLayer) { bgLayer = document.createElement("canvas"); bgLayer.width = W; bgLayer.height = H; }
+  var keep = ctx;
+  ctx = bgLayer.getContext("2d");
+  drawStyleBackdrop(i, pp, 1);
+  ctx = keep;
+  ctx.save();
+  if (alpha != null && alpha < 1) ctx.globalAlpha = clamp(alpha, 0, 1);
+  ctx.filter = "blur(" + blur + "px)";
+  ctx.drawImage(bgLayer, -blur * 2, -blur * 2, W + blur * 4, H + blur * 4);
+  ctx.restore();
+}
+
 /* thumbnails are rendered from the same code, so they can never go stale */
 var thumbSrc = document.createElement("canvas");
 function renderStyleThumb(i, cv) {
@@ -668,17 +711,23 @@ function drawAudioBackdrop(rel, segLen) {
   var span = BG.cycle ? BG_BLOCK : Math.max(0.2, segLen);
   var p = clamp(inBlock / span, 0, 1);
   var curI = styleIndex(base + block);
-  drawStyleBackdrop(curI, p, 1);
+  paintStyle(curI, p, 1);
   if (BG.cycle && block > 0 && inBlock < BG_FADE) {
-    drawStyleBackdrop(styleIndex(curI - 1), 1, 1 - smooth(inBlock / BG_FADE));
+    paintStyle(styleIndex(curI - 1), 1, 1 - smooth(inBlock / BG_FADE));
   }
   imageOverlays();
 }
 
 function drawBackdrop(rel, segLen) {
   var mode = BG.mode;
+  /* card layout: the frame behind the card is the soft gradient by default */
+  if (LAYOUT.mode === "card" && mode === "original") {
+    paintStyle(0, clamp((rel || 0) / Math.max(0.2, segLen || 1), 0, 1), 1);
+    imageOverlays();
+    return;
+  }
   if (mode === "image") {
-    drawStyleBackdrop(BG.image, clamp((rel || 0) / Math.max(0.2, segLen || 1), 0, 1), 1);
+    paintStyle(BG.image, clamp((rel || 0) / Math.max(0.2, segLen || 1), 0, 1), 1);
     imageOverlays();
     return;
   }
@@ -815,7 +864,8 @@ function lookFilter(seg) {
 function drawPerson() {
   var r = personRect();
   var seg = activeSeg();
-  var wantBg = (!seg || seg.bg !== false) && BG.mode !== "original";
+  /* in the card layout the speaker's own frame fills the card: no cutout at all */
+  var wantBg = LAYOUT.mode !== "card" && (!seg || seg.bg !== false) && BG.mode !== "original";
   var masked = wantBg && !S.seg.fallback && S.seg.frames > 0 && S.seg.personFrac > 0.006 && S.seg.personFrac < 0.94;
   S.seg.soft = !!(wantBg && !masked);
 
@@ -826,6 +876,21 @@ function drawPerson() {
     ctx.globalAlpha = 0.5; ctx.filter = "blur(" + (22 * k).toFixed(1) + "px)";
     ctx.drawImage(mc, r.dx, r.dy + 16, r.dw, r.dh);
     ctx.restore();
+  }
+
+  /* no cutout needed (the card layout): draw the frame straight into the canvas,
+     one blit instead of two */
+  if (!wantBg) {
+    ctx.save();
+    roundRect(ctx, CARD.x, CARD.y, CARD.w, CARD.h, CARD.r);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "medium";
+    ctx.filter = lookFilter(seg);
+    ctx.drawImage(video, r.dx, r.dy, r.dw, r.dh);
+    ctx.filter = "none";
+    ctx.restore();
+    return;
   }
 
   pctx.setTransform(k, 0, 0, k, 0, 0);
@@ -935,6 +1000,245 @@ function drawPill() {
 </script>
 
 <script>
+/* ---------- the reel layout (card) ----------
+   brand strip at the top, purple kicker, big white headline, the speaker in a
+   rounded card, the caption inside the card bottom, a small label under the
+   card, a thin gold progress bar at the bottom. */
+var FONT = "KufiReel";
+
+function activeBeatAt(rel, segLen) {
+  var list = getBeats();
+  for (var i = 0; i < list.length; i++) {
+    var b = list[i];
+    var end = (b.end != null && b.end > b.start) ? b.end : ((i + 1 < list.length) ? list[i + 1].start : segLen);
+    if (rel >= b.start && rel < end) return b;
+  }
+  return null;
+}
+function beatAlpha(beat, rel, segLen) {
+  var list = getBeats(), idx = list.indexOf(beat);
+  if (idx < 0) return 1;
+  var start = beat.start;
+  var end = (beat.end != null && beat.end > beat.start) ? beat.end : ((idx + 1 < list.length) ? list[idx + 1].start : segLen);
+  var a = 1;
+  if (rel < start) return 0;
+  if (rel < start + 0.18) a = smooth((rel - start) / 0.18);
+  if (rel > end - 0.18) a = Math.min(a, smooth(1 - (rel - (end - 0.18)) / 0.18));
+  return clamp(a, 0, 1);
+}
+
+function drawBrand() {
+  var raw = (typeof PILL_TEXT === "string" ? PILL_TEXT : "").trim();
+  if (!raw) return;
+  if (brandCv && brandKey === raw && brandCv.width === W) { ctx.drawImage(brandCv, 0, 0); return; }
+  brandKey = raw;
+  if (!brandCv || brandCv.width !== W) { brandCv = document.createElement("canvas"); brandCv.width = W; brandCv.height = H; }
+  var keep = ctx;
+  ctx = brandCv.getContext("2d");
+  ctx.clearRect(0, 0, W, H);
+  drawBrandNow(raw);
+  ctx = keep;
+  ctx.drawImage(brandCv, 0, 0);
+}
+var brandKey = null;
+function drawBrandNow(raw) {
+  var label = raw.replace(/\s*\uFDFA\s*$/, ""), glyph = raw.indexOf("\uFDFA") >= 0 ? "\uFDFA" : "";
+  var fs = 25, gs = 17, icon = 21, gap = 9;
+  ctx.save();
+  ctx.direction = "rtl"; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+  ctx.font = font(fs, 700);
+  var tw = ctx.measureText(label).width;
+  ctx.font = font(gs, 700);
+  var gw = glyph ? ctx.measureText(glyph).width + 5 : 0;
+  var total = icon + gap + tw + gw;
+  var x = (W - total) / 2, y = 58;
+  ctx.globalAlpha = 0.52;
+  ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 1.7;
+  ctx.lineJoin = "round"; ctx.lineCap = "round";
+  var bx = x, by = y - icon / 2;
+  ctx.beginPath();
+  ctx.moveTo(bx, by + 4);
+  ctx.quadraticCurveTo(bx + icon * 0.28, by, bx + icon / 2, by + 3);
+  ctx.quadraticCurveTo(bx + icon * 0.72, by, bx + icon, by + 4);
+  ctx.lineTo(bx + icon, by + icon - 4);
+  ctx.quadraticCurveTo(bx + icon * 0.72, by + icon - 7, bx + icon / 2, by + icon - 4);
+  ctx.quadraticCurveTo(bx + icon * 0.28, by + icon - 7, bx, by + icon - 4);
+  ctx.closePath(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bx + icon / 2, by + 3); ctx.lineTo(bx + icon / 2, by + icon - 4); ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.9)";
+  ctx.textAlign = "right";
+  ctx.font = font(fs, 700);
+  ctx.fillText(label, x + total, y + 1);
+  if (glyph) {
+    ctx.font = font(gs, 700);
+    ctx.fillText(glyph, x + total - tw - 5, y);
+  }
+  ctx.restore();
+}
+
+function drawKickerHeadline(rel, segLen) {
+  var beat = activeBeatAt(rel, segLen);
+  if (!beat) return;
+  var a = beatAlpha(beat, rel, segLen);
+  if (a <= 0.01) return;
+  var kicker = (beat.kicker || "").trim();
+  var head = (beat.headline || "").trim();
+  var top = 118;
+  ctx.save();
+  ctx.direction = "rtl"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.globalAlpha = a;
+  if (kicker) {
+    ctx.font = font(23, 700);
+    ctx.letterSpacing = "3.5px";
+    ctx.fillStyle = "#b49bff";
+    ctx.fillText(kicker.toUpperCase(), W / 2, top + 14);
+    ctx.letterSpacing = "0px";
+    top += 40;
+  }
+  if (head) {
+    var maxW = 640, size = 58, lines = wrapLines(head, maxW, size, 900);
+    for (; size >= 32; size -= 2) {
+      lines = wrapLines(head, maxW, size, 900);
+      if (lines.length <= 2) break;
+    }
+    if (lines.length > 2) lines = lines.slice(0, 2);
+    var lh = size * 1.18;
+    ctx.font = font(size, 900);
+    ctx.shadowColor = "rgba(120,90,240,0.42)"; ctx.shadowBlur = 18; ctx.shadowOffsetY = 3;
+    ctx.fillStyle = "#ffffff";
+    for (var i = 0; i < lines.length; i++) {
+      ctx.fillText(lines[i], W / 2, top + 30 + lh * (i + 0.5));
+    }
+  }
+  ctx.restore();
+}
+
+/* the caption lives inside the card, over a soft dark gradient */
+function drawCaptionInCard(rel, segLen) {
+  var sg0 = activeSeg();
+  if (!CAPS.on || (sg0 && sg0.caps === false)) return;
+  var beat = activeBeatAt(rel, segLen);
+  var cap = beat ? (beat.caption || "").trim() : "";
+  var gTop = CARD.y + CARD.h - 330;
+  ctx.save();
+  roundRect(ctx, CARD.x, CARD.y, CARD.w, CARD.h, CARD.r);
+  ctx.clip();
+  if (cap) {
+    var g = ctx.createLinearGradient(0, gTop, 0, CARD.y + CARD.h);
+    g.addColorStop(0, "rgba(8,6,20,0)");
+    g.addColorStop(0.45, "rgba(8,6,20,0.55)");
+    g.addColorStop(1, "rgba(8,6,20,0.88)");
+    ctx.fillStyle = g;
+    ctx.fillRect(CARD.x, gTop, CARD.w, CARD.h - (gTop - CARD.y));
+  }
+  ctx.restore();
+  if (!cap) {
+    if (!S.exporting && LAYOUT.mode === "card") {
+      ctx.save();
+      ctx.direction = "rtl"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = font(24, 700);
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.fillText("مفيش كلام هنا — ضيف نص من كارت المقطع", W / 2, CARD.y + CARD.h - 70);
+      ctx.restore();
+    }
+    return;
+  }
+  var a = beatAlpha(beat, rel, segLen);
+  var maxW = CARD.w - 96, size = 56, lines = wrapLines(cap, maxW, size, 900);
+  for (; size >= 30; size -= 2) {
+    lines = wrapLines(cap, maxW, size, 900);
+    if (lines.length <= 3) break;
+  }
+  if (lines.length > 3) lines = lines.slice(0, 3);
+  var lh = size * 1.2;
+  var blockH = lines.length * lh;
+  var bottom = CARD.y + CARD.h - 42;
+  var y0 = bottom - blockH;
+  ctx.save();
+  ctx.direction = "rtl"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.globalAlpha = a;
+  ctx.font = font(size, 900);
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(8,5,20,0.5)"; ctx.lineWidth = Math.max(3, size * 0.075);
+  ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3;
+  for (var k = 0; k < lines.length; k++) ctx.strokeText(lines[k], W / 2, y0 + lh * (k + 0.5));
+  ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.fillStyle = "#ffffff";
+  for (var m = 0; m < lines.length; m++) ctx.fillText(lines[m], W / 2, y0 + lh * (m + 0.5));
+  ctx.restore();
+}
+
+function drawLabelBelow(rel, segLen) {
+  var beat = activeBeatAt(rel, segLen);
+  var lab = beat ? (beat.label || "").trim() : "";
+  if (!lab) return;
+  var a = beatAlpha(beat, rel, segLen);
+  if (a <= 0.01) return;
+  ctx.save();
+  ctx.direction = "rtl"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.globalAlpha = a * 0.8;
+  ctx.font = font(26, 700);
+  ctx.fillStyle = "rgba(255,255,255,0.75)";
+  ctx.fillText(lab, W / 2, CARD.y + CARD.h + 48);
+  ctx.restore();
+}
+
+var cardShadowCv = null, brandCv = null;
+function drawCardShadow() {
+  if (!cardShadowCv || cardShadowCv.width !== W) {
+    cardShadowCv = document.createElement("canvas");
+    cardShadowCv.width = W; cardShadowCv.height = H;
+    var g = cardShadowCv.getContext("2d");
+    g.shadowColor = "rgba(0,0,0,0.55)";
+    g.shadowBlur = 46;
+    g.shadowOffsetY = 18;
+    roundRect(g, CARD.x, CARD.y, CARD.w, CARD.h, CARD.r);
+    g.fillStyle = "#1a1233";
+    g.fill();
+  }
+  ctx.drawImage(cardShadowCv, 0, 0);
+}
+
+/* the pill used by the full-bleed layout */
+function drawPill() {
+  var raw = (typeof PILL_TEXT === "string" ? PILL_TEXT : "").trim();
+  if (!raw) return;
+  var label = raw.replace(/\s*\uFDFA\s*$/, ""), glyph = raw.indexOf("\uFDFA") >= 0 ? "\uFDFA" : "";
+  var fs = 33, gs = 21, padX = 22, icon = 26, gapIcon = 13, gapG = 7;
+  ctx.font = font(fs, 700);
+  var tw = ctx.measureText(label).width;
+  ctx.font = font(gs, 700);
+  var gw = ctx.measureText(glyph).width;
+  var pw = tw + gapG + gw + padX * 2 + icon + gapIcon;
+  var ph = 62, px = (W - pw) / 2, py = 92;
+  ctx.save();
+  roundRect(ctx, px, py, pw, ph, ph / 2);
+  ctx.fillStyle = "rgba(255,255,255,0.055)"; ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.20)"; ctx.lineWidth = 1.3; ctx.stroke();
+  ctx.restore();
+  ctx.save();
+  ctx.direction = "rtl"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  var mid = py + ph / 2 + 1;
+  ctx.font = font(fs, 700); ctx.fillStyle = "rgba(255,255,255,0.96)";
+  ctx.fillText(label, px + pw - padX, mid);
+  ctx.font = font(gs, 700); ctx.fillStyle = "rgba(255,255,255,0.92)";
+  ctx.fillText(glyph, px + pw - padX - tw - gapG, mid + 1);
+  var bx = px + padX - 2, by = py + ph / 2 - icon / 2;
+  ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = 2.1;
+  ctx.lineJoin = "round"; ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(bx, by + 4);
+  ctx.quadraticCurveTo(bx + icon * 0.28, by, bx + icon / 2, by + 3);
+  ctx.quadraticCurveTo(bx + icon * 0.72, by, bx + icon, by + 4);
+  ctx.lineTo(bx + icon, by + icon - 4);
+  ctx.quadraticCurveTo(bx + icon * 0.72, by + icon - 7, bx + icon / 2, by + icon - 4);
+  ctx.quadraticCurveTo(bx + icon * 0.28, by + icon - 7, bx, by + icon - 4);
+  ctx.closePath(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bx + icon / 2, by + 3); ctx.lineTo(bx + icon / 2, by + icon - 4); ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- the old full-bleed layout (kept as an option) ---------- */
 function drawHeadline(rel, segLen) {
   var list = getBeats();
   if (!list.length) return;
@@ -958,16 +1262,15 @@ function drawHeadline(rel, segLen) {
       lines = wrapLines(text, 640, size, 900);
       if (lines.length * size * 1.16 <= maxH) break;
     }
-    var fit = { size: size, lines: lines };
     var lh = size * 1.16;
     var total = lines.length * lh;
     var cy = 176 + maxH / 2;
 
     ctx.globalAlpha = a;
     ctx.shadowColor = "rgba(6,4,18,0.55)"; ctx.shadowBlur = 22; ctx.shadowOffsetY = 5;
-    ctx.fillStyle = "#ffffff"; ctx.font = font(fit.size, 900);
-    for (var k = 0; k < fit.lines.length; k++) {
-      ctx.fillText(fit.lines[k], W / 2, cy - total / 2 + lh * (k + 0.5));
+    ctx.fillStyle = "#ffffff"; ctx.font = font(size, 900);
+    for (var k = 0; k < lines.length; k++) {
+      ctx.fillText(lines[k], W / 2, cy - total / 2 + lh * (k + 0.5));
     }
     ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
   }
@@ -977,12 +1280,7 @@ function drawHeadline(rel, segLen) {
 function drawStrip(rel, segLen) {
   var sg0 = activeSeg();
   if (!CAPS.on || (sg0 && sg0.caps === false)) return;
-  var list = getBeats(), beat = null;
-  for (var i = 0; i < list.length; i++) {
-    var b0 = list[i];
-    var end = (b0.end != null && b0.end > b0.start) ? b0.end : ((i + 1 < list.length) ? list[i + 1].start : segLen);
-    if (rel >= b0.start && rel < end) { beat = b0; break; }
-  }
+  var list = getBeats(), beat = activeBeatAt(rel, segLen);
 
   var pos = CAP.pos || "bottom";
   var baseTop = pos === "top" ? 150 : pos === "middle" ? (H / 2 - 70) : STRIP_TOP;
@@ -1047,8 +1345,6 @@ function drawStrip(rel, segLen) {
     ctx.font = font(chosen.size, 900);
     var y0 = top + kH + (kicker ? kGap : 0);
     var lh = chosen.size * 1.2;
-    /* soft dark edge first, then the white fill: readable over a bright mosque
-       wall without turning into a box behind the text */
     ctx.lineJoin = "round"; ctx.miterLimit = 2;
     ctx.strokeStyle = "rgba(8,5,20,0.62)"; ctx.lineWidth = Math.max(3, chosen.size * 0.09);
     ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3;
@@ -1076,9 +1372,11 @@ function drawProgress(p) {
 </script>
 
 <script>
-function applyQuality() {
+function applyQuality(full) {
+  var kk = (full || S.exporting) ? 1 : PREVIEW_K;
+  canvas.width = Math.round(QUAL.w * kk);
+  canvas.height = Math.round(QUAL.h * kk);
   var k = scaleK();
-  canvas.width = QUAL.w; canvas.height = QUAL.h;
   ctx = canvas.getContext("2d", { alpha: false });
   grainPat = ctx.createPattern(grain, "repeat");
   pc.width = Math.round(CARD.w * k); pc.height = Math.round(CARD.h * k);
@@ -1094,29 +1392,57 @@ function drawFrame() {
   var segLen = Math.max(0.1, S.trimB - S.trimA);
   var rel = clamp((video.currentTime || 0) - S.trimA, 0, segLen);
   if ((BG.mode === "blur" || FIT.mode === "full") && !S.bgReady) buildBlurBackdrop();
+  var card = LAYOUT.mode === "card";
   drawBackdrop(rel, segLen);
+  if (card) drawCardShadow();
+  if (BG.mode === "audio" && card) {
+    /* no video: the card becomes a window onto the same background */
+    ctx.save();
+    roundRect(ctx, CARD.x, CARD.y, CARD.w, CARD.h, CARD.r);
+    ctx.clip();
+    var ai = audioBgIndex();
+    paintStyle(ai, 0.15 + 0.7 * clamp(rel / Math.max(0.2, segLen), 0, 1), 1);
+    var sh = ctx.createLinearGradient(0, CARD.y, 0, CARD.y + CARD.h);
+    sh.addColorStop(0, "rgba(8,6,20,0.35)"); sh.addColorStop(0.5, "rgba(8,6,20,0)"); sh.addColorStop(1, "rgba(8,6,20,0.45)");
+    ctx.fillStyle = sh; ctx.fillRect(CARD.x, CARD.y, CARD.w, CARD.h);
+    ctx.restore();
+  }
   if (BG.mode !== "audio") {
-    if (!S.ready || !video.videoWidth) return;
+    if (!S.ready || !video.videoWidth) {
+      drawBrand(); if (card) { drawKickerHeadline(rel, segLen); drawCaptionInCard(rel, segLen); drawLabelBelow(rel, segLen); }
+      drawProgress(rel / segLen);
+      return;
+    }
     if (video.readyState >= 2) drawPerson();
   }
   if (S.band) {
+    ctx.save();
+    if (card) { roundRect(ctx, CARD.x, CARD.y, CARD.w, CARD.h, CARD.r); ctx.clip(); }
     var bh = clamp(S.bandH, 0.03, 0.6) * H, by = clamp(S.bandY, 0, 1) * H - bh / 2;
     var capTop = (CAP.pos === "top" ? 150 : CAP.pos === "middle" ? (H / 2 - 70) : STRIP_TOP) + (CAP.offset || 0);
     if (by < capTop + 170 && by + bh > capTop - 20) {
       by = Math.max(8, capTop - bh - 26);
     }
     var bg2 = ctx.createLinearGradient(0, by, 0, by + bh);
-    bg2.addColorStop(0, "rgba(20,14,46,0)");
-    bg2.addColorStop(0.18, "rgba(20,14,46,0.99)");
-    bg2.addColorStop(0.82, "rgba(20,14,46,0.99)");
-    bg2.addColorStop(1, "rgba(20,14,46,0)");
+    bg2.addColorStop(0, "rgba(14,10,34,0)");
+    bg2.addColorStop(0.12, "rgba(14,10,34,1)");
+    bg2.addColorStop(0.88, "rgba(14,10,34,1)");
+    bg2.addColorStop(1, "rgba(14,10,34,0)");
     ctx.fillStyle = bg2;
     ctx.fillRect(0, Math.max(0, by - 26), W, bh + 52);
+    ctx.restore();
   }
 
-  drawPill();
-  drawHeadline(rel, segLen);
-  drawStrip(rel, segLen);
+  drawBrand();
+  if (card) {
+    drawKickerHeadline(rel, segLen);
+    drawCaptionInCard(rel, segLen);
+    drawLabelBelow(rel, segLen);
+  } else {
+    drawPill();
+    drawHeadline(rel, segLen);
+    drawStrip(rel, segLen);
+  }
   drawProgress(rel / segLen);
   if (S.exporting && S.vtrack && S.vtrack.requestFrame) { try { S.vtrack.requestFrame(); } catch (e) {} }
 }
@@ -1375,6 +1701,7 @@ var segX = segCanvas.getContext("2d", { willReadFrequently: false });
 
 var SEG_STARTED = false;
 function ensureSeg() {
+  if (LAYOUT.mode === "card") return;   /* the card shows the video as it is */
   if (BG.mode === "original" || BG.mode === "audio") return;
   if (SEG_STARTED) return;
   var s0 = activeSeg();
@@ -1384,6 +1711,7 @@ function ensureSeg() {
 }
 
 function maybeSegment() {
+  if (LAYOUT.mode === "card") return;
   var s0 = activeSeg();
   if (s0 && s0.bg === false) return;
   if (BG.mode === "original" || BG.mode === "audio") return;
@@ -1520,7 +1848,14 @@ function renderBeats() {
     c.addEventListener("input", function () { b.caption = c.value; forceRedraw = true; });
     brow.appendChild(k); brow.appendChild(c);
 
-    row.appendChild(head); row.appendChild(h); row.appendChild(brow);
+    var lrow = document.createElement("div"); lrow.className = "brow";
+    var lb = document.createElement("input");
+    lb.type = "text"; lb.className = "bk"; lb.value = b.label || "";
+    lb.setAttribute("placeholder", "الليبل الصغير تحت الكارد");
+    lb.addEventListener("input", function () { b.label = lb.value; forceRedraw = true; });
+    lrow.appendChild(lb);
+
+    row.appendChild(head); row.appendChild(h); row.appendChild(brow); row.appendChild(lrow);
     host.appendChild(row);
   });
 }
@@ -1840,6 +2175,8 @@ function syncBgUI() {
   if ($("cyclerow")) $("cyclerow").style.display = BG.mode === "audio" ? "flex" : "none";
   if ($("audionote")) $("audionote").style.display = BG.mode === "audio" ? "block" : "none";
   if ($("bgcycle")) $("bgcycle").checked = BG.cycle === true;
+  if ($("bgmotion")) $("bgmotion").checked = BG.motion !== false;
+  if ($("bgblur2")) $("bgblur2").value = String(BG.bgBlur || 0);
   document.querySelectorAll(".thumb").forEach(function (t, i) { t.classList.toggle("on", i === BG.image); });
 }
 function setBgMode(m) {
@@ -1879,6 +2216,14 @@ function setBgMode(m) {
   if ($("bgcycle")) $("bgcycle").addEventListener("change", function () {
     BG.cycle = this.checked; saveBg(); forceRedraw = true; drawFrame();
   });
+  if ($("bgmotion")) {
+    $("bgmotion").checked = BG.motion !== false;
+    $("bgmotion").addEventListener("change", function () { BG.motion = this.checked; saveBg(); forceRedraw = true; drawFrame(); });
+  }
+  if ($("bgblur2")) {
+    $("bgblur2").value = String(BG.bgBlur || 0);
+    $("bgblur2").addEventListener("input", function () { BG.bgBlur = parseInt(this.value, 10) || 0; saveBg(); forceRedraw = true; drawFrame(); });
+  }
   $("bgcolor").value = BG.color;
   $("bgcolor").addEventListener("input", function () { BG.color = this.value; saveBg(); forceRedraw = true; });
   syncBgUI();
@@ -1895,6 +2240,18 @@ function syncCapUI() {
   });
   $("capoffset").addEventListener("input", function () { CAP.offset = parseInt(this.value, 10) || 0; saveCap(); forceRedraw = true; });
   syncCapUI();
+})();
+
+function syncLayoutUI() { document.querySelectorAll(".laym").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-lay") === LAYOUT.mode); }); }
+(function initLayoutUI() {
+  document.querySelectorAll(".laym").forEach(function (b) {
+    b.addEventListener("click", function () {
+      LAYOUT.mode = b.getAttribute("data-lay");
+      try { localStorage.setItem("reel_layout", JSON.stringify(LAYOUT)); } catch (e) {}
+      applyLayout(); syncLayoutUI(); applyQuality(); forceRedraw = true; drawFrame();
+    });
+  });
+  syncLayoutUI();
 })();
 
 function syncFitUI() { document.querySelectorAll(".fitm").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-fit") === FIT.mode); }); }
@@ -2593,6 +2950,7 @@ function clearVideo() {
   renderBeats();
   renderSegments();
   renderMeta();
+  applyLayout();
   applyQuality();
   segLine(BG.mode === "audio" ? "off" : "idle");
   requestAnimationFrame(tick);
@@ -2629,8 +2987,18 @@ function pickMime() {
   return "";
 }
 
-/* some Chrome builds claim MP4 support but write audio only.
-   Record a 300ms probe and check the file really has a picture. */
+/* Chrome can claim MP4 and still write WebM, so the bytes decide */
+async function sniffContainer(blob) {
+  try {
+    var head = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+    if (head[0] === 0x1A && head[1] === 0x45 && head[2] === 0xDF && head[3] === 0xA3) return "video/webm";
+    for (var i = 4; i < 12; i++) {
+      if (head[i] === 0x66 && head[i + 1] === 0x74 && head[i + 2] === 0x79 && head[i + 3] === 0x70) return "video/mp4";
+    }
+  } catch (e) {}
+  return (blob.type || "video/webm").split(";")[0];
+}
+
 async function probeMime() {
   if (PICKED !== null) return PICKED;
   for (var i = 0; i < MIME_LIST.length; i++) {
@@ -2689,9 +3057,200 @@ function ensureAudio() {
   try { srcNode.connect(audioCtx.destination); } catch (e) {}
 }
 
+/* ---------- real MP4: WebCodecs (H.264) + an MP4 muxer ----------
+   MediaRecorder only ever gives us WebM on most phones, and WebM does not
+   upload to WhatsApp or Instagram. This path encodes the canvas to H.264 and
+   the sound to AAC (Opus if the device has no AAC encoder) and muxes a real
+   .mp4 file. Falls back to MediaRecorder if the browser can't do it. */
+var MP4_LIB_URL = "https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.0/+esm";
+var MP4_LIB = null;
+var WC_DEAD = false;
+
+/* mono PCM at the audio context's rate, decoded once (short files only) */
+async function audioForExport(seg, sr) {
+  if (S.dur > 240) return null;
+  if (!TX.audio48 || TX.audio48sr !== sr) {
+    var res = await fetch(video.src);
+    var ab = await res.arrayBuffer();
+    var oac = new OfflineAudioContext(1, 1, sr);
+    var buf = await oac.decodeAudioData(ab);
+    var out = new Float32Array(buf.length);
+    buf.copyFromChannel(out, 0, 0);
+    TX.audio48 = out; TX.audio48sr = sr;
+  }
+  return TX.audio48;
+}
+
+async function exportMP4(seg) {
+  if (WC_DEAD) throw new Error("webcodecs off");
+  if (!window.VideoEncoder || !window.AudioEncoder || !window.MediaStreamTrackProcessor) throw new Error("no webcodecs");
+  var W = QUAL.w, H = QUAL.h;
+  var kpx = (W * H) / (720 * 1280);
+  var vcfg = { codec: "avc1.42001f", width: W, height: H, bitrate: Math.round(12000000 * kpx), framerate: 30, avc: { format: "avc" } };
+  var vsup = await VideoEncoder.isConfigSupported(vcfg);
+  if (!vsup || !vsup.supported) { WC_DEAD = true; throw new Error("no h264 encoder"); }
+  if (!MP4_LIB) MP4_LIB = await import(MP4_LIB_URL);
+
+  ensureAudio();
+  if (audioCtx.state === "suspended") { try { await audioCtx.resume(); } catch (e) {} }
+  var sr = audioCtx.sampleRate || 48000;
+  var acfg = { codec: "mp4a.40.2", sampleRate: sr, numberOfChannels: 1, bitrate: 128000 };
+  var asup = null;
+  try { asup = await AudioEncoder.isConfigSupported(acfg); } catch (e) {}
+  var aCodec = (asup && asup.supported) ? "mp4a.40.2" : "opus";
+  if (aCodec === "opus") acfg = { codec: "opus", sampleRate: sr, numberOfChannels: 1, bitrate: 128000 };
+
+  var Muxer = MP4_LIB.Muxer, Target = MP4_LIB.ArrayBufferTarget;
+  var mux = new Muxer({
+    target: new Target(),
+    video: { codec: "avc", width: W, height: H },
+    audio: { codec: aCodec === "mp4a.40.2" ? "aac" : "opus", sampleRate: sr, numberOfChannels: 1 },
+    fastStart: "in-memory",
+    firstTimestampBehavior: "offset"
+  });
+
+  var encErr = null;
+  function fixMeta(meta) {
+    if (meta && meta.decoderConfig && !meta.decoderConfig.colorSpace) {
+      meta.decoderConfig.colorSpace = { primaries: "bt709", transfer: "bt709", matrix: "bt709", fullRange: false };
+    }
+    return meta;
+  }
+  var venc = new VideoEncoder({
+    output: function (chunk, meta) { try { mux.addVideoChunk(chunk, fixMeta(meta)); } catch (e) { encErr = e; } },
+    error: function (e) { encErr = e; }
+  });
+  venc.configure(vcfg);
+  var aenc = new AudioEncoder({
+    output: function (chunk, meta) { try { mux.addAudioChunk(chunk, meta); } catch (e) { encErr = e; } },
+    error: function (e) { encErr = e; }
+  });
+  aenc.configure(acfg);
+
+  /* audio: for anything up to four minutes, decode it once and encode the exact
+     range, so the track is always complete and exactly in sync. Longer files use
+     the live track reader instead of blowing up memory. */
+  var sr48 = audioCtx.sampleRate || 48000;
+  var pcm = null;
+  try { pcm = await audioForExport(seg, sr48); } catch (e) { pcm = null; }
+  if (pcm) {
+    var a0 = Math.floor(seg.start * sr48), a1 = Math.min(pcm.length, Math.floor(seg.end * sr48));
+    var step = sr48;
+    for (var off = a0; off < a1; off += step) {
+      var n = Math.min(step, a1 - off);
+      try {
+        var ad1 = new AudioData({
+          format: "f32-planar", sampleRate: sr48, numberOfFrames: n, numberOfChannels: 1,
+          timestamp: Math.round((off - a0) / sr48 * 1e6), data: pcm.slice(off, off + n)
+        });
+        aenc.encode(ad1); ad1.close();
+      } catch (e) { encErr = e; break; }
+    }
+    await aenc.flush();
+  }
+
+  var dest = audioCtx.createMediaStreamDestination();
+  try { dest.channelCount = 1; dest.channelCountMode = "explicit"; } catch (e) {}
+  try { srcNode.disconnect(); } catch (e) {}
+  srcNode.connect(dest);
+  var proc = new MediaStreamTrackProcessor({ track: dest.stream.getAudioTracks()[0] });
+  var reader = pcm ? null : proc.readable.getReader();
+  var aBase = null, aT0 = null, audioChunks = 0;
+  var audioDone = false;
+  if (reader) (async function () {
+    try {
+      while (true) {
+        var r = await reader.read();
+        if (r.done) break;
+        var ad = r.value;
+        if (aBase == null) aBase = (aT0 != null) ? aT0 : ad.timestamp;
+        var ts = Math.max(0, Math.round((ad.timestamp / 1e6 - aBase) * 1e6));
+        if (ts <= expLen * 1e6 + 200000) {
+          try {
+            var pl = { planeIndex: 0 };
+            var buf = new ArrayBuffer(ad.allocationSize(pl));
+            ad.copyTo(buf, pl);
+            var ad2 = new AudioData({
+              format: ad.format, sampleRate: ad.sampleRate, numberOfFrames: ad.numberOfFrames,
+              numberOfChannels: ad.numberOfChannels, timestamp: ts, data: buf
+            });
+            aenc.encode(ad2); ad2.close(); audioChunks++;
+          } catch (e) { encErr = e; }
+        }
+        ad.close();
+        if (ts > expLen * 1e6 + 100000) break;
+      }
+    } catch (e) { /* reader cancelled */ }
+    audioDone = true;
+  })();
+
+  await waitSeek(seg.start);
+  video.muted = false;
+  aT0 = audioCtx.currentTime;          /* the audio clock is the master for the muxed timestamps */
+  await video.play().catch(function () {});
+  var frames = 0, lastT = -1, minStep = 1 / 30 - 0.004;
+  await new Promise(function (resolve) {
+    function loop() {
+      if (encErr) { resolve(); return; }
+      var t = video.currentTime || 0;
+      if (t - lastT >= minStep || lastT < 0) {
+        drawFrame();
+        var ts = Math.max(0, Math.round((t - seg.start) * 1e6));
+        try {
+          var fr = new VideoFrame(canvas, { timestamp: ts, duration: 33333 });
+          venc.encode(fr, { keyFrame: frames % 60 === 0 });
+          fr.close(); frames++;
+        } catch (e) { encErr = e; }
+        lastT = t;
+      }
+      var el = Math.max(0, t - seg.start);
+      $("progfill").style.width = (clamp(el / expLen, 0, 1) * 100).toFixed(1) + "%";
+      if (t >= seg.end - 0.03 || video.ended) { resolve(); return; }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  });
+  try { video.pause(); } catch (e) {}
+  if (reader) {
+    var until = Date.now() + 4000;
+    while (!audioDone && Date.now() < until) await new Promise(function (r) { setTimeout(r, 50); });
+    try { await reader.cancel(); } catch (e) {}
+  }
+  try { srcNode.disconnect(dest); srcNode.connect(audioCtx.destination); } catch (e) {}
+
+  await venc.flush(); venc.close();
+  try { if (reader) await aenc.flush(); aenc.close(); } catch (e) {}
+  if (encErr) throw encErr;
+  if (!frames) throw new Error("no frames encoded");
+
+  mux.finalize();
+  var blob = new Blob([mux.target.buffer], { type: "video/mp4" });
+  if (!blob.size) throw new Error("empty mp4");
+  var ok = await blobHasPicture(blob);
+  if (!ok) throw new Error("mp4 has no picture");
+  S.exp.lastAudio = aCodec;
+  return { blob: blob, mime: "video/mp4", frames: frames, audio: aCodec, audioChunks: audioChunks };
+}
+
+function blobHasPicture(blob) {
+  return new Promise(function (res) {
+    var url = URL.createObjectURL(blob);
+    var v = document.createElement("video");
+    v.muted = true; v.src = url;
+    var to = setTimeout(function () { URL.revokeObjectURL(url); res(false); }, 3000);
+    v.onloadedmetadata = function () {
+      clearTimeout(to);
+      var ok = v.videoWidth > 0 && v.videoHeight > 0;
+      URL.revokeObjectURL(url);
+      res(ok);
+    };
+    v.onerror = function () { clearTimeout(to); URL.revokeObjectURL(url); res(false); };
+  });
+}
+
 var MANUAL_CAP = false;
 
-function exportSegment(seg, attempt) {
+function exportSegmentRec(seg, attempt) {
   attempt = attempt || 0;
   return new Promise(function (resolve, reject) {
     expSeg = seg;
@@ -2718,24 +3277,16 @@ function exportSegment(seg, attempt) {
       rec.onstop = async function () {
         try { srcNode.disconnect(destNode); } catch (e) {}
         if (!chunks.length) {
-          if (attempt === 0) { MANUAL_CAP = true; S.vtrack = null; resolve(exportSegment(seg, 1)); return; }
+          if (attempt === 0) { MANUAL_CAP = true; S.vtrack = null; resolve(exportSegmentRec(seg, 1)); return; }
           reject(new Error("empty recording")); return;
         }
         var blob = new Blob(chunks, { type: (chunks[0].type || rec.mimeType || "video/webm").split(";")[0] });
         var type = await sniffContainer(blob);
         var ext = type.indexOf("mp4") >= 0 ? "mp4" : "webm";
         var pic = await blobHasPicture(blob);
-        if (!pic && attempt === 0) { MANUAL_CAP = true; S.vtrack = null; resolve(exportSegment(seg, 1)); return; }
+        if (!pic && attempt === 0) { MANUAL_CAP = true; S.vtrack = null; resolve(exportSegmentRec(seg, 1)); return; }
         if (!pic) { S.vtrack = null; reject(new Error("التسجيل طلع من غير صورة على المتصفح ده")); return; }
-        seg.url = URL.createObjectURL(blob);
-        seg.mime = type;
-        seg.size = blob.size;
-        seg.name = "reel-" + seg.id + "-" + fmt(seg.start).replace(":", "") + "-" + fmt(seg.end).replace(":", "") + "." + ext;
-        if (ext !== "mp4" && $("mimenote")) {
-          $("mimenote").style.display = "block";
-          $("mimenote").textContent = "الملف اللي طلع WEBM مش MP4 (المتصفح ده مش بيسجّل MP4). هيشتغل على الكمبيوتر، لكن واتساب وانستجرام ممكن يرفضوه — حوّله لـMP4 قبل ما تبعته.";
-        }
-        resolve(seg);
+        resolve({ blob: blob, mime: type });
       };
       video.muted = false;
       rec.start(500);
@@ -2751,33 +3302,31 @@ function exportSegment(seg, attempt) {
   });
 }
 
-
-/* Chrome can be told video/mp4 and still write a WebM stream, so trust the bytes */
-async function sniffContainer(blob) {
-  try {
-    var head = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
-    if (head[0] === 0x1A && head[1] === 0x45 && head[2] === 0xDF && head[3] === 0xA3) return "video/webm";
-    for (var i = 4; i < 12; i++) {
-      if (head[i] === 0x66 && head[i + 1] === 0x74 && head[i + 2] === 0x79 && head[i + 3] === 0x70) return "video/mp4";
-    }
-  } catch (e) {}
-  return (blob.type || "video/webm").split(";")[0];
-}
-
-function blobHasPicture(blob) {
-  return new Promise(function (res) {
-    var url = URL.createObjectURL(blob);
-    var v = document.createElement("video");
-    v.muted = true; v.src = url;
-    var to = setTimeout(function () { URL.revokeObjectURL(url); res(false); }, 3000);
-    v.onloadedmetadata = function () {
-      clearTimeout(to);
-      var ok = v.videoWidth > 0 && v.videoHeight > 0;
-      URL.revokeObjectURL(url);
-      res(ok);
-    };
-    v.onerror = function () { clearTimeout(to); URL.revokeObjectURL(url); res(false); };
-  });
+/* MP4 first, MediaRecorder second */
+async function exportSegment(seg) {
+  expSeg = seg;
+  expLen = Math.max(0.2, seg.end - seg.start);
+  exState("بيتصدّر مقطع " + segmentIndex(seg) + " من " + segments.length + " · MP4");
+  var out = null, wcErr = null;
+  try { out = await exportMP4(seg); }
+  catch (e) { wcErr = String((e && e.message) || e); }
+  if (!out) {
+    exState("بيتصدّر مقطع " + segmentIndex(seg) + " من " + segments.length + " · " + Math.round(0) + "%");
+    out = await exportSegmentRec(seg, 0);
+  }
+  if (!out || !out.blob) throw new Error(wcErr || "التصدير فشل");
+  out.mime = await sniffContainer(out.blob);   /* the bytes decide, not the label */
+  var ext = out.mime.indexOf("mp4") >= 0 ? "mp4" : "webm";
+  seg.url = URL.createObjectURL(out.blob);
+  seg.mime = out.mime;
+  seg.size = out.blob.size;
+  seg.name = "reel-" + seg.id + "-" + fmt(seg.start).replace(":", "") + "-" + fmt(seg.end).replace(":", "") + "." + ext;
+  seg.wcErr = wcErr;
+  if (ext !== "mp4" && $("mimenote")) {
+    $("mimenote").style.display = "block";
+    $("mimenote").textContent = "الملف اللي طلع WEBM مش MP4 (المتصفح ده مش بيسجّل MP4). هيشتغل على الكمبيوتر، لكن واتساب وانستجرام ممكن يرفضوه — حوّله لـMP4 قبل ما تبعته.";
+  }
+  return seg;
 }
 
 function segmentIndex(seg) {
@@ -2801,7 +3350,6 @@ async function runQueue() {
   if (!CAN_RECORD) { showBanner("err", "التسجيل مش مدعوم على المتصفح ده."); return; }
   if (!S.ready) { showBanner("err", "لسه مفيش فيديو متحمّل. اختار فيديو من الجاليري الأول."); return; }
   if (!S.dur) { showBanner("warn", "الفيديو لسه بيتقرأ، استنى ثانية وجرّب تاني."); return; }
-  /* he picked a video and pressed export: build the reels for him instead of refusing */
   if (!segments.length) {
     autoSegments().forEach(function (p) { addSegment(p[0], p[1]); });
     renderSegments();
@@ -2811,19 +3359,12 @@ async function runQueue() {
   if (!todo.length) { showBanner("ok", "كل المقاطع متصدّرة خلاص — نزّلهم من كارت كل مقطع."); return; }
 
   S.exporting = true;
+  applyQuality(true);            /* full resolution for the exported frames */
   $("export").disabled = true;
   $("prog").classList.add("on");
   video.pause();
   try { ensureAudio(); if (audioCtx.state === "suspended") await audioCtx.resume(); }
   catch (e) { showBanner("warn", "مش قادر أوصل لصوت الفيديو، المقاطع هتتصدّر من غير صوت."); }
-
-  exState("بيفحص صيغة التسجيل…");
-  await probeMime();
-  var pm = pickMime();
-  if (pm && pm.indexOf("mp4") < 0 && $("mimenote")) {
-    $("mimenote").style.display = "block";
-    $("mimenote").textContent = "المتصفح ده بيسجّل WEBM مش MP4. الملف هيشتغل عادي على الكمبيوتر، لكن واتساب وانستجرام ممكن يرفضوه — حوّله لـMP4 من أي أب بتحويل الفيديو قبل ما تبعته.";
-  }
 
   for (var i = 0; i < todo.length; i++) {
     var seg = todo[i];
@@ -2843,6 +3384,7 @@ async function runQueue() {
   }
 
   S.exporting = false;
+  applyQuality();
   $("export").disabled = false;
   $("progfill").style.width = "100%";
   var ok = segments.filter(function (s) { return s.state === "done" || s.state === "partial"; }).length;
