@@ -488,7 +488,7 @@ function drawPerson() {
 
   ctx.save();
   roundRect(ctx, CARD.x, CARD.y, CARD.w, CARD.h, CARD.r); ctx.clip();
-  ctx.drawImage(pc, CARD.x, CARD.y);
+  ctx.drawImage(pc, CARD.x, CARD.y, CARD.w, CARD.h);
   var sg = ctx.createLinearGradient(0, RAMP_TOP - 30, 0, STRIP_TOP + 30);
   sg.addColorStop(0, "rgba(12,9,28,0)"); sg.addColorStop(1, "rgba(12,9,28,0.92)");
   ctx.fillStyle = sg; ctx.fillRect(CARD.x, RAMP_TOP - 30, CARD.w, STRIP_TOP + 30 - (RAMP_TOP - 30));
