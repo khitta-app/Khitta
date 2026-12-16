@@ -215,6 +215,13 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
     <button class="btn small fitm" data-fit="reels">ريلز</button>
     <button class="btn small fitm" data-fit="full">من غير قص</button>
   </div>
+  <div class="opts" style="margin-top:12px">
+    <label class="sw"><input type="checkbox" id="bandon"> غطّي الكتابة القديمة</label>
+  </div>
+  <label class="lbl" style="margin-top:6px">ارتفاع الشريط</label>
+  <input type="range" id="bandh" min="3" max="45" value="12" step="1" style="width:100%">
+  <label class="lbl" style="margin-top:8px">مكان الشريط (فوق / تحت)</label>
+  <input type="range" id="bandy" min="0" max="100" value="12" step="1" style="width:100%">
   <div class="exstate" id="segstate" style="display:none"></div>
   <div class="qrow" style="margin-top:10px">
     <span class="qlab">مكان الكابشن</span>
@@ -229,7 +236,10 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
       <label class="lbl" style="margin-top:8px">قوة التمويه</label>
       <input type="range" id="bgblur" min="2" max="60" value="24" style="width:100%">
     </div>
-    <div id="imgrow" class="thumbs" style="display:none"></div>
+    <div style="display:none" id="imgwrap">
+      <label class="lbl" style="margin-top:8px">اختار خلفية</label>
+      <div id="imgrow" class="thumbs"></div>
+    </div>
     <div id="colorrow" style="display:none;margin-top:8px">
       <label class="lbl">اللون</label>
       <input type="color" id="bgcolor" value="#14102e" style="width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:transparent">
@@ -271,12 +281,7 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
     </div>
     <label class="lbl" style="margin-top:12px">نص البيل فوق (سيبـه فاضي ومش هيظهر)</label>
     <input type="text" id="pilltext" placeholder="مثال: سيرة النبي ﷺ" value="">
-    <div class="opts" style="margin-top:14px">
-      <label class="sw"><input type="checkbox" id="bandon"> غطّي الكتابة القديمة</label>
-    </div>
-    <label class="lbl" style="margin-top:6px">ارتفاع الشريط</label>
-    <input type="range" id="bandh" min="3" max="45" value="12" step="1" style="width:100%">
-    <label class="lbl" style="margin-top:8px">مكان الشريط (فوق / تحت)</label>
+
     <input type="range" id="bandy" min="0" max="100" value="12" step="1" style="width:100%">
     <div style="margin-top:12px">
       <label class="lbl">تكبير الشخص داخل الكادر</label>
@@ -567,7 +572,7 @@ function drawPerson() {
   var r = personRect();
   var seg = activeSeg();
   var wantBg = (!seg || seg.bg !== false) && BG.mode !== "original";
-  var masked = wantBg && S.seg.status === "ready" && !S.seg.fallback && S.seg.frames > 0;
+  var masked = wantBg && S.seg.status === "ready" && !S.seg.fallback && S.seg.frames > 0 && S.seg.personFrac > 0.005;
 
   var k = scaleK();
   if (masked) {
@@ -712,10 +717,10 @@ function drawStrip(rel, segLen) {
   if (!CAPS.on || (sg0 && sg0.caps === false)) return;
   var list = getBeats(), beat = null;
   for (var i = 0; i < list.length; i++) {
-    var next = (i + 1 < list.length) ? list[i + 1].start : segLen;
-    if (rel >= list[i].start && rel < next) { beat = list[i]; break; }
+    var b0 = list[i];
+    var end = (b0.end != null && b0.end > b0.start) ? b0.end : ((i + 1 < list.length) ? list[i + 1].start : segLen);
+    if (rel >= b0.start && rel < end) { beat = b0; break; }
   }
-  if (!beat) { for (var j = list.length - 1; j >= 0; j--) if (rel >= list[j].start) { beat = list[j]; break; } }
 
   var pos = CAP.pos || "bottom";
   var baseTop = pos === "top" ? 150 : pos === "middle" ? (H / 2 - 70) : STRIP_TOP;
@@ -1398,7 +1403,7 @@ function syncBgUI() {
     b.classList.toggle("on", b.getAttribute("data-mode") === BG.mode);
   });
   $("blurrow").style.display = BG.mode === "blur" ? "block" : "none";
-  $("imgrow").style.display = BG.mode === "image" ? "flex" : "none";
+  $("imgwrap").style.display = BG.mode === "image" ? "block" : "none";
   $("colorrow").style.display = BG.mode === "color" ? "block" : "none";
   document.querySelectorAll(".thumb").forEach(function (t, i) { t.classList.toggle("on", i === BG.image); });
 }
@@ -1614,21 +1619,18 @@ function cuesFromWords(chunks, a, b) {
       words.push({ w: w, s: st, e: en });
     });
   });
-  var cues = [], cur = [];
-  function flush() {
-    if (!cur.length) return;
-    var text = cur.map(function (x) { return x.w; }).join(" ");
-    var st = cur[0].s != null ? cur[0].s : a;
-    cues.push({ start: clamp(st, a, b), end: clamp(cur[cur.length - 1].e != null ? cur[cur.length - 1].e : st + 1, a, b), text: text });
-    cur = [];
-  }
+  /* one cue per word: it appears on the word's own timestamp and clears when the word ends.
+     words too short to read (1-2 letters) ride along with the next word. */
+  var cues = [], carry = null;
   for (var i = 0; i < words.length; i++) {
     var w = words[i];
-    cur.push(w);
-    var endsSentence = /[.؟!،؛:…]$/.test(w.w);
-    if (cur.length >= 5 || (endsSentence && cur.length >= 2)) flush();
+    if (w.s == null) continue;
+    var text = w.w;
+    if (carry) { text = carry.w + " " + text; w.s = carry.s; carry = null; }
+    if (text.replace(/\s/g, "").length <= 2 && i + 1 < words.length) { carry = { w: text, s: w.s }; continue; }
+    cues.push({ start: clamp(w.s, a, b), end: clamp(w.e != null ? w.e : w.s + 0.5, a, b), text: text });
   }
-  flush();
+  if (carry) cues.push({ start: clamp(carry.s, a, b), end: clamp(carry.s + 0.6, a, b), text: carry.w });
   return cues;
 }
 
