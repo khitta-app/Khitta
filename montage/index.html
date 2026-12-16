@@ -94,6 +94,20 @@ h2 .n{font-size:11px;color:#cfc4ff;background:rgba(139,108,255,.2);border:1px so
 .prog.on{display:block}
 .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c9a86a,#f0d79a);transition:width .25s linear}
 .exstate{font-size:12.5px;color:var(--dim);margin-top:8px;min-height:19px}
+.btn.big{width:100%;justify-content:center;font-size:17px;font-weight:700;padding:16px 14px;border-radius:14px}
+.steps{display:grid;gap:9px;margin-top:14px}
+.step{display:grid;grid-template-columns:14px 1fr auto;gap:9px;align-items:center;font-size:12.5px;color:var(--dim2)}
+.step i{width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.15);display:block}
+.step span{color:var(--dim)}
+.step em{font-style:normal;font-size:12px;color:var(--dim2);text-align:left}
+.step.run i{background:var(--gold);box-shadow:0 0 0 4px rgba(233,200,129,.16);animation:stepPulse 1.2s ease-in-out infinite}
+.step.run span,.step.run em{color:var(--ink)}
+.step.done i{background:var(--gold)}
+.step.done span{color:var(--ink)}
+.step.done em{color:var(--gold)}
+.step.fail i{background:#8b6cff}
+.step.fail em{color:#e7dbff}
+@keyframes stepPulse{0%,100%{opacity:1}50%{opacity:.4}}
 .segs{font-size:12.5px;line-height:1.5;margin:0 0 10px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);color:var(--dim)}
 .segs.idle,.segs.off{color:var(--dim2)}
 .segs.loading{color:#c9bdf0;border-color:rgba(139,108,255,.28);background:rgba(139,108,255,.10)}
@@ -187,6 +201,18 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
   <p class="hintline" id="srcinfo">مفيش فيديو محمّل.</p>
 </section>
 
+<section id="flowsec">
+  <h2><span class="n">★</span> اعمل الريل</h2>
+  <button class="btn gold big" id="onestep" disabled>اعمل الريل الجاهز</button>
+  <div class="steps">
+    <div class="step idle" data-k="tx"><i></i><span>١) تفريغ الصوت وكتابة الكلام</span><em></em></div>
+    <div class="step idle" data-k="cap"><i></i><span>٢) تجهيز الكابشن</span><em></em></div>
+    <div class="step idle" data-k="exp"><i></i><span>٣) تصدير الفيديو</span><em></em></div>
+  </div>
+  <p class="note" id="flowdone" style="display:none"></p>
+  <p class="note" id="flownote" style="display:none"></p>
+</section>
+
 <section>
   <h2><span class="n">1</span> المقاطع</h2>
   <p class="hintline" style="margin:-4px 0 10px">ضيف المقطع اللي عايزه (من الدقيقة كام للدقيقة كام). كل مقطع بيطلع فيديو لوحده.</p>
@@ -199,14 +225,17 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
 </section>
 
 <section>
-  <h2><span class="n">2</span> النص</h2>
+  <h2><span class="n">2</span> النص (اختياري)</h2>
+  <p class="hintline" style="margin:-4px 0 10px">الزرار الكبير فوق بيعمل كل حاجة لوحده. اللي هنا لو عايز تتحكم بنفسك.</p>
   <div class="row">
-    <button class="btn" id="txall" disabled>فرّغ المحاضرة كاملة</button>
+    <button class="btn small" id="txseg" disabled>فرّغ المقطع المختار</button>
+    <button class="btn small ghost" id="tximportbtn" disabled>استورد ملف كابشن</button>
+    <input type="file" id="tximport" accept=".srt,.vtt,.txt,text/plain" style="display:none">
     <a class="btn ghost small" id="txdl" style="display:none" download>نزّل النص (.txt)</a>
   </div>
   <div class="prog" id="txprog"><i id="txfill"></i></div>
-  <div class="exstate" id="txstate">بيتحمّل مرة واحدة (~٨٠ ميجا) وبعدها بيتخزن على الجهاز.</div>
-  <p class="note">التحويل بيشتغل جوّا المتصفح، من غير سيرفر. على الموبايل ممكن ياخد من دقايق لعشرات الدقايق حسب الجهاز وطول الكلام. سيب الشاشة مفتوحة.</p>
+  <div class="exstate" id="txstate">موديل التفريغ بيتحمّل مرة واحدة (~٤٥ ميجا) وبعدها بيتخزن على الجهاز.</div>
+  <p class="note">التفريغ بيشتغل جوّا المتصفح من غير سيرفر. على الموبايل بياخد وقت زي طول الكلام تقريبًا. لو مقدرش ينزّل الموديل، تقدر تستورد ملف SRT/VTT جاهز بالتوقيتات من الزرار اللي فوق.</p>
 </section>
 
 <section>
@@ -1728,7 +1757,7 @@ function syncFitUI() { document.querySelectorAll(".fitm").forEach(function (b) {
 
 <script>
 /* ---------- in-browser transcription ---------- */
-var TX = { state: "idle", pipe: null, model: "onnx-community/whisper-base_timestamped", device: "", audio: null, sr: 16000 };
+var TX = { state: "idle", pipe: null, model: "onnx-community/whisper-tiny_timestamped", device: "", audio: null, sr: 16000, prog: null, dlText: "" };
 var TX_LIB = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js";
 
 function txState(msg, pct) {
@@ -1795,9 +1824,13 @@ async function loadASR() {
     progress_callback: function (p) {
       if (p && p.status === "progress" && p.total) {
         var pct = (p.loaded / p.total) * 100;
-        txState("بينزّل الموديل… " + Math.round(pct) + "% · " + (p.file || "").split("/").pop(), pct * 0.85);
+        TX.state = "download";
+        TX.dlText = "بينزّل موديل التفريغ… " + Math.round(pct) + "%";
+        txState(TX.dlText + " · " + (p.file || "").split("/").pop(), pct * 0.85);
       } else if (p && p.status === "ready") {
-        txState("الموديل جاهز، بيبدأ يسمع…", 88);
+        TX.state = "asr";
+        TX.dlText = "الموديل جاهز، بيبدأ يسمع…";
+        txState(TX.dlText, 88);
       }
     }
   };
@@ -1824,6 +1857,8 @@ async function transcribeRange(a, b, label, pctFrom, pctTo, onWindow) {
   var seg = audioRange(a, b);
   if (rmsOf(seg) < 0.004) return { chunks: [], silent: true };
   var wins = planWindows(seg, TX.sr);
+  TX.prog = { total: Math.max(0.1, b - a), done: 0, t0: performance.now(), rate: 0 };
+  TX.state = "asr";
   var out = [], t0 = performance.now();
   for (var i = 0; i < wins.length; i++) {
     var w = seg.subarray(wins[i][0], wins[i][1]);
@@ -1839,6 +1874,9 @@ async function transcribeRange(a, b, label, pctFrom, pctTo, onWindow) {
       return { text: c.text || "", timestamp: [s, e] };
     });
     window.__lastChunks = (window.__lastChunks || []).concat(offset);
+    TX.prog.done = Math.min(TX.prog.total, wins[i][1] / TX.sr);
+    var wall = (performance.now() - TX.prog.t0) / 1000;
+    TX.prog.rate = TX.prog.done / Math.max(0.2, wall);
     if (onWindow) { try { onWindow(winStart, winEnd, offset); } catch (e) {} }
     offset.forEach(function (c) { out.push(c); });
   }
@@ -2021,88 +2059,252 @@ function beatsFromChunks(chunks, a, b) {
 </script>
 
 <script>
-async function transcribeAll() {
-  if (!S.ready || TX.busy) return;
-  TX.busy = true;
-  $("txall").disabled = true;
+/* ---------- the one obvious flow: transcribe -> captions -> export ---------- */
+var ALL = { busy: false, timer: null, t0: 0 };
+
+function stepSet(k, state, text) {
+  var el = document.querySelector('.step[data-k="' + k + '"]');
+  if (!el) return;
+  el.className = "step " + state;
+  var em = el.querySelector("em");
+  if (em) em.textContent = text || "";
+}
+function stepsReset() {
+  stepSet("tx", "idle", "");
+  stepSet("cap", "idle", "");
+  stepSet("exp", "idle", "");
+  var b = $("flowdone");
+  if (b) { b.style.display = "none"; b.textContent = ""; }
+}
+function flowNote(msg) { var el = $("flownote"); if (el) el.textContent = msg || ""; }
+
+function txClock(sec) {
+  sec = Math.max(0, Math.round(sec));
+  var m = Math.floor(sec / 60), s = sec % 60;
+  return m + ":" + (s < 10 ? "0" : "") + s;
+}
+
+/* live progress for the transcription step: real seconds, not a spinner */
+function startTxTicker() {
+  stopTxTicker();
+  ALL.timer = setInterval(function () {
+    var p = TX.prog;
+    if (!p || !p.total) return;
+    var pct = clamp(p.done / p.total, 0, 1);
+    $("txfill").style.width = (pct * 100).toFixed(1) + "%";
+    $("txprog").classList.add("on");
+    var left = p.rate > 0.01 ? (p.total - p.done) / p.rate : 0;
+    var txt = "بيفرّغ الصوت… " + Math.round(pct * 100) + "%";
+    if (p.done > 1 && p.rate > 0.01) txt += " · باقي حوالي " + txClock(left);
+    if (TX.state === "download") txt = TX.dlText || "بينزّل موديل التفريغ…";
+    stepSet("tx", "run", txt);
+  }, 500);
+}
+function stopTxTicker() {
+  if (ALL.timer) { clearInterval(ALL.timer); ALL.timer = null; }
+}
+
+/* split the whole video into reel-sized chunks when he has not made any */
+function autoSegments() {
+  var out = [];
+  var d = S.dur, len = 60;
+  if (d <= len + 2) return [[0, d]];
+  for (var t = 0; t < d - 1; t += len) out.push([t, Math.min(d, t + len)]);
+  return out;
+}
+
+async function runAll() {
+  if (!S.ready || ALL.busy || S.exporting) return;
+  ALL.busy = true;
+  $("onestep").disabled = true;
+  stepsReset();
+  flowNote("");
+  var failed = false;
   try {
-    segments = []; activeId = null; renderSegments(); renderBeats();
-    var res = await transcribeRange(0, S.dur, "المحاضرة", 2, 98, function (a, b, chunks) {
-      var list = beatsFromChunks(chunks, a, b);
-      if (!list.length) return;
-      var seg = {
-        id: ++segSeq, start: Math.round(a * 10) / 10, end: Math.round(Math.min(S.dur, b) * 10) / 10,
-        beats: list, state: "idle", asrOk: true, url: "", mime: "", size: 0, name: "", note: "",
-        bg: true, autoLight: false, b: 0, s: 0, c: 0
-      };
-      segments.push(seg);
-      if (!activeId) activeId = seg.id;
-      renderSegments(); renderBeats();
-      forceRedraw = true;
-    });
-    var lines = [];
-    segments.forEach(function (sg) {
-      sg.beats.forEach(function (b) {
-        lines.push("[" + fmt(sg.start + b.start) + "] " + (b.caption || "").trim());
-      });
-    });
-    if (!lines.length) {
-      (res.chunks || []).filter(function (c) { return (c.text || "").trim(); }).forEach(function (c) {
-        lines.push("[" + fmt(c.timestamp[0]) + "] " + c.text.trim());
-      });
+    /* 1. segments: use his, or make them */
+    if (!segments.length) {
+      autoSegments().forEach(function (p) { addSegment(p[0], p[1]); });
+      renderSegments();
     }
-    if (!lines.length) throw new Error("مفيش كلام واضح في الصوت");
-    var txt = lines.join("\n");
-    var blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
-    var url = URL.createObjectURL(blob);
-    var a = $("txdl");
-    a.href = url;
-    a.download = "محاضرة-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".txt";
-    a.style.display = "inline-flex";
-    txState("النص جاهز: " + lines.length + " سطر. دوس «نزّل النص (.txt)».", 100);
-    showBanner("ok", "تفريغ المحاضرة خلص (" + lines.length + " سطر).");
+    if (!segments.length) throw new Error("مفيش فيديو");
+
+    /* 2. transcription, only for the segments that have no captions yet */
+    var need = segments.filter(function (s) { return !(s.beats && s.beats.length); });
+    if (need.length) {
+      stepSet("tx", "run", "بيفرّغ الصوت…");
+      startTxTicker();
+      for (var i = 0; i < need.length; i++) {
+        var sg = need[i];
+        if (!TX.audio) await loadAudio();
+        var res = await transcribeRange(sg.start, sg.end, "مقطع " + segmentIndex(sg), 0, 100, null);
+        var list = beatsFromChunks(res.chunks || [], sg.start, sg.end);
+        sg.beats = list;
+        sg.asrOk = !!list.length;
+        if (list.length) sg.state = "idle";
+        renderSegments(); renderBeats();
+        forceRedraw = true;
+      }
+      stopTxTicker();
+    }
+    stepSet("tx", "done", segments.some(function (s) { return s.beats && s.beats.length; }) ? "خلص" : "مفيش كلام");
+    offerTxt();
+    stepSet("cap", "run", "بيكتب الكابشن…");
+    await new Promise(function (r) { setTimeout(r, 250); });
+    var withCaps = segments.filter(function (s) { return s.beats && s.beats.length; }).length;
+    stepSet("cap", withCaps ? "done" : "fail", withCaps ? withCaps + " مقطع" : "مفيش");
+
+    /* 3. export */
+    stepSet("exp", "run", "بيصدّر…");
+    await runQueue(true);
+    var ok = segments.filter(function (s) { return s.state === "done" || s.state === "partial"; }).length;
+    stepSet("exp", ok ? "done" : "fail", ok + " فيديو");
+    if (ok) {
+      var b = $("flowdone");
+      if (b) {
+        b.style.display = "block";
+        b.textContent = "الفيديوهات جاهزة تحت في كارت كل مقطع — دوس «نزّل» على اللي عايزه.";
+        b.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    } else {
+      flowNote("التصدير مطلعش فيديو. جرّب تاني أو نزّل مقطع واحد من كارت المقاطع.");
+    }
   } catch (e) {
+    failed = true;
+    stopTxTicker();
     var msg = String((e && e.message) || e);
-    txState("التفريغ مشتغلش على المتصفح ده (" + msg.slice(0, 70) + "). تقدر تكتب الكابشن بنفسك من «كابشن المقطع المختار».", -1);
-    showBanner("err", "تفريغ الصوت مشتغلش هنا. المقاطع هتتصدّر من غير كابشن إلا لو كتبته بنفسك.");
+    if (/fetch|network|import|module/i.test(msg)) {
+      stepSet("tx", "fail", "مش عارف ينزّل الموديل");
+      flowNote("التفريغ محتاج ينزّل موديل مرة واحدة ومقدرش. جرّب على واي فاي، أو اكتب الكابشن بنفسك من قسم المقاطع.");
+    } else {
+      stepSet("tx", "fail", "وقف");
+      flowNote("حصلت مشكلة: " + msg.slice(0, 90));
+    }
   } finally {
-    TX.busy = false;
-    $("txall").disabled = false;
+    stopTxTicker();
+    ALL.busy = false;
+    $("onestep").disabled = false;
+    if (!failed) flowNote("");
   }
 }
-$("txall").addEventListener("click", transcribeAll);
+$("onestep").addEventListener("click", runAll);
 
-async function autoTranscribe() {
-  if (!S.ready || TX.busy) return;
+function offerTxt() {
+  var lines = [];
+  segments.forEach(function (sg) {
+    (sg.beats || []).forEach(function (b) {
+      if ((b.caption || "").trim()) lines.push("[" + txClock(sg.start + b.start) + "] " + b.caption.trim());
+    });
+  });
+  if (!lines.length) return;
+  var blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+  var url = URL.createObjectURL(blob);
+  var a = $("txdl");
+  a.href = url;
+  a.download = "محاضرة-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".txt";
+  a.style.display = "inline-flex";
+}
+
+/* ---------- manual path: transcribe just the selected segment ---------- */
+async function transcribeActive() {
+  var sg = activeSeg();
+  if (!sg) { showBanner("warn", "اختار مقطع الأول."); return; }
+  if (TX.busy) return;
   TX.busy = true;
-  $("txall").disabled = true;
-  segments = []; activeId = null; renderSegments(); renderBeats();
+  $("txseg").disabled = true;
+  stepSet("tx", "run", "بيفرّغ المقطع…");
+  startTxTicker();
   try {
-    await transcribeRange(0, S.dur, "الفيديو", 2, 98, function (a, b, chunks) {
-      var list = beatsFromChunks(chunks, a, b);
-      if (!list.length) return;
+    var res = await transcribeRange(sg.start, sg.end, "المقطع المختار", 2, 98, null);
+    var list = beatsFromChunks(res.chunks || [], sg.start, sg.end);
+    if (!list.length) throw new Error("مفيش كلام واضح");
+    sg.beats = list; sg.asrOk = true;
+    renderBeats(); renderSegments(); forceRedraw = true;
+    stepSet("tx", "done", list.length + " كابشن");
+    txState("تم: " + list.length + " كابشن للمقطع. عدّل أي كلمة من تحت.", 100);
+  } catch (e) {
+    stepSet("tx", "fail", "وقف");
+    txState("التفريغ مشتغلش (" + String((e && e.message) || e).slice(0, 60) + "). تقدر تكتب الكابشن بنفسك تحت.", -1);
+  } finally {
+    stopTxTicker();
+    TX.busy = false;
+    $("txseg").disabled = false;
+  }
+}
+
+/* ---------- import captions from a file (no model at all) ---------- */
+function parseStamp(s) {
+  s = (s || "").trim().replace(",", ".");
+  var m = s.match(/(\d+):(\d+):(\d+(?:\.\d+)?)/);
+  if (m) return (+m[1]) * 3600 + (+m[2]) * 60 + parseFloat(m[3]);
+  m = s.match(/(\d+):(\d+(?:\.\d+)?)/);
+  if (m) return (+m[1]) * 60 + parseFloat(m[2]);
+  var v = parseFloat(s);
+  return isNaN(v) ? null : v;
+}
+
+function parseCaptionFile(text) {
+  var cues = [];
+  var blocks = String(text).replace(/\r/g, "").split(/\n\s*\n/);
+  blocks.forEach(function (b) {
+    var lines = b.split("\n").filter(function (l) { return l.trim(); });
+    for (var i = 0; i < lines.length; i++) {
+      var arrow = lines[i].match(/(.+?)-->\s*(.+)/);
+      if (!arrow) continue;
+      var a = parseStamp(arrow[1]), e = parseStamp(arrow[2].split(" ")[0]);
+      var body = lines.slice(i + 1).join(" ").replace(/<[^>]+>/g, "").trim();
+      if (a != null && body) cues.push({ start: a, end: e != null ? e : a + 2, text: body });
+      break;
+    }
+  });
+  if (!cues.length) {
+    /* plain text with [m:ss] prefixes, like the .txt the app exports */
+    String(text).replace(/\r/g, "").split("\n").forEach(function (line) {
+      var m = line.match(/^\s*\[(\d+:\d+(?::\d+)?)\]\s*(.+)$/);
+      if (m) { var t = parseStamp(m[1]); if (t != null) cues.push({ start: t, end: null, text: m[2].trim() }); }
+    });
+  }
+  for (var k = 0; k < cues.length; k++) {
+    if (cues[k].end == null || cues[k].end <= cues[k].start) {
+      cues[k].end = (k + 1 < cues.length) ? cues[k + 1].start : cues[k].start + 3;
+    }
+  }
+  return cues;
+}
+
+function importCaptions(file) {
+  if (!file || !S.ready) return;
+  var fr = new FileReader();
+  fr.onload = function () {
+    var cues = parseCaptionFile(fr.result);
+    if (!cues.length) {
+      showBanner("warn", "مش لاقي توقيتات في الملف. لازم يكون SRT/VTT، أو نص بالشكل [0:12] الكلام.");
+      return;
+    }
+    segments = []; activeId = null;
+    cues.forEach(function (c) {
       var seg = {
-        id: ++segSeq, start: Math.round(a * 10) / 10, end: Math.round(Math.min(S.dur, b) * 10) / 10,
-        beats: list, state: "idle", asrOk: true, url: "", mime: "", size: 0, name: "", note: "",
+        id: ++segSeq, start: Math.round(c.start * 10) / 10, end: Math.round(c.end * 10) / 10,
+        beats: [{ start: 0, end: Math.round((c.end - c.start) * 100) / 100, headline: "", kicker: "", caption: c.text }],
+        state: "idle", asrOk: true, url: "", mime: "", size: 0, name: "", note: "",
         bg: true, autoLight: false, b: 0, s: 0, c: 0
       };
-      segments.push(seg);
-      if (!activeId) activeId = seg.id;
-      renderSegments(); renderBeats();
-      forceRedraw = true;
+      if (seg.end - seg.start >= 1.2) segments.push(seg);
     });
-    if (!segments.length) throw new Error("مفيش كلام واضح في الصوت");
-    txState("النص اتكتب من صوت الفيديو: " + segments.length + " مقطع. راجع الكلمات وصحّح اللي غلط.", 100);
-  } catch (e) {
-    var msg = String((e && e.message) || e);
-    txState("التفريغ مشتغلش على المتصفح ده (" + msg.slice(0, 70) + "). ضيف المقاطع بنفسك واكتب الكابشن.", -1);
-    showBanner("warn", "مش قادر أفرّغ الصوت على المتصفح ده، فمفيش كابشن تلقائي. تقدر تضيف مقاطع وتكتب النص بنفسك.");
-  } finally {
-    TX.busy = false;
-    $("txall").disabled = false;
-  }
+    if (!segments.length) { showBanner("warn", "الملف فيه توقيتات بس المقاطع قصيرة جدًا."); return; }
+    activeId = segments[0].id;
+    selectSegment(activeId, true);
+    stepSet("tx", "done", "من ملف");
+    stepSet("cap", "done", segments.length + " مقطع");
+    flowNote("الكابشن اتقرأ من الملف: " + segments.length + " مقطع. دوس «اعمل الريل الجاهز» وهيصدّر على طول.");
+  };
+  fr.readAsText(file, "utf-8");
 }
-
+$("tximport").addEventListener("change", function (e) {
+  var f = e.target.files && e.target.files[0];
+  if (f) importCaptions(f);
+  e.target.value = "";
+});
+$("tximportbtn").addEventListener("click", function () { $("tximport").click(); });
 </script>
 
 <script>
@@ -2142,7 +2344,7 @@ video.addEventListener("loadedmetadata", function () {
   $("play").disabled = false;
   $("seek").disabled = false;
   $("export").disabled = !CAN_RECORD;
-  $("txall").disabled = false;
+  $("onestep").disabled = false; $("txseg").disabled = false; $("tximportbtn").disabled = false;
   $("clearvid").disabled = false;
   renderMeta();
   try { video.currentTime = 0.05; } catch (e) {}
@@ -2205,7 +2407,8 @@ function clearVideo() {
   $("play").disabled = true; $("play").textContent = "شغّل";
   $("seek").disabled = true; $("export").disabled = true;
   $("addseg").disabled = true; $("clearsegs").disabled = true;
-  $("txall").disabled = true; $("clearvid").disabled = true;
+  $("onestep").disabled = true; $("txseg").disabled = true; $("tximportbtn").disabled = true; $("clearvid").disabled = true;
+  stepsReset(); flowNote("");
   if ($("txdl")) $("txdl").style.display = "none";
   if ($("txprog")) $("txprog").classList.remove("on");
   $("srcinfo").textContent = "مفيش فيديو محمّل.";
