@@ -494,6 +494,7 @@ function drawCardBase() {
 function personRect() {
   var vw = video.videoWidth || 720, vh = video.videoHeight || 1280;
   var s = Math.max(CARD.w / vw, CARD.h / vh) * S.zoom;
+  s = Math.max(s, CARD.w / vw, CARD.h / vh);   /* never leave a gap: always cover */
   var dw = vw * s, dh = vh * s;
   return {
     dx: CARD.x + (CARD.w - dw) / 2,
@@ -555,6 +556,8 @@ function drawPerson() {
   pctx.setTransform(k, 0, 0, k, 0, 0);
   pctx.globalCompositeOperation = "source-over";
   pctx.clearRect(0, 0, CARD.w, CARD.h);
+  pctx.imageSmoothingEnabled = true;
+  pctx.imageSmoothingQuality = "high";
   pctx.filter = lookFilter(seg);
   pctx.drawImage(video, r.dx - CARD.x, r.dy - CARD.y, r.dw, r.dh);
   pctx.filter = "none";
@@ -574,10 +577,6 @@ function drawPerson() {
   ctx.drawImage(pc, CARD.x, CARD.y, CARD.w, CARD.h);
   ctx.restore();
 
-  ctx.save();
-  roundRect(ctx, CARD.x + 0.5, CARD.y + 0.5, CARD.w - 1, CARD.h - 1, CARD.r);
-  ctx.strokeStyle = "rgba(255,255,255,0.11)"; ctx.lineWidth = 1.4; ctx.stroke();
-  ctx.restore();
 }
 
 function applyAutoFrame() {
@@ -959,7 +958,7 @@ function maybeSegment() {
     S.seg.avg = S.seg.avg ? S.seg.avg * 0.8 + dt * 0.2 : dt;
     S.seg.errs = 0;
     if (S.seg.personFrac < 0.004) S.seg.empty++; else S.seg.empty = 0;
-    if (S.seg.personFrac > 0.02) applyAutoFrame();
+    if (!S.autoFramed && S.seg.personFrac > 0.02) applyAutoFrame();
     if (S.seg.empty > 45) {
       S.seg.fallback = true;
       showBanner("warn", "مش لاقي حد في الفيديو، فهيتم التصدير من غير إزالة خلفية. جرّب فيديو فيه الشخص واضح في الكادر.");
