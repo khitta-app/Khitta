@@ -108,6 +108,12 @@ h2 .n{font-size:11px;color:#cfc4ff;background:rgba(139,108,255,.2);border:1px so
 .step.fail i{background:#8b6cff}
 .step.fail em{color:#e7dbff}
 @keyframes stepPulse{0%,100%{opacity:1}50%{opacity:.4}}
+#toasts{position:fixed;top:0;left:0;right:0;z-index:9999;display:flex;flex-direction:column;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 10px 0;pointer-events:none}
+.toast{pointer-events:auto;background:rgba(26,18,56,.98);border:1px solid rgba(233,200,129,.35);color:#f6f2ff;font-size:13px;line-height:1.5;border-radius:12px;padding:11px 13px;box-shadow:0 10px 30px rgba(0,0,0,.55);animation:toastIn .2s ease-out;word-break:break-word}
+.toast.err{border-color:rgba(139,108,255,.65);background:rgba(30,18,64,.99)}
+.toast.warn{border-color:rgba(240,180,106,.6)}
+.toast.ok{border-color:rgba(233,200,129,.6)}
+@keyframes toastIn{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:none}}
 .segs{font-size:12.5px;line-height:1.5;margin:0 0 10px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);color:var(--dim)}
 .segs.idle,.segs.off{color:var(--dim2)}
 .segs.loading{color:#c9bdf0;border-color:rgba(139,108,255,.28);background:rgba(139,108,255,.10)}
@@ -176,7 +182,7 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
   </div>
 </header>
 
-<div class="banner" id="banner"></div>
+<div id="toasts" aria-live="polite"></div>
 
 <section class="stage">
   <div class="stagewrap">
@@ -1309,14 +1315,23 @@ function getBeats() {
 }
 function seedBeats(len) { return []; }
 
+/* every notice and error is a toast pinned to the top of the screen,
+   above the tabs and above the page content, so it is seen wherever he is */
 var BANNERS = [];
 function showBanner(kind, text) {
-  var key = kind + "|" + text;
+  var key = kind + "|" + text, now = Date.now();
+  BANNERS = BANNERS.filter(function (b) { return now - b.at < 9000; });
   if (BANNERS.some(function (b) { return b.key === key; })) return;
-  BANNERS.push({ key: key, kind: kind, text: text });
-  var el = $("banner");
-  el.className = "banner show " + kind;
-  el.innerHTML = BANNERS.map(function (b) { return b.text; }).join("<br>");
+  BANNERS.push({ key: key, at: now });
+  var host = $("toasts");
+  if (!host) return;
+  var el = document.createElement("div");
+  el.className = "toast " + (kind === "err" ? "err" : kind === "warn" ? "warn" : "ok");
+  el.textContent = text;
+  el.addEventListener("click", function () { if (el.parentNode) el.remove(); });
+  host.appendChild(el);
+  while (host.children.length > 3) host.removeChild(host.firstChild);
+  setTimeout(function () { if (el.parentNode) el.remove(); }, kind === "err" ? 10000 : 6500);
 }
 
 var BADGES = {};
@@ -2339,6 +2354,7 @@ function loadFile(file) {
 video.addEventListener("loadedmetadata", function () {
   S.ready = true;
   S.dur = isFinite(video.duration) ? video.duration : 0;
+  if (!S.dur) { try { video.currentTime = 1e7; } catch (e) {} }   /* forces the real duration out */
   S.trimA = 0; S.trimB = S.dur;
   $("empty").style.display = "none";
   $("play").disabled = false;
@@ -2351,6 +2367,16 @@ video.addEventListener("loadedmetadata", function () {
   renderSegments(); updateTimeUI();
   forceRedraw = true;
 
+});
+
+video.addEventListener("durationchange", function () {
+  if (!isFinite(video.duration) || video.duration <= 0) return;
+  if (Math.abs(video.duration - S.dur) < 0.2) return;
+  S.dur = video.duration;
+  if (video.currentTime > S.dur) { try { video.currentTime = 0; } catch (e) {} }
+  S.trimA = 0; S.trimB = S.dur;
+  renderMeta(); updateTimeUI(); renderSegments();
+  forceRedraw = true;
 });
 
 video.addEventListener("error", function () {
@@ -2633,10 +2659,18 @@ function exportTick() {
 }
 
 async function runQueue() {
-  if (!S.ready || S.exporting) return;
+  if (S.exporting) return;
   if (!CAN_RECORD) { showBanner("err", "التسجيل مش مدعوم على المتصفح ده."); return; }
+  if (!S.ready) { showBanner("err", "لسه مفيش فيديو متحمّل. اختار فيديو من الجاليري الأول."); return; }
+  if (!S.dur) { showBanner("warn", "الفيديو لسه بيتقرأ، استنى ثانية وجرّب تاني."); return; }
+  /* he picked a video and pressed export: build the reels for him instead of refusing */
+  if (!segments.length) {
+    autoSegments().forEach(function (p) { addSegment(p[0], p[1]); });
+    renderSegments();
+    if (!segments.length) { showBanner("err", "مش قادر أقسّم الفيديو ده لمقاطع."); return; }
+  }
   var todo = segments.filter(function (s) { return s.state !== "done" && s.state !== "partial"; });
-  if (!todo.length) { showBanner("warn", "مفيش مقاطع مستنية تصدير. ضيف مقطع الأول."); return; }
+  if (!todo.length) { showBanner("ok", "كل المقاطع متصدّرة خلاص — نزّلهم من كارت كل مقطع."); return; }
 
   S.exporting = true;
   $("export").disabled = true;
