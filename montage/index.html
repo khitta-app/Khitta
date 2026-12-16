@@ -114,6 +114,8 @@ h2 .n{font-size:11px;color:#cfc4ff;background:rgba(139,108,255,.2);border:1px so
 .toast.warn{border-color:rgba(240,180,106,.6)}
 .toast.ok{border-color:rgba(233,200,129,.6)}
 @keyframes toastIn{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:none}}
+.rescard{margin-top:12px;padding:10px;border-radius:14px;border:1px solid rgba(233,200,129,.28);background:rgba(233,200,129,.06)}
+.rescard video{width:100%;border-radius:10px;background:#000;max-height:46vh}
 .segs{font-size:12.5px;line-height:1.5;margin:0 0 10px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);color:var(--dim)}
 .segs.idle,.segs.off{color:var(--dim2)}
 .segs.loading{color:#c9bdf0;border-color:rgba(139,108,255,.28);background:rgba(139,108,255,.10)}
@@ -209,7 +211,24 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
 
 <section id="flowsec">
   <h2><span class="n">★</span> اعمل الريل</h2>
-  <button class="btn gold big" id="onestep" disabled>اعمل الريل الجاهز</button>
+  <div id="rangechoice">
+    <p class="hintline" style="margin:0 0 8px">اختار الأول قبل أي حاجة: الفيديو كله مرة واحدة، أو مدى بتحدده انت بنفسك.</p>
+    <div class="qrow">
+      <button class="btn small" id="wholevid" disabled>مونتاج الفيديو كله</button>
+      <button class="btn small" id="rangemode" disabled>ريلز بمدى أحدده</button>
+    </div>
+    <div id="rangebox" style="display:none">
+      <div class="row" style="margin-top:8px">
+        <label class="lbl" style="margin:0">من</label>
+        <input id="rfrom" type="text" inputmode="numeric" placeholder="0:00" style="width:74px">
+        <label class="lbl" style="margin:0">إلى</label>
+        <input id="rto" type="text" inputmode="numeric" placeholder="1:00" style="width:74px">
+        <button class="btn small" id="addrange">ضيف المدى</button>
+      </div>
+      <p class="hintline" id="rangeslist">مفيش مدايات لسه.</p>
+    </div>
+  </div>
+  <button class="btn gold big" id="onestep" disabled style="margin-top:12px">اعمل الريل الجاهز</button>
   <div class="steps">
     <div class="step idle" data-k="tx"><i></i><span>١) تفريغ الصوت وكتابة الكلام</span><em></em></div>
     <div class="step idle" data-k="cap"><i></i><span>٢) تجهيز الكابشن</span><em></em></div>
@@ -217,6 +236,18 @@ video.clip{width:100%;border-radius:11px;margin-top:9px;background:#000;display:
   </div>
   <p class="note" id="flowdone" style="display:none"></p>
   <p class="note" id="flownote" style="display:none"></p>
+  <div id="resultbox" style="display:none">
+    <div class="rescard">
+      <video id="resvid" controls playsinline preload="metadata"></video>
+      <button class="btn gold big" id="resave">حمّل الفيديو على الجهاز</button>
+      <button class="btn small ghost" id="reshare" style="display:none;margin-top:8px">شارك الفيديو</button>
+      <p class="hintline" id="resinfo"></p>
+      <div id="tgbox" style="display:none">
+        <p class="note" id="tgtext"></p>
+        <button class="btn small" id="tgopen">افتح الصفحة في كروم</button>
+      </div>
+    </div>
+  </div>
 </section>
 
 <section>
@@ -2635,12 +2666,15 @@ async function runAll() {
   flowNote("");
   var failed = false;
   try {
-    /* 1. segments: use his, or make them */
+    /* 1. segments: only what he chose. nothing is split behind his back. */
     if (!segments.length) {
-      autoSegments().forEach(function (p) { addSegment(p[0], p[1]); });
-      renderSegments();
+      ALL.busy = false;
+      $("onestep").disabled = false;
+      showBanner("warn", "حدّد الأول: «مونتاج الفيديو كله» أو «ريلز بمدى أحدده». التطبيق مش بيقسّم لوحده.");
+      var rc = $("rangechoice");
+      if (rc) rc.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
     }
-    if (!segments.length) throw new Error("مفيش فيديو");
 
     /* 2. transcription, only for the segments that have no captions yet */
     var need = segments.filter(function (s) { return !(s.beats && s.beats.length); });
@@ -2819,6 +2853,123 @@ $("tximport").addEventListener("change", function (e) {
   e.target.value = "";
 });
 $("tximportbtn").addEventListener("click", function () { $("tximport").click(); });
+
+/* ---------- the user chooses what to cut: whole video, or ranges he sets ---------- */
+var FILE_KEY = "";
+function rangesKey() { return "reel_ranges:" + FILE_KEY; }
+function loadRanges() {
+  try { var a = JSON.parse(localStorage.getItem(rangesKey()) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function saveRanges(list) {
+  try { localStorage.setItem(rangesKey(), JSON.stringify(list)); } catch (e) {}
+}
+function currentRanges() {
+  return segments.map(function (s) { return [s.start, s.end]; });
+}
+function refreshRangeList() {
+  var el = $("rangeslist");
+  if (!el) return;
+  var r = currentRanges();
+  el.textContent = r.length ? "المدايات: " + r.map(function (p) { return fmt(p[0]) + " → " + fmt(p[1]); }).join(" · ") : "مفيش مدايات لسه.";
+}
+function restoreRanges() {
+  var list = loadRanges();
+  if (!list.length) { refreshRangeList(); return; }
+  segments = []; activeId = null;
+  list.forEach(function (p) { if (p[1] - p[0] >= 1) addSegment(p[0], p[1]); });
+  renderSegments(); renderBeats(); refreshRangeList();
+  if (segments.length) selectSegment(segments[0].id, true);
+}
+$("wholevid").addEventListener("click", function () {
+  if (!S.ready) return;
+  segments = []; activeId = null;
+  addSegment(0, S.dur);
+  renderSegments(); refreshRangeList(); saveRanges(currentRanges());
+  $("rangebox").style.display = "none";
+  showBanner("ok", "الفيديو كله مقطع واحد. دوس «اعمل الريل الجاهز».");
+});
+$("rangemode").addEventListener("click", function () {
+  var box = $("rangebox");
+  box.style.display = box.style.display === "none" ? "block" : "none";
+  if (box.style.display === "block") { $("rfrom").value = fmt(0); $("rto").value = fmt(Math.min(S.dur, 60)); }
+});
+$("addrange").addEventListener("click", function () {
+  if (!S.ready) return;
+  var a = parseTime($("rfrom").value, 0), b = parseTime($("rto").value, Math.min(S.dur, a + 60));
+  a = clamp(a, 0, S.dur); b = clamp(b, 0, S.dur);
+  if (b - a < 1) { showBanner("warn", "المدى قصير جدًا."); return; }
+  addSegment(a, b);
+  renderSegments(); refreshRangeList(); saveRanges(currentRanges());
+  $("rfrom").value = fmt(b); $("rto").value = fmt(Math.min(S.dur, b + 60));
+});
+
+/* ---------- saving the finished file (works outside a plain Chrome tab too) ---------- */
+var IS_TG = /Telegram|TelegramBot/i.test(navigator.userAgent) || !!window.TelegramWebviewProxy;
+
+function segFile(seg) {
+  try { return new File([seg.blob], seg.name, { type: seg.mime || "video/mp4" }); } catch (e) { return null; }
+}
+
+function downloadSegment(seg) {
+  if (!seg || !seg.blob) { showBanner("err", "الملف مش جاهز."); return "none"; }
+  var url = URL.createObjectURL(seg.blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = seg.name; a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function () { a.remove(); URL.revokeObjectURL(url); }, 60000);
+  return "download";
+}
+
+async function shareSegment(seg) {
+  if (!seg || !seg.blob) { showBanner("err", "الملف مش جاهز."); return "none"; }
+  var file = segFile(seg);
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: seg.name }); return "share"; }
+    catch (e) { if (e && e.name === "AbortError") return "abort"; }
+  }
+  return downloadSegment(seg);
+}
+
+var RES_SEG = null;
+function showResult(seg) {
+  RES_SEG = seg;
+  var box = $("resultbox");
+  if (!box) return;
+  box.style.display = "block";
+  var v = $("resvid");
+  if (v) { v.src = seg.url; v.load(); }
+  var mb = (seg.size / 1048576).toFixed(1);
+  var line = (seg.mime.indexOf("mp4") >= 0 ? "MP4" : "WEBM") + " · " + mb + " ميجا · " + fmt(seg.end - seg.start) + " ثانية";
+  if (segments.length > 1) line += " · ده واحد من " + segments.length + " مقاطع، وكل مقطع ليه زرار تحميل في كارتـه فوق";
+  $("resinfo").textContent = line;
+  var f = segFile(seg);
+  var canShare = !!(f && navigator.canShare && navigator.canShare({ files: [f] }));
+  $("reshare").style.display = canShare ? "inline-flex" : "none";
+  if (IS_TG) {
+    $("tgbox").style.display = "block";
+    $("tgtext").textContent = "انت فاتح الصفحة جوّا تليجرام، وتليجرام مش بينزّل الفيديوهات من الصفحات. دوس الزرار تحت يفتح نفس الصفحة في كروم، وهناك زرار التحميل بيشتغل عادي.";
+  } else {
+    $("tgbox").style.display = "none";
+  }
+  box.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+$("resave").addEventListener("click", function () {
+  if (!RES_SEG) return;
+  downloadSegment(RES_SEG);
+  showBanner("ok", IS_TG ? "لو مفيش تحميل ظهر، افتح الصفحة في كروم من الزرار تحت." : "بيتحمّل على جهازك دلوقتي: هتلاقيه في مجلد التنزيلات.");
+});
+$("reshare").addEventListener("click", async function () {
+  if (!RES_SEG) return;
+  var how = await shareSegment(RES_SEG);
+  if (how === "share") showBanner("ok", "اختار «حفظ في الملفات» أو واتساب من القائمة.");
+});
+$("tgopen").addEventListener("click", function () {
+  var u = location.href.replace(/^https?:\/\//, "");
+  var intent = "intent://" + u + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(location.href) + ";end";
+  location.href = intent;
+});
+if (IS_TG) showBanner("warn", "انت جوّا تليجرام: التحميل ممكن ميتشتغلش هنا. لو مفيش تحميل، افتح الصفحة في كروم من الزرار اللي هيظهر بعد التصدير.");
 </script>
 
 <script>
@@ -2843,6 +2994,7 @@ function loadFile(file) {
   video.src = objectUrl;
   video.load();
   $("srcinfo").textContent = file.name + " · " + (file.size / 1048576).toFixed(1) + " ميجا";
+  FILE_KEY = file.name + ":" + file.size;
   S.ready = false;
   S.seg.frames = 0; S.seg.fallback = false; S.seg.empty = 0;
   S.autoFramed = false; S.maskTopFrac = null;
@@ -2860,6 +3012,8 @@ video.addEventListener("loadedmetadata", function () {
   $("seek").disabled = false;
   $("export").disabled = !CAN_RECORD;
   $("onestep").disabled = false; $("txseg").disabled = false; $("tximportbtn").disabled = false;
+  $("wholevid").disabled = false; $("rangemode").disabled = false;
+  restoreRanges();
   $("clearvid").disabled = false;
   renderMeta();
   try { video.currentTime = 0.05; } catch (e) {}
@@ -2933,6 +3087,10 @@ function clearVideo() {
   $("seek").disabled = true; $("export").disabled = true;
   $("addseg").disabled = true; $("clearsegs").disabled = true;
   $("onestep").disabled = true; $("txseg").disabled = true; $("tximportbtn").disabled = true; $("clearvid").disabled = true;
+  $("wholevid").disabled = true; $("rangemode").disabled = true;
+  if ($("resultbox")) $("resultbox").style.display = "none";
+  if ($("rangebox")) $("rangebox").style.display = "none";
+  FILE_KEY = ""; refreshRangeList();
   stepsReset(); flowNote("");
   if ($("txdl")) $("txdl").style.display = "none";
   if ($("txprog")) $("txprog").classList.remove("on");
@@ -3317,6 +3475,8 @@ async function exportSegment(seg) {
   if (!out || !out.blob) throw new Error(wcErr || "التصدير فشل");
   out.mime = await sniffContainer(out.blob);   /* the bytes decide, not the label */
   var ext = out.mime.indexOf("mp4") >= 0 ? "mp4" : "webm";
+  seg.blob = out.blob;
+  if (seg.url) { try { URL.revokeObjectURL(seg.url); } catch (e) {} }
   seg.url = URL.createObjectURL(out.blob);
   seg.mime = out.mime;
   seg.size = out.blob.size;
@@ -3351,9 +3511,10 @@ async function runQueue() {
   if (!S.ready) { showBanner("err", "لسه مفيش فيديو متحمّل. اختار فيديو من الجاليري الأول."); return; }
   if (!S.dur) { showBanner("warn", "الفيديو لسه بيتقرأ، استنى ثانية وجرّب تاني."); return; }
   if (!segments.length) {
-    autoSegments().forEach(function (p) { addSegment(p[0], p[1]); });
-    renderSegments();
-    if (!segments.length) { showBanner("err", "مش قادر أقسّم الفيديو ده لمقاطع."); return; }
+    showBanner("warn", "حدّد الأول: «مونتاج الفيديو كله» أو «ريلز بمدى أحدده» — التطبيق مش بيقسّم من نفسه.");
+    var rc = $("rangechoice");
+    if (rc) rc.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
   }
   var todo = segments.filter(function (s) { return s.state !== "done" && s.state !== "partial"; });
   if (!todo.length) { showBanner("ok", "كل المقاطع متصدّرة خلاص — نزّلهم من كارت كل مقطع."); return; }
@@ -3388,7 +3549,9 @@ async function runQueue() {
   $("export").disabled = false;
   $("progfill").style.width = "100%";
   var ok = segments.filter(function (s) { return s.state === "done" || s.state === "partial"; }).length;
-  exState("خلص: " + ok + " مقطع جاهز. نزّل كل مقطع من كارتـه فوق.");
+  exState("خلص: " + ok + " مقطع جاهز. التحميل من الزرار اللي تحت.");
+  var last = segments.filter(function (s) { return s.state === "done" || s.state === "partial"; }).pop();
+  if (last) showResult(last);
   try { video.currentTime = activeSeg() ? activeSeg().start : 0; } catch (e) {}
   forceRedraw = true;
 }
